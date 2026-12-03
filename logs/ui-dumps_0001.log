@@ -1,0 +1,73 @@
+﻿这是第一次dump结果，涵盖了三次点击主页面小人领每日礼物及关闭奖励弹窗的操作，其中第二次遗漏了奖励弹窗的dump
+但似乎dump得到的结果有点问题
+
+========== [UI DUMP 2026-12-04 00:00:28] ==========
+Mouse: (562, 599) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu
+RaycastHits (0):
+  (无 UI 射线命中)
+===================================================
+
+========== [UI DUMP 2026-12-04 00:00:34] ==========
+Mouse: (527, 307) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_SimpleRewards(Clone)
+RaycastHits (2):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Parent/FullScreenCloseButton
+    [ACTIVE] Depth=5, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=0, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Parent/FullScreenCloseButton | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Common.AnimationEventHandler, Project.Outgame.SimpleRewardPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Parent/FullScreenCloseButton]:
+  [ACTIVE] . | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+===================================================
+
+========== [UI DUMP 2026-12-04 00:02:15] ==========
+Mouse: (832, 429) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu
+RaycastHits (0):
+  (无 UI 射线命中)
+===================================================
+
+========== [UI DUMP 2026-12-04 00:02:25] ==========
+Mouse: (561, 366) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu
+RaycastHits (0):
+  (无 UI 射线命中)
+===================================================
+
+========== [UI DUMP 2026-12-04 00:02:29] ==========
+Mouse: (551, 295) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_SimpleRewards(Clone)
+RaycastHits (2):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Parent/FullScreenCloseButton
+    [ACTIVE] Depth=5, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=0, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Parent/FullScreenCloseButton | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Common.AnimationEventHandler, Project.Outgame.SimpleRewardPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Parent/FullScreenCloseButton]:
+  [ACTIVE] . | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+===================================================
+

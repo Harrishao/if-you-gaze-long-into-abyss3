@@ -1,0 +1,360 @@
+﻿这是第二次dump，涵盖的操作为 领取挂机奖励-点一下加速奖励弹窗演出-点一下关闭弹窗-点入战斗-点入势力塔-点击挑战-点击扫荡-点击设置扫荡次数max-确认-关闭弹窗
+
+========== [UI DUMP 2026-12-04 00:08:11] ==========
+Mouse: (1160, 207) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu
+RaycastHits (1):
+  #0 Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgL1/Button_RewardsBox/Ray
+    [ACTIVE] Depth=4, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+AncestorChain:
+  - Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgL1/Button_RewardsBox/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgL1/Button_RewardsBox | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  - Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgL1 | [UnityEngine.UI.Image, Project.IdleExploration.IdleExplorationRewardsServiceView]
+  - Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer | [UnityEngine.CanvasGroup, Project.Outgame.GlobalFooterViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/GlobalMenu/RootUI | [UnityEngine.Animator]
+  - Engine/View/Canvas/Front/GlobalMenu | [Project.Outgame.GlobalMenuViewController]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgL1/Button_RewardsBox]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Base/Active | [no-components]
+  [ACTIVE] RootUI/Base/Active/Anim | [UnityEngine.Animator]
+  [inactive] RootUI/Base/Active/Anim/Rare | [no-components]
+  [inactive] RootUI/Base/Active/Anim/RewardsEmpty | [no-components]
+  [inactive] RootUI/Base/Active/Anim/RewardsCharge | [no-components]
+  [ACTIVE] RootUI/Base/Active/Anim/RewardsMax | [no-components]
+  [ACTIVE] RootUI/Base/Active/Anim/Effect | [no-components]
+===================================================
+
+========== [UI DUMP 2026-12-04 00:08:30] ==========
+Mouse: (759, 169) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Rewards(Clone)
+RaycastHits (2):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box/Parent/FullScreenButton
+    [ACTIVE] Depth=146, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=141, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box/Parent/FullScreenButton | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.RewardPopupAnimation, Project.Outgame.RewardPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box/Parent/FullScreenButton]:
+  [ACTIVE] . | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+===================================================
+
+========== [UI DUMP 2026-12-04 00:08:33] ==========
+Mouse: (759, 169) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Rewards(Clone)
+RaycastHits (2):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box/Parent/FullScreenButton
+    [ACTIVE] Depth=149, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=144, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box/Parent/FullScreenButton | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.RewardPopupAnimation, Project.Outgame.RewardPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box/Parent/FullScreenButton]:
+  [ACTIVE] . | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+===================================================
+
+========== [UI DUMP 2026-12-04 00:08:54] ==========
+Mouse: (776, 191) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu
+RaycastHits (1):
+  #0 Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS2/Button_QuestSelect/Ray
+    [ACTIVE] Depth=102, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+AncestorChain:
+  - Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS2/Button_QuestSelect/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS2/Button_QuestSelect | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator, Project.Outgame.GlobalFooterButton] | Button(interactable=True)
+  - Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS2 | [UnityEngine.UI.Image]
+  - Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer | [UnityEngine.CanvasGroup, Project.Outgame.GlobalFooterViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/GlobalMenu/RootUI | [UnityEngine.Animator]
+  - Engine/View/Canvas/Front/GlobalMenu | [Project.Outgame.GlobalMenuViewController]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS2/Button_QuestSelect]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator, Project.Outgame.GlobalFooterButton] | Button(interactable=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] Badge_Mark | [UnityEngine.CanvasGroup]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] Badge_Mark/Anim | [UnityEngine.Animator, UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.CanvasGroup]
+  [ACTIVE] RootUI/Base/Disabled | [UnityEngine.CanvasGroup]
+  [ACTIVE] RootUI/Parts/TextDisabled | [TMPro.TextMeshProUGUI] | Text="冒险"
+  [ACTIVE] RootUI/Parts/TextNormal | [TMPro.TextMeshProUGUI] | Text="冒险"
+  [ACTIVE] RootUI/Parts/TextSelected | [TMPro.TextMeshProUGUI] | Text="冒险"
+  [ACTIVE] Badge_Mark/Anim/Effect01 | [UnityEngine.UI.Image]
+  [inactive] Badge_Mark/Anim/Effect02 | [UnityEngine.UI.Image]
+  [inactive] Badge_Mark/Anim/Effect03 | [UnityEngine.UI.Image]
+  [inactive] Badge_Mark/Anim/Effect04 | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Base/Active/IconNormal | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Base/Active/Anim | [no-components]
+  [ACTIVE] RootUI/Base/Active/IconSelected | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Base/Disabled/IconDisabled | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/TextDisabled/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+  [ACTIVE] RootUI/Parts/TextNormal/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+  [ACTIVE] RootUI/Parts/TextSelected/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+  [ACTIVE] RootUI/Base/Active/Anim/Bg | [UnityEngine.CanvasGroup]
+  [ACTIVE] RootUI/Base/Active/Anim/Icon_Dia | [UnityEngine.CanvasGroup]
+===================================================
+
+========== [UI DUMP 2026-12-04 00:09:02] ==========
+Mouse: (968, 544) | Screen: 1294x1018
+ActiveScenes: QuestSelect*
+ActivePages: GlobalMenu
+RaycastHits (1):
+  #0 QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/Button_Reinforcement/04_Thu/Button_04_Thu/Button/Ray
+    [ACTIVE] Depth=58, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+AncestorChain:
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/Button_Reinforcement/04_Thu/Button_04_Thu/Button/Ray | [Absl.UI.RaycastReceiver]
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/Button_Reinforcement/04_Thu/Button_04_Thu/Button | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/Button_Reinforcement/04_Thu/Button_04_Thu | [Project.QuestSelect.Top.QuestSelectButton, Project.Outgame.FeatureLockableButton, UnityEngine.CanvasGroup]
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/Button_Reinforcement | [UnityEngine.CanvasGroup, Project.SwitchObject]
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup | [UnityEngine.CanvasGroup]
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop | [Project.QuestSelect.Top.SubScene, Project.QuestSelect.Top.SubViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  - QuestSelect/UICanvas/RootUI/UIGroup | [UnityEngine.CanvasGroup]
+  - QuestSelect/UICanvas/RootUI | [UnityEngine.Animator]
+  - QuestSelect/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - QuestSelect | [Project.QuestSelect.TopScene, Project.Common.SimpleSceneAnimator]
+ContainerSubtree [QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/Button_Reinforcement/04_Thu/Button_04_Thu/Button]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [inactive] RootUI/Base/Off | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Base/On | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Campaign | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Button_Status | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Badge_Mark | [UnityEngine.CanvasGroup]
+  [inactive (self=true)] RootUI/Parts/Campaign/Base | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Parts/Campaign/Badge | [no-components]
+  [ACTIVE] RootUI/Parts/Button_Status/TextTitle | [TMPro.TextMeshProUGUI] | Text="达成数"
+  [inactive] RootUI/Parts/Button_Status/Pict | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Button_Status/Value | [TMPro.TextMeshProUGUI] | Text="3/3"
+  [ACTIVE] RootUI/Parts/Badge_Mark/Anim | [UnityEngine.Animator, UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Parts/Campaign/Badge/Badge_Campaign | [UnityEngine.Animator, UnityEngine.CanvasGroup]
+  [ACTIVE] RootUI/Parts/Button_Status/TextTitle/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+  [inactive (self=true)] RootUI/Parts/Button_Status/Pict/Pict | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect01 | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect02 | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect03 | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect04 | [UnityEngine.UI.Image]
+===================================================
+
+========== [UI DUMP 2026-12-04 00:09:11] ==========
+Mouse: (946, 269) | Screen: 1294x1018
+ActiveScenes: UnionRequest*
+ActivePages: GlobalMenu
+RaycastHits (1):
+  #0 UnionRequest/UICanvas/RootUI/UIGroup/ForceRequestTop/List_Country_Coalition/Open/ButtonChallenge/Ray
+    [ACTIVE] Depth=67, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+AncestorChain:
+  - UnionRequest/UICanvas/RootUI/UIGroup/ForceRequestTop/List_Country_Coalition/Open/ButtonChallenge/Ray | [Absl.UI.RaycastReceiver]
+  - UnionRequest/UICanvas/RootUI/UIGroup/ForceRequestTop/List_Country_Coalition/Open/ButtonChallenge | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  - UnionRequest/UICanvas/RootUI/UIGroup/ForceRequestTop/List_Country_Coalition | [Project.UnionRequest.UnionRequestContentView, UnityEngine.UI.Image, UnityEngine.CanvasGroup, UniRx.Triggers.ObservableDestroyTrigger]
+  - UnionRequest/UICanvas/RootUI/UIGroup/ForceRequestTop | [Project.UnionRequest.Top.SubScene, Project.UnionRequest.Top.SubViewController, Project.Tutorial.UnionRequestFeatureTutorial]
+  - UnionRequest/UICanvas/RootUI/UIGroup | [UnityEngine.CanvasGroup]
+  - UnionRequest/UICanvas/RootUI | [UnityEngine.Animator]
+  - UnionRequest/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - UnionRequest | [Project.UnionRequest.TopScene, Project.Common.SimpleSceneAnimator]
+ContainerSubtree [UnionRequest/UICanvas/RootUI/UIGroup/ForceRequestTop/List_Country_Coalition/Open/ButtonChallenge]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="挑戦"
+  [ACTIVE] RootUI/Parts/Label | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Label/Layout | [Project.EasyHorizontalLayoutGroup]
+  [ACTIVE] RootUI/Parts/Label/Layout/Text | [TMPro.TextMeshProUGUI] | Text="挑戦回数"
+  [ACTIVE] RootUI/Parts/Label/Layout/Text | [TMPro.TextMeshProUGUI] | Text="3/3"
+===================================================
+
+========== [UI DUMP 2026-12-04 00:09:14] ==========
+Mouse: (688, 211) | Screen: 1294x1018
+ActiveScenes: UnionRequest*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box/Contents/Popup_ButtonSet2/Button_SkipMode/Ray
+    [ACTIVE] Depth=33, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box
+    [ACTIVE] Depth=23, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=20, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 UnionRequest/UICanvas/RootUI/UIGroup/ForceRequestTop/List_Country_Eldorana/Lock
+    [ACTIVE] Depth=29, Layer=0, Order=0
+    [UnityEngine.UI.Image]
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box/Contents/Popup_ButtonSet2/Button_SkipMode/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box/Contents/Popup_ButtonSet2/Button_SkipMode | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box/Contents/Popup_ButtonSet2 | [Project.EasyHorizontalLayoutGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box/Contents | [Project.Outgame.BattleQuestDetailView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.UnionRequest.UnionRequestDetailPopup, Project.PopupBaseButtonGroup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box/Contents/Popup_ButtonSet2/Button_SkipMode]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="周回"
+===================================================
+
+========== [UI DUMP 2026-12-04 00:09:17] ==========
+Mouse: (909, 581) | Screen: 1294x1018
+ActiveScenes: UnionRequest*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_UnionRequestDetail(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)
+RaycastHits (5):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box/Contents/SliderValueMaxMin/Button_Max/Ray
+    [ACTIVE] Depth=405, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box
+    [ACTIVE] Depth=378, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=375, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box/Contents/R/SupplyBuff/R0_TextTitle
+    [ACTIVE] Depth=373, Layer=0, Order=0
+    [UnityEngine.UI.Image]
+  #4 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box
+    [ACTIVE] Depth=21, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box/Contents/SliderValueMaxMin/Button_Max/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box/Contents/SliderValueMaxMin/Button_Max | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box/Contents/SliderValueMaxMin | [UnityEngine.UI.LayoutElement, Project.Outgame.SkipConfirm.CountSelectView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.UnionRequest.UnionRequestSkipConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box/Contents/SliderValueMaxMin/Button_Max]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Pict | [UnityEngine.UI.Image, Project.AnimationColorKeyImage]
+===================================================
+
+========== [UI DUMP 2026-12-04 00:09:20] ==========
+Mouse: (799, 213) | Screen: 1294x1018
+ActiveScenes: UnionRequest*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_UnionRequestDetail(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)
+RaycastHits (5):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=435, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box
+    [ACTIVE] Depth=378, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=375, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=36, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #4 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box
+    [ACTIVE] Depth=21, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box/Contents/Popup_ButtonSet2 | [UnityEngine.UI.LayoutElement]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.UnionRequest.UnionRequestSkipConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="決定"
+===================================================
+
+========== [UI DUMP 2026-12-04 00:09:23] ==========
+Mouse: (799, 213) | Screen: 1294x1018
+ActiveScenes: UnionRequest*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_UnionRequestDetail(Clone), PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_ClearRewards(Clone)
+RaycastHits (6):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ClearRewards(Clone)/Box/Parent/FullScreenCloseButton
+    [ACTIVE] Depth=439, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=434, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=433, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Comfirm_Skip_UnionRequest(Clone)/Box
+    [ACTIVE] Depth=376, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #4 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=36, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #5 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_UnionRequestDetail(Clone)/Box
+    [ACTIVE] Depth=21, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ClearRewards(Clone)/Box/Parent/FullScreenCloseButton | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ClearRewards(Clone)/Box | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ClearRewards(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.QuestClearRewardNotifyPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ClearRewards(Clone)/Box/Parent/FullScreenCloseButton]:
+  [ACTIVE] . | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+===================================================
+

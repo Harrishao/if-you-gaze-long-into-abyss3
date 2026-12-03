@@ -1,0 +1,127 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>IfYouGazeLongIntoAbyss3</AssemblyName>
+    <RootNamespace>IfYouGazeLongIntoAbyss3</RootNamespace>
+    <Version>0.1.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GameDir Condition="'$(DOTABYSS_GAME_DIR)' != ''">$(DOTABYSS_GAME_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">C:\Users\Harrishao\Apps\dotabyss_x_cl</GameDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="tests\**" />
+    <EmbeddedResource Remove="tests\**" />
+    <None Remove="tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- BepInEx Core & Interop -->
+    <Reference Include="BepInEx.Core">
+      <HintPath>$(GameDir)\BepInEx\core\BepInEx.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx.Unity.Common">
+      <HintPath>$(GameDir)\BepInEx\core\BepInEx.Unity.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx.Unity.IL2CPP">
+      <HintPath>$(GameDir)\BepInEx\core\BepInEx.Unity.IL2CPP.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(GameDir)\BepInEx\core\Il2CppInterop.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(GameDir)\BepInEx\core\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2Cppmscorlib">
+      <HintPath>$(GameDir)\BepInEx\interop\Il2Cppmscorlib.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppSystem">
+      <HintPath>$(GameDir)\BepInEx\interop\Il2CppSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppSystem.Core">
+      <HintPath>$(GameDir)\BepInEx\interop\Il2CppSystem.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <!-- Unity Libraries -->
+    <Reference Include="UnityEngine">
+      <HintPath Condition="Exists('$(GameDir)\BepInEx\interop\UnityEngine.dll')">$(GameDir)\BepInEx\interop\UnityEngine.dll</HintPath>
+      <HintPath Condition="!Exists('$(GameDir)\BepInEx\interop\UnityEngine.dll')">$(GameDir)\BepInEx\unity-libs\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath Condition="Exists('$(GameDir)\BepInEx\interop\UnityEngine.CoreModule.dll')">$(GameDir)\BepInEx\interop\UnityEngine.CoreModule.dll</HintPath>
+      <HintPath Condition="!Exists('$(GameDir)\BepInEx\interop\UnityEngine.CoreModule.dll')">$(GameDir)\BepInEx\unity-libs\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath Condition="Exists('$(GameDir)\BepInEx\interop\UnityEngine.UI.dll')">$(GameDir)\BepInEx\interop\UnityEngine.UI.dll</HintPath>
+      <HintPath Condition="!Exists('$(GameDir)\BepInEx\interop\UnityEngine.UI.dll')">$(GameDir)\BepInEx\unity-libs\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath Condition="Exists('$(GameDir)\BepInEx\interop\UnityEngine.UIModule.dll')">$(GameDir)\BepInEx\interop\UnityEngine.UIModule.dll</HintPath>
+      <HintPath Condition="!Exists('$(GameDir)\BepInEx\interop\UnityEngine.UIModule.dll')">$(GameDir)\BepInEx\unity-libs\UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath Condition="Exists('$(GameDir)\BepInEx\interop\UnityEngine.InputLegacyModule.dll')">$(GameDir)\BepInEx\interop\UnityEngine.InputLegacyModule.dll</HintPath>
+      <HintPath Condition="!Exists('$(GameDir)\BepInEx\interop\UnityEngine.InputLegacyModule.dll')">$(GameDir)\BepInEx\unity-libs\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath Condition="Exists('$(GameDir)\BepInEx\interop\UnityEngine.IMGUIModule.dll')">$(GameDir)\BepInEx\interop\UnityEngine.IMGUIModule.dll</HintPath>
+      <HintPath Condition="!Exists('$(GameDir)\BepInEx\interop\UnityEngine.IMGUIModule.dll')">$(GameDir)\BepInEx\unity-libs\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath Condition="Exists('$(GameDir)\BepInEx\interop\UnityEngine.TextRenderingModule.dll')">$(GameDir)\BepInEx\interop\UnityEngine.TextRenderingModule.dll</HintPath>
+      <HintPath Condition="!Exists('$(GameDir)\BepInEx\interop\UnityEngine.TextRenderingModule.dll')">$(GameDir)\BepInEx\unity-libs\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <!-- Game Interop Assemblies -->
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(GameDir)\BepInEx\interop\Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Project">
+      <HintPath>$(GameDir)\BepInEx\interop\Project.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Absf">
+      <HintPath>$(GameDir)\BepInEx\interop\Absf.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Absl.UI">
+      <HintPath>$(GameDir)\BepInEx\interop\Absl.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Auto deploy to game plugins directory -->
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(SkipDeploy)' != 'true' and Exists('$(GameDir)\BepInEx\plugins')">
+    <PropertyGroup>
+      <DeployDir>$(GameDir)\BepInEx\plugins\IfYouGazeLongIntoAbyss3</DeployDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(DeployDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployDir)" Retries="1" RetryDelayMilliseconds="200" ContinueOnError="true">
+      <Output TaskParameter="CopiedFiles" ItemName="DeployedPluginFiles" />
+    </Copy>
+    <Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(DeployDir)" Condition="Exists('$(TargetDir)$(TargetName).pdb')" Retries="1" RetryDelayMilliseconds="200" ContinueOnError="true" />
+    <Message Importance="high" Condition="'@(DeployedPluginFiles)' != ''" Text="[IfYouGazeLongIntoAbyss3] Successfully deployed plugin to $(DeployDir)" />
+    <Message Importance="high" Condition="'@(DeployedPluginFiles)' == ''" Text="[IfYouGazeLongIntoAbyss3] Deployment skipped or locked (close game and rebuild to deploy to $(DeployDir))." />
+  </Target>
+
+</Project>
