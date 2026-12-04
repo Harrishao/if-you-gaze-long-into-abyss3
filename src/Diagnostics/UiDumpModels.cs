@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace IfYouGazeLongIntoAbyss3.Diagnostics;
@@ -11,14 +12,31 @@ public sealed record UiRaycastHitInfo(
     int SortingOrder,
     IReadOnlyList<string> Components,
     string? TextSummary,
-    bool? ButtonInteractable);
+    bool? ButtonInteractable,
+    bool? ButtonRaycastActive = null,
+    string? ExtraInfo = null);
+
+public sealed record UiWorldHitInfo(
+    int Index,
+    string HitKind,
+    string CameraName,
+    float Distance,
+    string FullPath,
+    bool IsActiveInHierarchy,
+    IReadOnlyList<string> Components,
+    string? TextSummary,
+    bool? ButtonInteractable = null,
+    bool? ButtonRaycastActive = null,
+    string? ExtraInfo = null);
 
 public sealed record UiAncestorCandidate(
     string Name,
     string FullPath,
     IReadOnlyList<string> Components,
     string? TextSummary,
-    bool? ButtonInteractable = null);
+    bool? ButtonInteractable = null,
+    bool? ButtonRaycastActive = null,
+    string? ExtraInfo = null);
 
 public sealed record UiChildNodeSummary(
     string RelativePath,
@@ -26,7 +44,26 @@ public sealed record UiChildNodeSummary(
     bool IsActiveInHierarchy,
     IReadOnlyList<string> Components,
     string? TextSummary,
-    bool? ButtonInteractable);
+    bool? ButtonInteractable,
+    bool? ButtonRaycastActive = null,
+    string? ExtraInfo = null);
+
+public sealed record UiPopupTextEntry(
+    string RelativePath,
+    string Text);
+
+public sealed record UiPopupButtonSummary(
+    string RelativePath,
+    bool IsActiveInHierarchy,
+    bool Interactable,
+    bool? RaycastActive,
+    string? TextSummary);
+
+public sealed record UiPopupSummary(
+    string PopupPath,
+    IReadOnlyList<string> Components,
+    IReadOnlyList<UiPopupTextEntry> VisibleTexts,
+    IReadOnlyList<UiPopupButtonSummary> Buttons);
 
 public sealed record UiDumpSnapshot(
     string Timestamp,
@@ -39,4 +76,6 @@ public sealed record UiDumpSnapshot(
     IReadOnlyList<UiRaycastHitInfo> RaycastHits,
     IReadOnlyList<UiAncestorCandidate> AncestorChain,
     string? ContainerPath,
-    IReadOnlyList<UiChildNodeSummary> ContainerSubtree);
+    IReadOnlyList<UiChildNodeSummary> ContainerSubtree,
+    IReadOnlyList<UiWorldHitInfo>? WorldHits = null,
+    UiPopupSummary? TopPopup = null);

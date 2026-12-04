@@ -1,0 +1,27 @@
+# DotAbyss X（像素深渊）逆向知识库
+
+本目录归档从 `BepInEx\interop\*.dll` 静态反编译与游戏内 `UiHoverDumper` 动态采集中确认的游戏机制、组件结构与自动化防坑准则，作为后续状态机与业务模块开发的基准参考。
+
+## 目录索引
+
+- [全局 UI 体系、跨场景导航与弹窗机制](./ui-and-navigation.md)
+  - 双层拾取体系（UGUI `GraphicRaycaster` vs 世界空间 `Camera` + `Physics` / `Physics2D`）
+  - `Project.AppButton` 交互特征与点击节流
+  - `GlobalMenu` 常驻导航与 `PopupService` 模态弹窗栈
+- [MVP1 日常业务链路与状态判据](./mvp1-workflows.md)
+  - 挂机收益领取（`IdleExploration`）
+  - 主页小人每日礼物（`HomeCharacterController` 与剧情小人避让）
+  - 每日势力塔全扫荡（`UnionRequest` 动态星期入口与独立次数）
+  - 每日灾厄清剿（`Disaster` 首打解锁扫荡与大灾厄 `IsSpecialBoss` 避让）
+
+---
+
+## 全局环境与本地化特殊说明
+
+### 1. 汉化插件导致的中日文混杂现象
+本地客户端安装了汉化插件 `C:\Users\Harrishao\Apps\dotabyss_x_cl\BepInEx\plugins\AbyssMod`（翻译源：`https://raw.giteeusercontent.com/inv1ncible/quiet-rapture/raw/master/Backroom`）。
+受限于翻译词条覆盖率与异步文本刷新时机，运行时 UI 会同时出现已汉化文本（如 `"冒险"`、`"达成数"`、`"迎击数"`）与日文原文（如 `"挑戦"`、`"周回"`、`"決定"`、`"出撃"`、`"スキップ"`、`"次へ"`）。
+
+> **自动化定位铁律**：
+> 1. **严禁**将 `TMP_Text.text` 的中文或日文显示字符串作为按钮查找或页面判定的唯一依据（仅允许解析纯数字状态，例如 `"3/3"` 次数文本，或明确的非翻译英文标识如气泡 `"EVENT"` 辅助校验）。
+> 2. **优先**使用 IL2CPP 强类型组件及公开字段（如 `DisasterQuestDetailPopup._skipButton`、`HomeCharacterModel.HomeEventType`、`DisasterSlotModel.IsSpecialBoss`），其次使用稳定的节点层级结构名（如 `Button_Skip`、`Button_Confirm`、`FullScreenCloseButton`）。

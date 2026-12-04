@@ -25,7 +25,7 @@
      - 查看类型定义：`ilspycmd -t <TypeName> "C:\Users\Harrishao\Apps\dotabyss_x_cl\BepInEx\interop\Project.dll"`
 2. **动态游戏内探查（UI Hover Dump）**：
    - 默认热键绑定在**主键盘数字 `2`（`KeyCode.Alpha2`）**。
-   - 在游戏内将鼠标悬停于目标 UI 元素上按 `2`，插件会通过 `EventSystem.current.RaycastAll` 采集命中列表、向上追溯祖先链、识别最近的交互容器（如 `Project.AppButton` 或业务 View）并按 BFS 收集子树（含未激活节点 `[inactive]`），同时输出到：
+   - 在游戏内将鼠标悬停于目标元素上按 `2`，插件会同时通过 `EventSystem.current.RaycastAll`（UGUI）与激活屏幕相机的世界空间射线（`HomeCharaTap` / `Physics` / `Physics2D`）采集命中列表，自动附加顶层激活弹窗摘要（`TopPopup` 可见文本与按钮状态），向上追溯祖先链、识别最近的交互容器（如 `Project.AppButton` 或业务 View）并按 BFS 收集子树（含未激活节点 `[inactive]`），同时输出到：
      - `C:\Users\Harrishao\Apps\dotabyss_x_cl\BepInEx\plugins\IfYouGazeLongIntoAbyss3\ui-dumps.log`
      - `C:\Users\Harrishao\Apps\dotabyss_x_cl\BepInEx\LogOutput.log`
      - 系统剪贴板（`GUIUtility.systemCopyBuffer`）

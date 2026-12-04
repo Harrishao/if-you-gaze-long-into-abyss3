@@ -10,6 +10,7 @@ public static class UiDumpFormatter
 {
     public static string BuildHierarchyPath(IEnumerable<string> rootToLeafNames)
     {
+        ArgumentNullException.ThrowIfNull(rootToLeafNames);
         return string.Join("/", rootToLeafNames.Where(name => !string.IsNullOrWhiteSpace(name)));
     }
 
@@ -34,6 +35,61 @@ public static class UiDumpFormatter
         return normalized.Length <= maxLength
             ? normalized
             : $"{normalized[..maxLength]}...";
+    }
+
+    public static IReadOnlyList<UiPopupTextEntry> CollapsePopupTexts(
+        IReadOnlyList<UiPopupTextEntry> rawEntries,
+        int maxEntries = 15)
+    {
+        ArgumentNullException.ThrowIfNull(rawEntries);
+        if (maxEntries < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(maxEntries));
+        }
+
+        if (maxEntries == 0 || rawEntries.Count == 0)
+        {
+            return Array.Empty<UiPopupTextEntry>();
+        }
+
+        var result = new List<UiPopupTextEntry>();
+        var seenKeys = new HashSet<(string ScopePath, string GroupTag, string Text)>();
+
+        for (int i = 0; i < rawEntries.Count && result.Count < maxEntries; i++)
+        {
+            var entry = rawEntries[i];
+            string? normalized = NormalizeSingleLineText(entry.Text);
+            if (string.IsNullOrEmpty(normalized))
+            {
+                continue;
+            }
+
+            string path = entry.RelativePath ?? string.Empty;
+            int lastSlash = path.LastIndexOf('/');
+            string parentPath = lastSlash >= 0 ? path[..lastSlash] : string.Empty;
+            string leafName = lastSlash >= 0 ? path[(lastSlash + 1)..] : path;
+
+            var dedupKey = IsButtonStateTextLeaf(leafName)
+                ? (parentPath, "<button-state>", normalized)
+                : (path, string.Empty, normalized);
+
+            if (seenKeys.Add(dedupKey))
+            {
+                result.Add(new UiPopupTextEntry(path, normalized));
+            }
+        }
+
+        return result;
+    }
+
+    private static bool IsButtonStateTextLeaf(string leafName)
+    {
+        return leafName is
+            "TextNormal" or
+            "TextSelected" or
+            "TextDisabled" or
+            "TextHighlighted" or
+            "TextPressed";
     }
 
     public static int SelectInteractiveContainerIndex(IReadOnlyList<UiAncestorCandidate> leafToRoot, int maxStepsUp = 5)
@@ -126,7 +182,8 @@ public static class UiDumpFormatter
                 component.StartsWith("System.", StringComparison.Ordinal) ||
                 component.StartsWith("Il2Cpp", StringComparison.Ordinal) ||
                 component.StartsWith("Coffee.", StringComparison.Ordinal) ||
-                component.StartsWith("DG.Tweening.", StringComparison.Ordinal);
+                component.StartsWith("DG.Tweening.", StringComparison.Ordinal) ||
+                component.StartsWith("UniRx.", StringComparison.Ordinal);
 
             if (isFrameworkType)
             {
@@ -153,6 +210,8 @@ public static class UiDumpFormatter
 
     public static string FormatReport(UiDumpSnapshot snapshot)
     {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
         var sb = new StringBuilder();
         sb.AppendLine($"========== [UI DUMP {snapshot.Timestamp}] ==========");
         sb.AppendLine(string.Create(
@@ -184,7 +243,62 @@ public static class UiDumpFormatter
                 sb.AppendLine(string.Create(
                     CultureInfo.InvariantCulture,
                     $"    [{activeTag}] Depth={hit.Depth}, Layer={hit.SortingLayer}, Order={hit.SortingOrder}"));
-                sb.AppendLine($"    {FormatNodeDetails(hit.Components, hit.TextSummary, hit.ButtonInteractable)}");
+                sb.AppendLine($"    {FormatNodeDetails(hit.Components, hit.TextSummary, hit.ButtonInteractable, hit.ButtonRaycastActive, hit.ExtraInfo)}");
+            }
+        }
+
+        var worldHits = snapshot.WorldHits;
+        int worldHitCount = worldHits?.Count ?? 0;
+        if (worldHitCount > 0)
+        {
+            sb.AppendLine($"WorldHits ({worldHitCount}):");
+            for (int i = 0; i < worldHitCount; i++)
+            {
+                var worldHit = worldHits![i];
+                string activeTag = worldHit.IsActiveInHierarchy ? "ACTIVE" : "inactive";
+                sb.AppendLine($"  #{worldHit.Index} {worldHit.FullPath}");
+                sb.AppendLine(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"    [{activeTag}] Kind={worldHit.HitKind}, Camera={worldHit.CameraName}, Dist={worldHit.Distance:0.##}"));
+                sb.AppendLine($"    {FormatNodeDetails(worldHit.Components, worldHit.TextSummary, worldHit.ButtonInteractable, worldHit.ButtonRaycastActive, worldHit.ExtraInfo)}");
+            }
+        }
+        else if (snapshot.RaycastHits.Count == 0)
+        {
+            sb.AppendLine("WorldHits (0):");
+            sb.AppendLine("  (无世界空间射线命中)");
+        }
+
+        if (snapshot.TopPopup != null)
+        {
+            var popup = snapshot.TopPopup;
+            sb.AppendLine($"TopPopup [{popup.PopupPath}]:");
+            string popupComponents = popup.Components.Count > 0
+                ? string.Join(", ", popup.Components)
+                : "no-components";
+            sb.AppendLine($"  Components: [{popupComponents}]");
+
+            sb.AppendLine($"  VisibleTexts ({popup.VisibleTexts.Count}):");
+            for (int i = 0; i < popup.VisibleTexts.Count; i++)
+            {
+                var textEntry = popup.VisibleTexts[i];
+                sb.AppendLine($"    - {textEntry.RelativePath}: \"{textEntry.Text}\"");
+            }
+
+            sb.AppendLine($"  Buttons ({popup.Buttons.Count}):");
+            for (int i = 0; i < popup.Buttons.Count; i++)
+            {
+                var btn = popup.Buttons[i];
+                string activeTag = btn.IsActiveInHierarchy ? "ACTIVE" : "inactive";
+                string buttonMeta = FormatButtonMetadata(btn.Interactable, btn.RaycastActive);
+                if (!string.IsNullOrEmpty(btn.TextSummary))
+                {
+                    sb.AppendLine($"    - [{activeTag}] {btn.RelativePath} | {buttonMeta} | Text=\"{btn.TextSummary}\"");
+                }
+                else
+                {
+                    sb.AppendLine($"    - [{activeTag}] {btn.RelativePath} | {buttonMeta}");
+                }
             }
         }
 
@@ -197,7 +311,7 @@ public static class UiDumpFormatter
                 for (int i = 0; i < nonEmptyAncestors.Count; i++)
                 {
                     var ancestor = nonEmptyAncestors[i];
-                    sb.AppendLine($"  - {ancestor.FullPath} | {FormatNodeDetails(ancestor.Components, ancestor.TextSummary, ancestor.ButtonInteractable)}");
+                    sb.AppendLine($"  - {ancestor.FullPath} | {FormatNodeDetails(ancestor.Components, ancestor.TextSummary, ancestor.ButtonInteractable, ancestor.ButtonRaycastActive, ancestor.ExtraInfo)}");
                 }
             }
         }
@@ -211,7 +325,7 @@ public static class UiDumpFormatter
                 string activeTag = child.IsActiveInHierarchy
                     ? "ACTIVE"
                     : child.IsActiveSelf ? "inactive (self=true)" : "inactive";
-                sb.AppendLine($"  [{activeTag}] {child.RelativePath} | {FormatNodeDetails(child.Components, child.TextSummary, child.ButtonInteractable)}");
+                sb.AppendLine($"  [{activeTag}] {child.RelativePath} | {FormatNodeDetails(child.Components, child.TextSummary, child.ButtonInteractable, child.ButtonRaycastActive, child.ExtraInfo)}");
             }
         }
 
@@ -219,7 +333,12 @@ public static class UiDumpFormatter
         return sb.ToString();
     }
 
-    private static string FormatNodeDetails(IReadOnlyList<string> components, string? textSummary, bool? buttonInteractable)
+    private static string FormatNodeDetails(
+        IReadOnlyList<string> components,
+        string? textSummary,
+        bool? buttonInteractable,
+        bool? buttonRaycastActive = null,
+        string? extraInfo = null)
     {
         var sb = new StringBuilder();
         sb.Append('[');
@@ -228,7 +347,12 @@ public static class UiDumpFormatter
 
         if (buttonInteractable.HasValue)
         {
-            sb.Append($" | Button(interactable={buttonInteractable.Value})");
+            sb.Append($" | {FormatButtonMetadata(buttonInteractable.Value, buttonRaycastActive)}");
+        }
+
+        if (!string.IsNullOrEmpty(extraInfo))
+        {
+            sb.Append($" | {extraInfo}");
         }
 
         if (!string.IsNullOrEmpty(textSummary))
@@ -237,5 +361,12 @@ public static class UiDumpFormatter
         }
 
         return sb.ToString();
+    }
+
+    private static string FormatButtonMetadata(bool interactable, bool? raycastActive)
+    {
+        return raycastActive.HasValue
+            ? $"Button(interactable={interactable}, raycast={raycastActive.Value})"
+            : $"Button(interactable={interactable})";
     }
 }

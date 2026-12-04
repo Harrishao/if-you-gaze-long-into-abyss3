@@ -4,6 +4,9 @@ using System.IO;
 using System.Text;
 using BepInEx;
 using Project;
+using Project.Disaster.Top;
+using Project.Home;
+using Project.Home.AI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -15,8 +18,20 @@ namespace IfYouGazeLongIntoAbyss3.Diagnostics;
 public static class UiHoverDumper
 {
     private const int MaxRaycastHits = 8;
+    private const int MaxWorldHits = 8;
+    private const float MaxWorldRayDistance = 1000f;
     private const int MaxSubtreeDepth = 5;
     private const int MaxSubtreeNodes = 60;
+    private const int MaxPopupScanNodes = 400;
+    private const int MaxPopupVisibleTexts = 15;
+    private const int MaxPopupButtons = 16;
+
+    private readonly record struct InspectedNode(
+        IReadOnlyList<string> Components,
+        string? TextSummary,
+        bool? ButtonInteractable,
+        bool? ButtonRaycastActive,
+        string? ExtraInfo);
 
     public static (bool Success, string ToastMessage) CaptureAndDump()
     {
@@ -55,7 +70,7 @@ public static class UiHoverDumper
                     primaryHitObject = go;
                 }
 
-                var (components, textSummary, buttonInteractable) = InspectGameObject(go);
+                var inspected = InspectGameObject(go);
                 hits.Add(new UiRaycastHitInfo(
                     Index: hits.Count,
                     FullPath: GetGameObjectPath(go.transform),
@@ -63,9 +78,17 @@ public static class UiHoverDumper
                     Depth: result.depth,
                     SortingLayer: result.sortingLayer,
                     SortingOrder: result.sortingOrder,
-                    Components: components,
-                    TextSummary: textSummary,
-                    ButtonInteractable: buttonInteractable));
+                    Components: inspected.Components,
+                    TextSummary: inspected.TextSummary,
+                    ButtonInteractable: inspected.ButtonInteractable,
+                    ButtonRaycastActive: inspected.ButtonRaycastActive,
+                    ExtraInfo: inspected.ExtraInfo));
+            }
+
+            var worldHits = CollectWorldHits(mousePos, out GameObject? primaryWorldHitObject);
+            if (primaryHitObject == null && primaryWorldHitObject != null)
+            {
+                primaryHitObject = primaryWorldHitObject;
             }
 
             var ancestorChain = new List<UiAncestorCandidate>();
@@ -84,13 +107,15 @@ public static class UiHoverDumper
                         break;
                     }
 
-                    var (components, textSummary, buttonInteractable) = InspectGameObject(currentGo);
+                    var inspected = InspectGameObject(currentGo);
                     ancestorChain.Add(new UiAncestorCandidate(
                         Name: currentGo.name,
                         FullPath: GetGameObjectPath(current),
-                        Components: components,
-                        TextSummary: textSummary,
-                        ButtonInteractable: buttonInteractable));
+                        Components: inspected.Components,
+                        TextSummary: inspected.TextSummary,
+                        ButtonInteractable: inspected.ButtonInteractable,
+                        ButtonRaycastActive: inspected.ButtonRaycastActive,
+                        ExtraInfo: inspected.ExtraInfo));
                     ancestorTransforms.Add(current);
                     current = current.parent;
                 }
@@ -104,6 +129,8 @@ public static class UiHoverDumper
                 }
             }
 
+            UiPopupSummary? topPopup = CollectTopPopupSummary();
+
             var snapshot = new UiDumpSnapshot(
                 Timestamp: DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 ScreenWidth: Screen.width,
@@ -115,7 +142,9 @@ public static class UiHoverDumper
                 RaycastHits: hits,
                 AncestorChain: ancestorChain,
                 ContainerPath: containerPath,
-                ContainerSubtree: containerSubtree);
+                ContainerSubtree: containerSubtree,
+                WorldHits: worldHits,
+                TopPopup: topPopup);
 
             string report = UiDumpFormatter.FormatReport(snapshot);
 
@@ -128,13 +157,438 @@ public static class UiHoverDumper
 
             GUIUtility.systemCopyBuffer = report;
 
-            return (true, $"已Dump UI ({hits.Count}命中) -> 日志&剪贴板");
+            string toast = worldHits.Count > 0
+                ? $"已Dump UI({hits.Count}) / World({worldHits.Count}) -> 日志&剪贴板"
+                : $"已Dump UI ({hits.Count}命中) -> 日志&剪贴板";
+            return (true, toast);
         }
         catch (Exception ex)
         {
             Plugin.Log.LogError($"[UiHoverDumper] Failed to dump UI: {ex}");
             return (false, "UI Dump失败，请查看日志");
         }
+    }
+
+    private static List<UiWorldHitInfo> CollectWorldHits(Vector3 mousePos, out GameObject? primaryWorldHitObject)
+    {
+        primaryWorldHitObject = null;
+        var worldHits = new List<UiWorldHitInfo>();
+        var seenObjectIds = new HashSet<int>();
+
+        var rawCameras = Camera.allCameras;
+        if (rawCameras == null || rawCameras.Length == 0)
+        {
+            return worldHits;
+        }
+
+        var activeCameras = new List<Camera>();
+        Vector2 screenPoint = new Vector2(mousePos.x, mousePos.y);
+        for (int i = 0; i < rawCameras.Length; i++)
+        {
+            var cam = rawCameras[i];
+            if (cam != null &&
+                cam.enabled &&
+                cam.gameObject != null &&
+                cam.gameObject.activeInHierarchy &&
+                cam.targetTexture == null &&
+                cam.cullingMask != 0 &&
+                cam.pixelRect.Contains(screenPoint))
+            {
+                activeCameras.Add(cam);
+            }
+        }
+
+        activeCameras.Sort((a, b) => b.depth.CompareTo(a.depth));
+
+        for (int c = 0; c < activeCameras.Count && worldHits.Count < MaxWorldHits; c++)
+        {
+            var cam = activeCameras[c];
+            string camName = cam.gameObject.name;
+            int cullingMask = cam.cullingMask;
+            Ray ray = cam.ScreenPointToRay(mousePos);
+
+            if (cam.GetComponent<HomeCamera>() != null)
+            {
+                CollectHomeCharacterTapHits(cam, camName, ray, seenObjectIds, worldHits, ref primaryWorldHitObject);
+            }
+
+            if (worldHits.Count < MaxWorldHits)
+            {
+                var hits3D = Physics.RaycastAll(ray, MaxWorldRayDistance, cullingMask, QueryTriggerInteraction.Collide);
+                if (hits3D != null && hits3D.Length > 0)
+                {
+                    var sorted3D = new List<(GameObject Target, float Distance)>();
+                    for (int h = 0; h < hits3D.Length; h++)
+                    {
+                        var hit = hits3D[h];
+                        var collider = hit.collider;
+                        if (collider != null && collider.gameObject != null)
+                        {
+                            sorted3D.Add((collider.gameObject, hit.distance));
+                        }
+                    }
+
+                    sorted3D.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+                    for (int h = 0; h < sorted3D.Count && worldHits.Count < MaxWorldHits; h++)
+                    {
+                        AddWorldHit(sorted3D[h].Target, "Physics3D", camName, sorted3D[h].Distance, seenObjectIds, worldHits, ref primaryWorldHitObject);
+                    }
+                }
+            }
+
+            if (worldHits.Count < MaxWorldHits)
+            {
+                var hits2D = Physics2D.GetRayIntersectionAll(ray, MaxWorldRayDistance, cullingMask);
+                if (hits2D != null && hits2D.Length > 0)
+                {
+                    var sorted2D = new List<(GameObject Target, float Distance)>();
+                    for (int h = 0; h < hits2D.Length; h++)
+                    {
+                        var hit = hits2D[h];
+                        var collider = hit.collider;
+                        if (collider != null && collider.gameObject != null)
+                        {
+                            sorted2D.Add((collider.gameObject, hit.distance));
+                        }
+                    }
+
+                    sorted2D.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+                    for (int h = 0; h < sorted2D.Count && worldHits.Count < MaxWorldHits; h++)
+                    {
+                        AddWorldHit(sorted2D[h].Target, "Physics2D", camName, sorted2D[h].Distance, seenObjectIds, worldHits, ref primaryWorldHitObject);
+                    }
+                }
+            }
+        }
+
+        return worldHits;
+    }
+
+    private static void CollectHomeCharacterTapHits(
+        Camera cam,
+        string camName,
+        Ray ray,
+        HashSet<int> seenObjectIds,
+        List<UiWorldHitInfo> worldHits,
+        ref GameObject? primaryWorldHitObject)
+    {
+        int sceneCount = SceneManager.sceneCount;
+        Vector3 camPos = cam.transform.position;
+        var tappedCandidates = new List<(GameObject Target, string HitKind, float Distance)>();
+
+        for (int s = 0; s < sceneCount; s++)
+        {
+            Scene scene = SceneManager.GetSceneAt(s);
+            if (!scene.IsValid() || !scene.isLoaded || !string.Equals(scene.name, "Home", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var roots = scene.GetRootGameObjects();
+            if (roots == null)
+            {
+                continue;
+            }
+
+            for (int r = 0; r < roots.Length; r++)
+            {
+                var rootGo = roots[r];
+                if (rootGo == null || !rootGo.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                var roamers = rootGo.GetComponentsInChildren<HomeCharacterViewController>(includeInactive: false);
+                if (roamers != null)
+                {
+                    for (int i = 0; i < roamers.Count; i++)
+                    {
+                        var ch = roamers[i];
+                        if (ch != null && ch.gameObject != null && ch.IsTap(ray))
+                        {
+                            float dist = Vector3.Distance(camPos, ch.transform.position);
+                            tappedCandidates.Add((ch.gameObject, "HomeCharaTap", dist));
+                        }
+                    }
+                }
+
+                var fixedCharas = rootGo.GetComponentsInChildren<HomeFixedCharacterViewController>(includeInactive: false);
+                if (fixedCharas != null)
+                {
+                    for (int i = 0; i < fixedCharas.Count; i++)
+                    {
+                        var ch = fixedCharas[i];
+                        if (ch != null && ch.gameObject != null && ch.IsTap(ray))
+                        {
+                            float dist = Vector3.Distance(camPos, ch.transform.position);
+                            tappedCandidates.Add((ch.gameObject, "HomeFixedCharaTap", dist));
+                        }
+                    }
+                }
+            }
+        }
+
+        tappedCandidates.Sort((a, b) => a.Distance.CompareTo(b.Distance));
+        for (int i = 0; i < tappedCandidates.Count && worldHits.Count < MaxWorldHits; i++)
+        {
+            var item = tappedCandidates[i];
+            AddWorldHit(item.Target, item.HitKind, camName, item.Distance, seenObjectIds, worldHits, ref primaryWorldHitObject);
+        }
+    }
+
+    private static void AddWorldHit(
+        GameObject targetGo,
+        string hitKind,
+        string camName,
+        float distance,
+        HashSet<int> seenObjectIds,
+        List<UiWorldHitInfo> worldHits,
+        ref GameObject? primaryWorldHitObject)
+    {
+        if (targetGo == null || worldHits.Count >= MaxWorldHits)
+        {
+            return;
+        }
+
+        if (!seenObjectIds.Add(targetGo.GetInstanceID()))
+        {
+            return;
+        }
+
+        if (primaryWorldHitObject == null)
+        {
+            primaryWorldHitObject = targetGo;
+        }
+
+        var inspected = InspectGameObject(targetGo);
+        worldHits.Add(new UiWorldHitInfo(
+            Index: worldHits.Count,
+            HitKind: hitKind,
+            CameraName: camName,
+            Distance: distance,
+            FullPath: GetGameObjectPath(targetGo.transform),
+            IsActiveInHierarchy: targetGo.activeInHierarchy,
+            Components: inspected.Components,
+            TextSummary: inspected.TextSummary,
+            ButtonInteractable: inspected.ButtonInteractable,
+            ButtonRaycastActive: inspected.ButtonRaycastActive,
+            ExtraInfo: inspected.ExtraInfo));
+    }
+
+    private static UiPopupSummary? CollectTopPopupSummary()
+    {
+        var popupService = GameObject.Find("Engine/View/Canvas/Front/PopupService");
+        if (popupService == null || !popupService.activeInHierarchy)
+        {
+            return null;
+        }
+
+        Transform? topPopupTransform = null;
+        var serviceComp = popupService.GetComponent<PopupService>();
+        if (serviceComp != null && serviceComp.HasOpenPopup())
+        {
+            PopupBase? frontPopup = serviceComp.GetFrontMostPopup();
+            if (frontPopup != null && frontPopup.gameObject != null && frontPopup.gameObject.activeInHierarchy)
+            {
+                topPopupTransform = frontPopup.transform;
+            }
+        }
+
+        Transform serviceTransform = popupService.transform;
+
+        // Fallback: scan in reverse sibling order so the visually top-most active PopupBase wins when popups are stacked.
+        for (int r = serviceTransform.childCount - 1; r >= 0 && topPopupTransform == null; r--)
+        {
+            Transform rootChild = serviceTransform.GetChild(r);
+            if (rootChild == null || rootChild.gameObject == null || !rootChild.gameObject.activeInHierarchy)
+            {
+                continue;
+            }
+
+            for (int p = rootChild.childCount - 1; p >= 0; p--)
+            {
+                Transform candidate = rootChild.GetChild(p);
+                if (candidate == null || candidate.gameObject == null || !candidate.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                if (candidate.GetComponent<PopupBase>() != null)
+                {
+                    topPopupTransform = candidate;
+                    break;
+                }
+            }
+        }
+
+        if (topPopupTransform == null)
+        {
+            return null;
+        }
+
+        var rootInspected = InspectGameObject(topPopupTransform.gameObject);
+        var rawTexts = new List<UiPopupTextEntry>();
+        var buttons = new List<UiPopupButtonSummary>();
+
+        var queue = new Queue<Transform>();
+        queue.Enqueue(topPopupTransform);
+        int scannedNodes = 0;
+
+        while (queue.Count > 0 && scannedNodes < MaxPopupScanNodes)
+        {
+            Transform current = queue.Dequeue();
+            if (current == null || current.gameObject == null)
+            {
+                continue;
+            }
+
+            scannedNodes++;
+            GameObject go = current.gameObject;
+            string relativePath = current == topPopupTransform
+                ? "."
+                : GetRelativePath(topPopupTransform, current);
+
+            if (go.activeInHierarchy)
+            {
+                string? directText = ExtractDirectText(go);
+                if (!string.IsNullOrEmpty(directText))
+                {
+                    rawTexts.Add(new UiPopupTextEntry(relativePath, directText));
+                }
+            }
+
+            if (current != topPopupTransform && buttons.Count < MaxPopupButtons)
+            {
+                var appBtn = go.GetComponent<AppButton>();
+                if (appBtn != null)
+                {
+                    bool? raycastActive = appBtn.HasRaycastReceiver ? appBtn.RaycastActiveSelf : null;
+                    string? btnLabel = ExtractButtonLabel(current);
+                    buttons.Add(new UiPopupButtonSummary(
+                        RelativePath: relativePath,
+                        IsActiveInHierarchy: go.activeInHierarchy,
+                        Interactable: appBtn.interactable,
+                        RaycastActive: raycastActive,
+                        TextSummary: btnLabel));
+                }
+                else
+                {
+                    var uguiBtn = go.GetComponent<Button>();
+                    if (uguiBtn != null)
+                    {
+                        string? btnLabel = ExtractButtonLabel(current);
+                        buttons.Add(new UiPopupButtonSummary(
+                            RelativePath: relativePath,
+                            IsActiveInHierarchy: go.activeInHierarchy,
+                            Interactable: uguiBtn.interactable,
+                            RaycastActive: null,
+                            TextSummary: btnLabel));
+                    }
+                }
+            }
+
+            if (go.activeInHierarchy)
+            {
+                for (int i = 0; i < current.childCount; i++)
+                {
+                    Transform child = current.GetChild(i);
+                    if (child != null)
+                    {
+                        queue.Enqueue(child);
+                    }
+                }
+            }
+        }
+
+        var collapsedTexts = UiDumpFormatter.CollapsePopupTexts(rawTexts, MaxPopupVisibleTexts);
+        return new UiPopupSummary(
+            PopupPath: GetGameObjectPath(topPopupTransform),
+            Components: rootInspected.Components,
+            VisibleTexts: collapsedTexts,
+            Buttons: buttons);
+    }
+
+    private static string? ExtractButtonLabel(Transform buttonRoot)
+    {
+        var candidates = new List<string>();
+        var queue = new Queue<(Transform Node, int Depth)>();
+        queue.Enqueue((buttonRoot, 0));
+
+        while (queue.Count > 0 && candidates.Count < 3)
+        {
+            var (current, depth) = queue.Dequeue();
+            if (current == null || current.gameObject == null)
+            {
+                continue;
+            }
+
+            if (current != buttonRoot && !current.gameObject.activeSelf)
+            {
+                continue;
+            }
+
+            string? direct = ExtractDirectText(current.gameObject);
+            AddDistinctText(candidates, direct);
+
+            if (depth >= 4)
+            {
+                continue;
+            }
+
+            for (int i = 0; i < current.childCount; i++)
+            {
+                Transform child = current.GetChild(i);
+                if (child != null)
+                {
+                    queue.Enqueue((child, depth + 1));
+                }
+            }
+        }
+
+        return candidates.Count > 0
+            ? UiDumpFormatter.NormalizeSingleLineText(string.Join(" | ", candidates))
+            : null;
+    }
+
+    private static string? ExtractDirectText(GameObject go)
+    {
+        var candidates = new List<string>();
+        var components = go.GetComponents<Component>();
+        if (components != null)
+        {
+            for (int i = 0; i < components.Count; i++)
+            {
+                var comp = components[i];
+                if (comp == null)
+                {
+                    continue;
+                }
+
+                var tmpText = comp.TryCast<TMP_Text>();
+                if (tmpText != null)
+                {
+                    AddDistinctText(candidates, tmpText.text);
+                    continue;
+                }
+
+                var localizeText = comp.TryCast<LocalizeText>();
+                if (localizeText != null && localizeText._tmpro != null)
+                {
+                    AddDistinctText(candidates, localizeText._tmpro.text);
+                    continue;
+                }
+
+                var uiText = comp.TryCast<Text>();
+                if (uiText != null)
+                {
+                    AddDistinctText(candidates, uiText.text);
+                }
+            }
+        }
+
+        return candidates.Count > 0
+            ? UiDumpFormatter.NormalizeSingleLineText(string.Join(" | ", candidates))
+            : null;
     }
 
     private static IReadOnlyList<string> DetectActiveScenes()
@@ -224,7 +678,7 @@ public static class UiHoverDumper
                 continue;
             }
 
-            var (components, textSummary, buttonInteractable) = InspectGameObject(go);
+            var inspected = InspectGameObject(go);
             string relativePath = depth == 0
                 ? "."
                 : GetRelativePath(containerRoot, current);
@@ -233,9 +687,11 @@ public static class UiHoverDumper
                 RelativePath: relativePath,
                 IsActiveSelf: go.activeSelf,
                 IsActiveInHierarchy: go.activeInHierarchy,
-                Components: components,
-                TextSummary: textSummary,
-                ButtonInteractable: buttonInteractable));
+                Components: inspected.Components,
+                TextSummary: inspected.TextSummary,
+                ButtonInteractable: inspected.ButtonInteractable,
+                ButtonRaycastActive: inspected.ButtonRaycastActive,
+                ExtraInfo: inspected.ExtraInfo));
 
             if (depth >= MaxSubtreeDepth)
             {
@@ -253,11 +709,13 @@ public static class UiHoverDumper
         }
     }
 
-    private static (IReadOnlyList<string> Components, string? TextSummary, bool? ButtonInteractable) InspectGameObject(GameObject go)
+    private static InspectedNode InspectGameObject(GameObject go)
     {
         var componentNames = new List<string>();
         var textCandidates = new List<string>();
+        var extraParts = new List<string>();
         bool? buttonInteractable = null;
+        bool? buttonRaycastActive = null;
 
         var components = go.GetComponents<Component>();
         if (components != null)
@@ -283,11 +741,55 @@ public static class UiHoverDumper
 
                 if (!buttonInteractable.HasValue)
                 {
-                    var button = comp.TryCast<Button>();
-                    if (button != null)
+                    var appButton = comp.TryCast<AppButton>();
+                    if (appButton != null)
                     {
-                        buttonInteractable = button.interactable;
+                        buttonInteractable = appButton.interactable;
+                        if (appButton.HasRaycastReceiver)
+                        {
+                            buttonRaycastActive = appButton.RaycastActiveSelf;
+                        }
                     }
+                    else
+                    {
+                        var button = comp.TryCast<Button>();
+                        if (button != null)
+                        {
+                            buttonInteractable = button.interactable;
+                        }
+                    }
+                }
+
+                var spriteRenderer = comp.TryCast<SpriteRenderer>();
+                if (spriteRenderer != null && spriteRenderer.sprite != null)
+                {
+                    string? spriteName = UiDumpFormatter.NormalizeSingleLineText(spriteRenderer.sprite.name, maxLength: 48);
+                    if (!string.IsNullOrEmpty(spriteName))
+                    {
+                        extraParts.Add($"Sprite=\"{spriteName}\"");
+                    }
+                }
+
+                var homeChara = comp.TryCast<HomeCharacterViewController>();
+                if (homeChara != null && homeChara.Model != null)
+                {
+                    HomeCharacterModel model = homeChara.Model;
+                    extraParts.Add($"HomeChara(EventType={model.HomeEventType}, HasEvent={model.HasEvent}, CharaId={model.MCharacterId})");
+                }
+                else
+                {
+                    var fixedChara = comp.TryCast<HomeFixedCharacterViewController>();
+                    if (fixedChara != null && fixedChara.Model != null)
+                    {
+                        HomeFixedCharacterModel model = fixedChara.Model;
+                        extraParts.Add($"HomeFixedChara(EventType={model.HomeEventType}, HasEvent={model.HasEvent}, CharaId={model.MCharacterId}, VisitorId={model.MVisitorId})");
+                    }
+                }
+
+                var disasterThumb = comp.TryCast<DisasterThumbnail>();
+                if (disasterThumb != null && disasterThumb._specialLvTextRoot != null)
+                {
+                    extraParts.Add($"DisasterThumb(SpecialLvActive={disasterThumb._specialLvTextRoot.activeInHierarchy})");
                 }
 
                 var tmpText = comp.TryCast<TMP_Text>();
@@ -307,7 +809,7 @@ public static class UiHoverDumper
                 var uiText = comp.TryCast<Text>();
                 if (uiText != null)
                 {
-                    AddDistinctText(textCandidates, uiText.text);
+                    AddDistinctText(candidates: textCandidates, rawText: uiText.text);
                 }
             }
         }
@@ -316,7 +818,11 @@ public static class UiHoverDumper
             ? UiDumpFormatter.NormalizeSingleLineText(string.Join(" | ", textCandidates))
             : null;
 
-        return (componentNames, textSummary, buttonInteractable);
+        string? extraInfo = extraParts.Count > 0
+            ? string.Join(", ", extraParts)
+            : null;
+
+        return new InspectedNode(componentNames, textSummary, buttonInteractable, buttonRaycastActive, extraInfo);
     }
 
     private static void AddDistinctText(List<string> candidates, string? rawText)

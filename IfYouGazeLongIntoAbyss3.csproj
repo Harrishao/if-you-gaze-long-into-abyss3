@@ -90,6 +90,16 @@
       <HintPath Condition="!Exists('$(GameDir)\BepInEx\interop\UnityEngine.TextRenderingModule.dll')">$(GameDir)\BepInEx\unity-libs\UnityEngine.TextRenderingModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath Condition="Exists('$(GameDir)\BepInEx\interop\UnityEngine.PhysicsModule.dll')">$(GameDir)\BepInEx\interop\UnityEngine.PhysicsModule.dll</HintPath>
+      <HintPath Condition="!Exists('$(GameDir)\BepInEx\interop\UnityEngine.PhysicsModule.dll')">$(GameDir)\BepInEx\unity-libs\UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.Physics2DModule">
+      <HintPath Condition="Exists('$(GameDir)\BepInEx\interop\UnityEngine.Physics2DModule.dll')">$(GameDir)\BepInEx\interop\UnityEngine.Physics2DModule.dll</HintPath>
+      <HintPath Condition="!Exists('$(GameDir)\BepInEx\interop\UnityEngine.Physics2DModule.dll')">$(GameDir)\BepInEx\unity-libs\UnityEngine.Physics2DModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
 
     <!-- Game Interop Assemblies -->
     <Reference Include="Unity.TextMeshPro">

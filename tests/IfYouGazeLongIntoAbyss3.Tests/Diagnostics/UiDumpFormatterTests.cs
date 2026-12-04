@@ -320,4 +320,277 @@ public class UiDumpFormatterTests
         Assert.Contains("[inactive] RootUI/Parts/TextDisabled", report);
         Assert.Contains("[inactive (self=true)] RootUI/Parts/TextDisabled/Icon", report);
     }
+
+    [Fact]
+    public void SelectInteractiveContainerIndex_SkipsUniRxTriggersToMatchGameController()
+    {
+        var chain = new[]
+        {
+            new UiAncestorCandidate("ColliderNode", "Home/CharaRoot/Chara01/ColliderNode", new[] { "UnityEngine.BoxCollider", "UniRx.Triggers.ObservableDestroyTrigger" }, null),
+            new UiAncestorCandidate("Chara01", "Home/CharaRoot/Chara01", new[] { "Project.Home.AI.HomeCharacterViewController" }, null),
+            new UiAncestorCandidate("CharaRoot", "Home/CharaRoot", new[] { "Project.Home.AI.HomeCharacterController" }, null)
+        };
+
+        var index = UiDumpFormatter.SelectInteractiveContainerIndex(chain);
+
+        Assert.Equal(1, index);
+    }
+
+    [Fact]
+    public void CollapsePopupTexts_DeduplicatesSameParentTriplicateButtonTextsWhileKeepingDistinctSiblings()
+    {
+        var raw = new[]
+        {
+            new UiPopupTextEntry("Box/Title", "  確認\r\nタイトル  "),
+            new UiPopupTextEntry("Box/Label/Layout/Text", "挑戦回数"),
+            new UiPopupTextEntry("Box/Label/Layout/Text", "3/3"),
+            new UiPopupTextEntry("Box/BtnConfirm/RootUI/Parts/TextDisabled", "決定"),
+            new UiPopupTextEntry("Box/BtnConfirm/RootUI/Parts/TextNormal", "決定"),
+            new UiPopupTextEntry("Box/BtnConfirm/RootUI/Parts/TextSelected", "決定"),
+            new UiPopupTextEntry("Box/Empty", "   ")
+        };
+
+        var collapsed = UiDumpFormatter.CollapsePopupTexts(raw, maxEntries: 10);
+
+        Assert.Equal(4, collapsed.Count);
+        Assert.Equal(new UiPopupTextEntry("Box/Title", "確認\\nタイトル"), collapsed[0]);
+        Assert.Equal(new UiPopupTextEntry("Box/Label/Layout/Text", "挑戦回数"), collapsed[1]);
+        Assert.Equal(new UiPopupTextEntry("Box/Label/Layout/Text", "3/3"), collapsed[2]);
+        Assert.Equal("決定", collapsed[3].Text);
+    }
+
+    [Fact]
+    public void CollapsePopupTexts_PreservesDistinctNamedSiblingsWithEqualValueWhileCollapsingStateVariants()
+    {
+        var raw = new[]
+        {
+            new UiPopupTextEntry("Box/Count/Current", "3"),
+            new UiPopupTextEntry("Box/Count/Max", "3"),
+            new UiPopupTextEntry("Box/Btn/RootUI/Parts/TextDisabled", "決定"),
+            new UiPopupTextEntry("Box/Btn/RootUI/Parts/TextNormal", "決定"),
+            new UiPopupTextEntry("Box/Btn/RootUI/Parts/TextSelected", "決定")
+        };
+
+        var collapsed = UiDumpFormatter.CollapsePopupTexts(raw, maxEntries: 10);
+
+        Assert.Equal(3, collapsed.Count);
+        Assert.Equal(new UiPopupTextEntry("Box/Count/Current", "3"), collapsed[0]);
+        Assert.Equal(new UiPopupTextEntry("Box/Count/Max", "3"), collapsed[1]);
+        Assert.Equal("決定", collapsed[2].Text);
+    }
+
+    [Fact]
+    public void CollapsePopupTexts_RespectsMaxEntriesAndValidatesArguments()
+    {
+        Assert.Throws<ArgumentNullException>(() => UiDumpFormatter.CollapsePopupTexts(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiDumpFormatter.CollapsePopupTexts(Array.Empty<UiPopupTextEntry>(), maxEntries: -1));
+
+        var raw = new[]
+        {
+            new UiPopupTextEntry("A", "1"),
+            new UiPopupTextEntry("B", "2"),
+            new UiPopupTextEntry("C", "3")
+        };
+
+        var limited = UiDumpFormatter.CollapsePopupTexts(raw, maxEntries: 2);
+        Assert.Equal(2, limited.Count);
+        Assert.Empty(UiDumpFormatter.CollapsePopupTexts(raw, maxEntries: 0));
+    }
+
+    [Fact]
+    public void BuildHierarchyPath_ThrowsWhenInputNull()
+    {
+        Assert.Throws<ArgumentNullException>(() => UiDumpFormatter.BuildHierarchyPath(null!));
+    }
+
+    [Fact]
+    public void FormatReport_ThrowsWhenSnapshotNull()
+    {
+        Assert.Throws<ArgumentNullException>(() => UiDumpFormatter.FormatReport(null!));
+    }
+
+    [Fact]
+    public void FormatReport_ShowsEmptyWorldHitsWhenBothUiAndWorldHitsAreEmpty()
+    {
+        var snapshot = new UiDumpSnapshot(
+            Timestamp: "2026-12-04 12:00:00",
+            ScreenWidth: 1294,
+            ScreenHeight: 1018,
+            MouseX: 562f,
+            MouseY: 599f,
+            ActiveScenes: new[] { "Home*" },
+            ActivePages: new[] { "GlobalMenu" },
+            RaycastHits: Array.Empty<UiRaycastHitInfo>(),
+            AncestorChain: Array.Empty<UiAncestorCandidate>(),
+            ContainerPath: null,
+            ContainerSubtree: Array.Empty<UiChildNodeSummary>(),
+            WorldHits: Array.Empty<UiWorldHitInfo>());
+
+        string report = UiDumpFormatter.FormatReport(snapshot);
+
+        Assert.Contains("RaycastHits (0):", report);
+        Assert.Contains("WorldHits (0):", report);
+        Assert.Contains("  (无世界空间射线命中)", report);
+    }
+
+    [Fact]
+    public void FormatReport_OmitsEmptyWorldHitsSectionWhenUiRaycastHitExists()
+    {
+        var snapshot = new UiDumpSnapshot(
+            Timestamp: "2026-12-04 12:01:00",
+            ScreenWidth: 1294,
+            ScreenHeight: 1018,
+            MouseX: 776f,
+            MouseY: 191f,
+            ActiveScenes: new[] { "Home*" },
+            ActivePages: new[] { "GlobalMenu" },
+            RaycastHits: new[]
+            {
+                new UiRaycastHitInfo(0, "Canvas/Btn/Ray", true, 10, 0, 0, new[] { "Absl.UI.RaycastReceiver" }, null, null)
+            },
+            AncestorChain: Array.Empty<UiAncestorCandidate>(),
+            ContainerPath: null,
+            ContainerSubtree: Array.Empty<UiChildNodeSummary>(),
+            WorldHits: Array.Empty<UiWorldHitInfo>());
+
+        string report = UiDumpFormatter.FormatReport(snapshot);
+
+        Assert.DoesNotContain("WorldHits", report);
+    }
+
+    [Fact]
+    public void FormatReport_FormatsWorldHitsExtraInfoAndButtonRaycastState()
+    {
+        var snapshot = new UiDumpSnapshot(
+            Timestamp: "2026-12-04 12:02:00",
+            ScreenWidth: 1294,
+            ScreenHeight: 1018,
+            MouseX: 562f,
+            MouseY: 599f,
+            ActiveScenes: new[] { "Home*" },
+            ActivePages: new[] { "GlobalMenu" },
+            RaycastHits: Array.Empty<UiRaycastHitInfo>(),
+            AncestorChain: new[]
+            {
+                new UiAncestorCandidate(
+                    "Chara_01",
+                    "Home/CharaParent/Chara_01",
+                    new[] { "Project.Home.AI.HomeCharacterViewController" },
+                    null,
+                    ButtonInteractable: null,
+                    ButtonRaycastActive: null,
+                    ExtraInfo: "HomeChara(EventType=Limited, HasEvent=True)")
+            },
+            ContainerPath: "Home/CharaParent/Chara_01",
+            ContainerSubtree: new[]
+            {
+                new UiChildNodeSummary(
+                    "Emote/Icon",
+                    true,
+                    true,
+                    new[] { "UnityEngine.SpriteRenderer" },
+                    "EVENT",
+                    ButtonInteractable: true,
+                    ButtonRaycastActive: false,
+                    ExtraInfo: "Sprite=\"icon_event\"")
+            },
+            WorldHits: new[]
+            {
+                new UiWorldHitInfo(
+                    Index: 0,
+                    HitKind: "HomeCharaTap",
+                    CameraName: "HomeCamera",
+                    Distance: 12.346f,
+                    FullPath: "Home/CharaParent/Chara_01",
+                    IsActiveInHierarchy: true,
+                    Components: new[] { "Project.Home.AI.HomeCharacterViewController" },
+                    TextSummary: null,
+                    ButtonInteractable: null,
+                    ButtonRaycastActive: null,
+                    ExtraInfo: "HomeChara(EventType=Limited, HasEvent=True)")
+            });
+
+        string report = UiDumpFormatter.FormatReport(snapshot);
+
+        Assert.Contains("WorldHits (1):", report);
+        Assert.Contains("#0 Home/CharaParent/Chara_01", report);
+        Assert.Contains("[ACTIVE] Kind=HomeCharaTap, Camera=HomeCamera, Dist=12.35", report);
+        Assert.Contains("[Project.Home.AI.HomeCharacterViewController] | HomeChara(EventType=Limited, HasEvent=True)", report);
+        Assert.Contains("Button(interactable=True, raycast=False) | Sprite=\"icon_event\" | Text=\"EVENT\"", report);
+    }
+
+    [Fact]
+    public void FormatReport_FormatsTopPopupSummaryWithTextsAndButtons()
+    {
+        var popup = new UiPopupSummary(
+            PopupPath: "Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_Disaster(Clone)",
+            Components: new[] { "Project.Disaster.DisasterQuestDetailPopup", "Project.PopupBaseButtonGroup" },
+            VisibleTexts: new[]
+            {
+                new UiPopupTextEntry("Box/Contents/Title", "災厄迎撃"),
+                new UiPopupTextEntry("Box/Contents/Power", "125000")
+            },
+            Buttons: new[]
+            {
+                new UiPopupButtonSummary("Box/Contents/Popup_ButtonSet3/Button_Skip", true, false, false, "スキップ"),
+                new UiPopupButtonSummary("Box/Contents/Popup_ButtonSet3/Button_Confirm", true, true, true, "出撃")
+            });
+
+        var snapshot = new UiDumpSnapshot(
+            Timestamp: "2026-12-04 12:03:00",
+            ScreenWidth: 1294,
+            ScreenHeight: 1018,
+            MouseX: 793f,
+            MouseY: 209f,
+            ActiveScenes: new[] { "DisasterTop*" },
+            ActivePages: new[] { "GlobalMenu", "PopupService/NormalRoot/Popup_QuestDetail_Disaster(Clone)" },
+            RaycastHits: Array.Empty<UiRaycastHitInfo>(),
+            AncestorChain: Array.Empty<UiAncestorCandidate>(),
+            ContainerPath: null,
+            ContainerSubtree: Array.Empty<UiChildNodeSummary>(),
+            TopPopup: popup);
+
+        string report = UiDumpFormatter.FormatReport(snapshot);
+
+        Assert.Contains("TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_Disaster(Clone)]:", report);
+        Assert.Contains("Components: [Project.Disaster.DisasterQuestDetailPopup, Project.PopupBaseButtonGroup]", report);
+        Assert.Contains("VisibleTexts (2):", report);
+        Assert.Contains("- Box/Contents/Title: \"災厄迎撃\"", report);
+        Assert.Contains("Buttons (2):", report);
+        Assert.Contains("- [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_Skip | Button(interactable=False, raycast=False) | Text=\"スキップ\"", report);
+        Assert.Contains("- [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_Confirm | Button(interactable=True, raycast=True) | Text=\"出撃\"", report);
+    }
+
+    [Fact]
+    public void FormatReport_FormatsTopPopupWithNoComponentsAndInactiveLabellessButton()
+    {
+        var popup = new UiPopupSummary(
+            PopupPath: "PopupService/NormalRoot/Popup_Custom(Clone)",
+            Components: Array.Empty<string>(),
+            VisibleTexts: Array.Empty<UiPopupTextEntry>(),
+            Buttons: new[]
+            {
+                new UiPopupButtonSummary("Box/CloseIconBtn", false, false, null, null)
+            });
+
+        var snapshot = new UiDumpSnapshot(
+            Timestamp: "2026-12-04 12:04:00",
+            ScreenWidth: 1294,
+            ScreenHeight: 1018,
+            MouseX: 100f,
+            MouseY: 100f,
+            ActiveScenes: new[] { "Home*" },
+            ActivePages: new[] { "PopupService/NormalRoot/Popup_Custom(Clone)" },
+            RaycastHits: Array.Empty<UiRaycastHitInfo>(),
+            AncestorChain: Array.Empty<UiAncestorCandidate>(),
+            ContainerPath: null,
+            ContainerSubtree: Array.Empty<UiChildNodeSummary>(),
+            TopPopup: popup);
+
+        string report = UiDumpFormatter.FormatReport(snapshot);
+
+        Assert.Contains("Components: [no-components]", report);
+        Assert.Contains("- [inactive] Box/CloseIconBtn | Button(interactable=False)", report);
+        Assert.DoesNotContain("Text=\"", report);
+    }
 }

@@ -1,0 +1,73 @@
+# 全局 UI 体系、跨场景导航与弹窗机制
+
+## 1. 双层渲染与拾取体系
+
+本作存在两套独立的交互拾取体系：
+
+| 体系 | 典型出现场景 | 核心组件 / 检测方式 | 备注 |
+| :--- | :--- | :--- | :--- |
+| **UGUI 射线体系** | 绝大多数外围菜单、列表、弹窗、底部导航栏 | `EventSystem.current.RaycastAll` + `Absl.UI.RaycastReceiver` + `Project.AppButton` | 按钮通常将无网格透明组件 `RaycastReceiver` 挂在子节点 `Ray` 上，父节点挂 `Project.AppButton`。 |
+| **世界空间相机拾取体系** | `Home` 主页走动小人、固定访客小人、主页设施建筑等 | `Project.Home.HomeCamera` + `Collider` / `Collider2D` + `SpriteRenderer` | `EventSystem.RaycastAll` **无法命中**此类对象；需通过激活 `Camera.ScreenPointToRay` 配合 `Physics.RaycastAll` / `Physics2D.GetRayIntersectionAll` 或直接查询业务 Controller。 |
+
+---
+
+## 2. `Project.AppButton` 交互与节流规则
+
+`Project.AppButton` 继承自 `UnityEngine.UI.Button`，全游戏绝大部分业务逻辑（约 970+ 处）并非直接注册 `Button.onClick`，而是通过 UniRx 扩展方法订阅：
+
+- `AppButton.OnTapAsObservable(double throttleMs = 500.0, BuiltinSeType seType = BuiltinSeType.Ok)`
+- `AppButton.SetSingleTapOnClickAsObservable(double throttleMs = 500.0, ...)`
+- 关键状态属性：
+  - `button.interactable`（继承自 `Selectable`）
+  - `appButton.HasRaycastReceiver` / `appButton.RaycastActiveSelf`（部分按钮不改 `interactable`，而是通过关闭子节点 `Ray` 禁用点击，或切换 `RootUI/Base/Active` 与 `RootUI/Base/Inactive`）
+  - `AppButton.ButtonClickThrottleMs`（全局默认节流窗口 `500ms`）
+
+**自动化派发建议**：
+- 判断可点击性时，应同时检查 `gameObject.activeInHierarchy && appButton.interactable && (!appButton.HasRaycastReceiver || appButton.RaycastActiveSelf)`（必要时检查 `RootUI/Base/Inactive` 未激活）。
+- 触发点击时，优先对射线接收节点（`appButton._raycastReceiver?.gameObject ?? appButton.gameObject`）完整派发 `PointerDown` -> `PointerUp` -> `PointerClick` 事件链，并在连续点击间保留 `>= 550ms` 间隔（使用 `Time.unscaledDeltaTime` 计时），避免被 `500ms` 节流吞掉。
+
+---
+
+## 3. 场景结构与常驻 `GlobalMenu` 导航
+
+### 3.1 常见场景名（`SceneManager`）
+- `Home`：主页场景（`Project.Home.TopScene`）
+- `QuestSelect`：冒险/玩法总入口场景（`Project.QuestSelect.TopScene`）
+- `UnionRequest`：每日势力塔（势力委托）列表场景（`Project.UnionRequest.TopScene`）
+- `DisasterTop`：每日灾厄主场景（`Project.Disaster.TopScene`）
+- `DisasterResult`：灾厄手打结算场景（`Project.BattleResult.DisasterResult.TopScene`）
+
+### 3.2 常驻全局底栏（`GlobalMenu`）
+- 根节点路径：`Engine/View/Canvas/Front/GlobalMenu`（挂载 `Project.Outgame.GlobalMenuViewController`）
+- 底栏控制器：`Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer`（挂载 `Project.Outgame.GlobalFooterViewController`）
+- `GlobalMenu` 在 `Home`、`QuestSelect`、`UnionRequest`、`DisasterTop` 等外围场景中**全程保持激活**。
+- 已确认底栏关键入口：
+  - **挂机收益箱**：`Footer/BgL1/Button_RewardsBox`（父节点 `BgL1` 挂有 `Project.IdleExploration.IdleExplorationRewardsServiceView`）
+  - **冒险（QuestSelect）**：`Footer/BgS2/Button_QuestSelect`（挂有 `Project.Outgame.GlobalFooterButton`）
+  - **回主页 / 其它主模块**：`GlobalFooterViewController` 内部提供 `GetButton(TransitionSceneId)` 及主页、编队、酒馆、冒险、扭蛋、商店、探索等底栏按钮，可直接跨场景跳转，无需层层点击返回键。
+
+---
+
+## 4. `PopupService` 模态弹窗栈与顶层优先原则
+
+### 4.1 弹窗挂载层级与叠层现象
+- 服务根节点：`Engine/View/Canvas/Front/PopupService`（挂载 `Project.PopupService`，提供 `HasOpenPopup()` 与 `GetFrontMostPopup()` 方法）。
+- 常规弹窗容器：`Engine/View/Canvas/Front/PopupService/NormalRoot`。
+- **关键叠层现象**（已在 `ui-dumps_0002.log` 与 `ui-dumps_0003.log` 实测确认）：
+  当子弹窗（如扫荡确认窗、扫荡结算奖励窗）叠加弹出时，**底层的父弹窗（如关卡详情窗、扫荡次数确认窗）的 `GameObject.activeInHierarchy` 仍然为 `true`**，仅通过层级顺序与 `TouchArea` 遮罩阻断底层射线。
+- **判定铁律**：
+  识别当前激活弹窗时，**严禁**发现某个 Popup `activeInHierarchy == true` 就直接当作当前焦点；应优先通过 `PopupService.GetFrontMostPopup()`（配合校验 `activeInHierarchy`）或逆序选取 `PopupService` 各 Root 下 **Hierarchy 顺序最后（最顶层）且激活的 `Project.PopupBase` 实例**。
+
+### 4.2 已确认通用与业务弹窗速查表
+
+| 预制体实例名 | 核心组件类型（`Project.*`） | 交互/关闭方式 | 备注 |
+| :--- | :--- | :--- | :--- |
+| `Popup_SimpleRewards(Clone)` | `Project.Outgame.SimpleRewardPopup` | 点击 `Box/Parent/FullScreenCloseButton` **1 次** | 主页小人每日礼物等简单奖励弹窗 |
+| `Popup_Rewards(Clone)` | `Project.Outgame.RewardPopup` + `RewardPopupAnimation` | 点击 `Box/Parent/FullScreenButton` **2 次**（第 1 次跳过演出，第 2 次关闭） | 挂机探索奖励领取弹窗 |
+| `Popup_ClearRewards(Clone)` | `Project.Outgame.QuestClearRewardNotifyPopup` | 点击 `Box/Parent/FullScreenCloseButton`（直至弹窗消失） | 势力塔扫荡奖励结算弹窗 |
+| `Popup_SkipRewards(Clone)` | `Project.Outgame.SkipRewardPopup` + `RewardPopupAnimation` | 点击 `Box/Parent/FullScreenButton` **2 次**（加速演出 + 关闭） | 灾厄扫荡奖励结算弹窗 |
+| `Popup_Confirm_NoteButton2(Clone)` | `Project.Common.ConfirmNoteButtonTwoPopup`（继承 `TextNoticePopup` / `PopupBase`） | 确认：`Box/Contents/Popup_ButtonSet2/Button_Confirm`（文本 `"決定"`）；亦可通过 `PopupBase.GetConfirmButton()` / `GetCancelButton()` 获取 | 通用双按钮提示确认框（灾厄手打出击前会出现） |
+| `Popup_UnionRequestDetail(Clone)` | `Project.UnionRequest.UnionRequestDetailPopup` | 扫荡入口：`Box/Contents/Popup_ButtonSet2/Button_SkipMode`（`"周回"`） | 势力塔关卡详情窗 |
+| `Popup_Comfirm_Skip_UnionRequest(Clone)` | `Project.UnionRequest.UnionRequestSkipConfirmPopup` | 次数拉满：`Box/Contents/SliderValueMaxMin/Button_Max` -> 确认：`Box/Contents/Popup_ButtonSet2/Button_Confirm`（`"決定"`） | 注意原版预制体拼写就是 **`Comfirm`**，务必按组件类型识别 |
+| `Popup_QuestDetail_Disaster(Clone)` | `Project.Disaster.DisasterQuestDetailPopup` | 扫荡：`_skipButton`（`Popup_ButtonSet3/Button_Skip`）；手打出击：`Popup_ButtonSet3/Button_Confirm`（`"出撃"`） | 灾厄关卡详情窗 |
+| `Popup_Confirm_SkipSimple(Clone)` | `Project.Outgame.SimpleSkipConfirmPopup` | 确认：`Box/Contents/Popup_ButtonSet2/Button_Confirm`（`"スキップ"`） | 灾厄单次扫荡确认窗 |
