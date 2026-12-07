@@ -8,15 +8,15 @@ public sealed class DailyRoutineCoordinator
 {
     private const float HomeGiftPopupWaitSeconds = 4.0f;
 
-    private readonly Queue<Mvp1TaskKind> _pendingTasks = new();
-    private readonly List<Mvp1TaskKind> _completedTasks = new();
+    private readonly Queue<TaskKind> _pendingTasks = new();
+    private readonly List<TaskKind> _completedTasks = new();
     private readonly List<string> _summaryNotes = new();
     private readonly HashSet<(bool IsFixed, long CharacterId, long VisitorId)> _triggeredHomeGifts = new();
     private readonly HashSet<int> _skippedUnionTowers = new();
     private readonly HashSet<int> _blockedDisasterSlots = new();
 
-    private Mvp1RunOptions _options = new();
-    private Mvp1TaskKind? _currentTask;
+    private RunOptions _options = new();
+    private TaskKind? _currentTask;
     private bool _returningHomeAtEnd;
 
     private float _cooldownRemaining;
@@ -32,20 +32,22 @@ public sealed class DailyRoutineCoordinator
     private bool _waitingForHomeGiftPopup;
     private float _homeGiftWaitTimer;
     private bool _unionSweptSinceOpen;
+    private bool _unionSkipSubmitPending;
     private int _activeUnionTowerIndex = -1;
     private bool _disasterSweptSinceOpen;
+    private bool _disasterSkipSubmitPending;
     private bool _expectingDisasterBattleConfirm;
     private bool _disasterBattleTransitionPending;
     private bool _disasterExhausted;
     private int _activeDisasterSlotIndex = -1;
 
     public AutomationRunStatus Status { get; private set; } = AutomationRunStatus.Idle;
-    public Mvp1TaskKind? CurrentTask => _currentTask;
+    public TaskKind? CurrentTask => _currentTask;
     public string StatusMessage { get; private set; } = "就绪";
-    public IReadOnlyList<Mvp1TaskKind> CompletedTasks => _completedTasks;
+    public IReadOnlyList<TaskKind> CompletedTasks => _completedTasks;
     public IReadOnlyList<string> SummaryNotes => _summaryNotes;
 
-    public void Start(Mvp1RunOptions options)
+    public void Start(RunOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (options.ActionCooldownSeconds < 0f)
@@ -73,22 +75,22 @@ public sealed class DailyRoutineCoordinator
 
         if (options.RunIdleRewards)
         {
-            _pendingTasks.Enqueue(Mvp1TaskKind.IdleRewards);
+            _pendingTasks.Enqueue(TaskKind.IdleRewards);
         }
 
         if (options.RunHomeGifts)
         {
-            _pendingTasks.Enqueue(Mvp1TaskKind.HomeGifts);
+            _pendingTasks.Enqueue(TaskKind.HomeGifts);
         }
 
         if (options.RunUnionRequest)
         {
-            _pendingTasks.Enqueue(Mvp1TaskKind.UnionRequest);
+            _pendingTasks.Enqueue(TaskKind.UnionRequest);
         }
 
         if (options.RunDisaster)
         {
-            _pendingTasks.Enqueue(Mvp1TaskKind.Disaster);
+            _pendingTasks.Enqueue(TaskKind.Disaster);
         }
 
         if (_pendingTasks.Count == 0)
@@ -122,9 +124,11 @@ public sealed class DailyRoutineCoordinator
             _waitingForHomeGiftPopup = false;
             _homeGiftWaitTimer = 0f;
         }
-        else if (action.Kind == AutomationActionKind.ClickTopPopupConfirm && _disasterBattleTransitionPending)
+        else if (action.Kind == AutomationActionKind.ClickTopPopupConfirm)
         {
             _disasterBattleTransitionPending = false;
+            _unionSkipSubmitPending = false;
+            _disasterSkipSubmitPending = false;
         }
     }
 
@@ -262,10 +266,10 @@ public sealed class DailyRoutineCoordinator
 
         return _currentTask.Value switch
         {
-            Mvp1TaskKind.IdleRewards => StepIdleRewards(state),
-            Mvp1TaskKind.HomeGifts => StepHomeGifts(state),
-            Mvp1TaskKind.UnionRequest => StepUnionRequest(state),
-            Mvp1TaskKind.Disaster => StepDisaster(state),
+            TaskKind.IdleRewards => StepIdleRewards(state),
+            TaskKind.HomeGifts => StepHomeGifts(state),
+            TaskKind.UnionRequest => StepUnionRequest(state),
+            TaskKind.Disaster => StepDisaster(state),
             _ => AutomationAction.Wait("未知任务")
         };
     }
@@ -286,7 +290,7 @@ public sealed class DailyRoutineCoordinator
         if (state.Scene == GameSceneKind.Home)
         {
             Status = AutomationRunStatus.Completed;
-            StatusMessage = "MVP1 日常清理已完成";
+            StatusMessage = "日常清理已完成";
             return AutomationAction.Wait(StatusMessage);
         }
 
@@ -404,6 +408,7 @@ public sealed class DailyRoutineCoordinator
     {
         if (state.TopPopup == TopPopupKind.ClearReward)
         {
+            _unionSkipSubmitPending = false;
             _unionSweptSinceOpen = true;
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "每日势力塔: 关闭扫荡奖励弹窗");
         }
@@ -412,7 +417,13 @@ public sealed class DailyRoutineCoordinator
         {
             if (_unionSweptSinceOpen)
             {
+                _unionSkipSubmitPending = false;
                 return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "每日势力塔: 扫荡完成，关闭确认弹窗");
+            }
+
+            if (_unionSkipSubmitPending)
+            {
+                return AutomationAction.Wait("每日势力塔: 已提交扫荡，等待结算弹窗...");
             }
 
             if (state.TopPopupSkipMaxReady)
@@ -420,11 +431,13 @@ public sealed class DailyRoutineCoordinator
                 return new AutomationAction(AutomationActionKind.ClickTopPopupSkipMax, Description: "每日势力塔: 点击 MAX 拉满扫荡次数");
             }
 
+            _unionSkipSubmitPending = true;
             return new AutomationAction(AutomationActionKind.ClickTopPopupConfirm, Description: "每日势力塔: 确认扫荡");
         }
 
         if (state.TopPopup == TopPopupKind.UnionRequestDetail)
         {
+            _unionSkipSubmitPending = false;
             if (_unionSweptSinceOpen)
             {
                 _unionSweptSinceOpen = false;
@@ -457,6 +470,7 @@ public sealed class DailyRoutineCoordinator
         }
 
         _unionSweptSinceOpen = false;
+        _unionSkipSubmitPending = false;
 
         if (state.Scene == GameSceneKind.UnionRequest)
         {
@@ -520,14 +534,16 @@ public sealed class DailyRoutineCoordinator
     {
         if (state.Scene == GameSceneKind.DisasterBattle)
         {
+            _disasterSkipSubmitPending = false;
             _expectingDisasterBattleConfirm = false;
             _disasterBattleTransitionPending = false;
-            StatusMessage = "每日灾厄: 战斗中，等待内置Auto完成...";
+            StatusMessage = "每日灾厄: 战斗中，等待完成...";
             return AutomationAction.Wait(StatusMessage);
         }
 
         if (state.Scene == GameSceneKind.DisasterResult)
         {
+            _disasterSkipSubmitPending = false;
             _expectingDisasterBattleConfirm = false;
             _disasterBattleTransitionPending = false;
             return new AutomationAction(AutomationActionKind.ClickDisasterResultNext, Description: "每日灾厄: 战斗结算，点击下一步");
@@ -535,6 +551,7 @@ public sealed class DailyRoutineCoordinator
 
         if (state.TopPopup == TopPopupKind.SkipReward)
         {
+            _disasterSkipSubmitPending = false;
             _disasterSweptSinceOpen = true;
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "每日灾厄: 关闭扫荡奖励弹窗");
         }
@@ -543,9 +560,16 @@ public sealed class DailyRoutineCoordinator
         {
             if (_disasterSweptSinceOpen)
             {
+                _disasterSkipSubmitPending = false;
                 return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "每日灾厄: 扫荡完成，关闭确认弹窗");
             }
 
+            if (_disasterSkipSubmitPending)
+            {
+                return AutomationAction.Wait("每日灾厄: 已提交扫荡，等待结算弹窗...");
+            }
+
+            _disasterSkipSubmitPending = true;
             return new AutomationAction(AutomationActionKind.ClickTopPopupConfirm, Description: "每日灾厄: 确认扫荡");
         }
 
@@ -563,6 +587,7 @@ public sealed class DailyRoutineCoordinator
 
         if (state.TopPopup == TopPopupKind.DisasterDetail)
         {
+            _disasterSkipSubmitPending = false;
             if (_disasterBattleTransitionPending)
             {
                 StatusMessage = "每日灾厄: 正在进入战斗...";
@@ -614,6 +639,7 @@ public sealed class DailyRoutineCoordinator
         }
 
         _disasterSweptSinceOpen = false;
+        _disasterSkipSubmitPending = false;
         _expectingDisasterBattleConfirm = false;
         _disasterBattleTransitionPending = false;
 
@@ -712,7 +738,7 @@ public sealed class DailyRoutineCoordinator
             _currentTask = null;
             _returningHomeAtEnd = true;
             StatusMessage = state.Scene == GameSceneKind.Home
-                ? "MVP1 日常清理已完成"
+                ? "日常清理已完成"
                 : "日常完成，正在返回主页";
         }
     }
@@ -746,8 +772,10 @@ public sealed class DailyRoutineCoordinator
         _waitingForHomeGiftPopup = false;
         _homeGiftWaitTimer = 0f;
         _unionSweptSinceOpen = false;
+        _unionSkipSubmitPending = false;
         _activeUnionTowerIndex = -1;
         _disasterSweptSinceOpen = false;
+        _disasterSkipSubmitPending = false;
         _expectingDisasterBattleConfirm = false;
         _disasterBattleTransitionPending = false;
         _disasterExhausted = false;
@@ -794,7 +822,7 @@ public sealed class DailyRoutineCoordinator
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{_currentTask}|{_returningHomeAtEnd}|{state.Scene}|{state.HasGlobalFooter}|{state.HasGlobalBackButton}|{state.TopPopup}|{state.TopPopupTypeName}|{state.TopPopupIsClosing}|{state.TopPopupHasConfirmButton}|{state.TopPopupDisasterIsSpecialBoss}|{state.IdleRewardsBox}|{safeHomeGiftCount}|{state.QuestSelectUnionRemaining}|{state.QuestSelectDisasterRemaining}|{towers.Count}|{unionRemainingSum}|{unionReadyCount}|{safeDisasterSlotCount}|{state.TopPopupSkipButtonReady}|{state.TopPopupSkipMaxReady}|{state.IsInputBlocked}|{state.DisasterTopHasPlayingAnimation}|{_unionSweptSinceOpen}|{_disasterSweptSinceOpen}|{_disasterBattleTransitionPending}");
+            $"{_currentTask}|{_returningHomeAtEnd}|{state.Scene}|{state.HasGlobalFooter}|{state.HasGlobalBackButton}|{state.TopPopup}|{state.TopPopupTypeName}|{state.TopPopupIsClosing}|{state.TopPopupHasConfirmButton}|{state.TopPopupDisasterIsSpecialBoss}|{state.IdleRewardsBox}|{safeHomeGiftCount}|{state.QuestSelectUnionRemaining}|{state.QuestSelectDisasterRemaining}|{towers.Count}|{unionRemainingSum}|{unionReadyCount}|{safeDisasterSlotCount}|{state.TopPopupSkipButtonReady}|{state.TopPopupSkipMaxReady}|{state.IsInputBlocked}|{state.DisasterTopHasPlayingAnimation}|{_unionSweptSinceOpen}|{_unionSkipSubmitPending}|{_disasterSweptSinceOpen}|{_disasterSkipSubmitPending}|{_disasterBattleTransitionPending}");
     }
 
     private static bool IsRewardPopup(TopPopupKind kind) =>
@@ -803,12 +831,12 @@ public sealed class DailyRoutineCoordinator
             or TopPopupKind.ClearReward
             or TopPopupKind.SkipReward;
 
-    public static string FormatTaskName(Mvp1TaskKind kind) => kind switch
+    public static string FormatTaskName(TaskKind kind) => kind switch
     {
-        Mvp1TaskKind.IdleRewards => "挂机收益",
-        Mvp1TaskKind.HomeGifts => "主页礼物",
-        Mvp1TaskKind.UnionRequest => "每日势力塔",
-        Mvp1TaskKind.Disaster => "每日灾厄",
+        TaskKind.IdleRewards => "挂机收益",
+        TaskKind.HomeGifts => "主页礼物",
+        TaskKind.UnionRequest => "每日势力塔",
+        TaskKind.Disaster => "每日灾厄",
         _ => kind.ToString()
     };
 }

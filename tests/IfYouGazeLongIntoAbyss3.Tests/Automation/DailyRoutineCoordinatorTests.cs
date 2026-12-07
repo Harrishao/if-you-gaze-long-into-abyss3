@@ -6,7 +6,7 @@ namespace IfYouGazeLongIntoAbyss3.Tests.Automation;
 
 public class DailyRoutineCoordinatorTests
 {
-    private static Mvp1RunOptions SingleTask(
+    private static RunOptions SingleTask(
         bool idle = false,
         bool home = false,
         bool union = false,
@@ -156,7 +156,7 @@ public class DailyRoutineCoordinatorTests
         var next = coordinator.Tick(homeEmpty, 0.2f);
         Assert.Equal(AutomationActionKind.None, next.Kind);
         Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
-        Assert.Contains(Mvp1TaskKind.IdleRewards, coordinator.CompletedTasks);
+        Assert.Contains(TaskKind.IdleRewards, coordinator.CompletedTasks);
         Assert.Contains(coordinator.SummaryNotes, n => n.Contains("空"));
     }
 
@@ -190,7 +190,7 @@ public class DailyRoutineCoordinatorTests
             IdleRewardsBox: IdleRewardsBoxState.Empty);
         Assert.Equal(AutomationActionKind.None, coordinator.Tick(afterClose, 0.2f).Kind);
         Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
-        Assert.Contains(Mvp1TaskKind.IdleRewards, coordinator.CompletedTasks);
+        Assert.Contains(TaskKind.IdleRewards, coordinator.CompletedTasks);
     }
 
     [Fact]
@@ -241,7 +241,7 @@ public class DailyRoutineCoordinatorTests
         var finish = coordinator.Tick(homeState1, 0.2f);
         Assert.Equal(AutomationActionKind.None, finish.Kind);
         Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
-        Assert.Contains(Mvp1TaskKind.HomeGifts, coordinator.CompletedTasks);
+        Assert.Contains(TaskKind.HomeGifts, coordinator.CompletedTasks);
     }
 
     [Fact]
@@ -332,7 +332,7 @@ public class DailyRoutineCoordinatorTests
         Assert.Equal(AutomationActionKind.None, coordinator.Tick(
             new GameScreenState(Scene: GameSceneKind.Home, RawSceneName: "Home", HasGlobalFooter: true), 0.2f).Kind);
         Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
-        Assert.Contains(Mvp1TaskKind.UnionRequest, coordinator.CompletedTasks);
+        Assert.Contains(TaskKind.UnionRequest, coordinator.CompletedTasks);
     }
 
     [Fact]
@@ -348,7 +348,7 @@ public class DailyRoutineCoordinatorTests
             QuestSelectUnionRemaining: 0), 0.2f);
 
         Assert.Equal(AutomationActionKind.ClickFooterHome, action.Kind);
-        Assert.Contains(Mvp1TaskKind.UnionRequest, coordinator.CompletedTasks);
+        Assert.Contains(TaskKind.UnionRequest, coordinator.CompletedTasks);
     }
 
     [Fact]
@@ -430,7 +430,7 @@ public class DailyRoutineCoordinatorTests
         Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.Home, RawSceneName: "Home", HasGlobalFooter: true), 0.2f).Kind);
         Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
-        Assert.Contains(Mvp1TaskKind.Disaster, coordinator.CompletedTasks);
+        Assert.Contains(TaskKind.Disaster, coordinator.CompletedTasks);
     }
 
     [Fact]
@@ -530,14 +530,14 @@ public class DailyRoutineCoordinatorTests
     public void FullMvp1Sequence_ExecutesTasksInOrderAndReturnsHome()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(new Mvp1RunOptions(
+        coordinator.Start(new RunOptions(
             RunIdleRewards: true,
             RunHomeGifts: true,
             RunUnionRequest: true,
             RunDisaster: true,
             ActionCooldownSeconds: 0.1f));
 
-        Assert.Equal(Mvp1TaskKind.IdleRewards, coordinator.CurrentTask);
+        Assert.Equal(TaskKind.IdleRewards, coordinator.CurrentTask);
 
         // 1. IdleRewards empty -> immediately advances to HomeGifts, which has 0 gifts -> advances to UnionRequest -> clicks FooterQuestSelect
         var homeEmptyNoGifts = new GameScreenState(
@@ -548,8 +548,8 @@ public class DailyRoutineCoordinatorTests
 
         var step1 = coordinator.Tick(homeEmptyNoGifts, 0.2f);
         Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, step1.Kind);
-        Assert.Equal(Mvp1TaskKind.UnionRequest, coordinator.CurrentTask);
-        Assert.Equal(new[] { Mvp1TaskKind.IdleRewards, Mvp1TaskKind.HomeGifts }, coordinator.CompletedTasks);
+        Assert.Equal(TaskKind.UnionRequest, coordinator.CurrentTask);
+        Assert.Equal(new[] { TaskKind.IdleRewards, TaskKind.HomeGifts }, coordinator.CompletedTasks);
 
         // 2. QuestSelect -> UnionRequest has 0 remaining, Disaster has 0 remaining -> advances through both to ReturnHome
         var questAllZero = new GameScreenState(
@@ -563,7 +563,7 @@ public class DailyRoutineCoordinatorTests
         Assert.Equal(AutomationActionKind.ClickFooterHome, step2.Kind);
         Assert.Null(coordinator.CurrentTask);
         Assert.Equal(
-            new[] { Mvp1TaskKind.IdleRewards, Mvp1TaskKind.HomeGifts, Mvp1TaskKind.UnionRequest, Mvp1TaskKind.Disaster },
+            new[] { TaskKind.IdleRewards, TaskKind.HomeGifts, TaskKind.UnionRequest, TaskKind.Disaster },
             coordinator.CompletedTasks);
 
         // 3. Back on Home -> Completed
@@ -833,7 +833,7 @@ public class DailyRoutineCoordinatorTests
 
         Assert.Equal(AutomationActionKind.None, action.Kind);
         Assert.Equal(AutomationRunStatus.Running, coordinator.Status);
-        Assert.Equal(Mvp1TaskKind.UnionRequest, coordinator.CurrentTask);
+        Assert.Equal(TaskKind.UnionRequest, coordinator.CurrentTask);
         Assert.Contains("等待", coordinator.StatusMessage);
     }
 
@@ -857,7 +857,7 @@ public class DailyRoutineCoordinatorTests
             UnionTowers: clearedTowers), 0.2f);
 
         Assert.Equal(AutomationActionKind.ClickHeaderBack, backAction.Kind);
-        Assert.Equal(Mvp1TaskKind.Disaster, coordinator.CurrentTask);
+        Assert.Equal(TaskKind.Disaster, coordinator.CurrentTask);
 
         // 2. Arrives at QuestSelect -> clicks Disaster
         var disasterAction = coordinator.Tick(new GameScreenState(
@@ -916,8 +916,156 @@ public class DailyRoutineCoordinatorTests
             UnionTowers: clearedTowers), 0.2f);
 
         Assert.Equal(AutomationActionKind.None, waitAction.Kind);
-        Assert.Equal(Mvp1TaskKind.Disaster, coordinator.CurrentTask);
+        Assert.Equal(TaskKind.Disaster, coordinator.CurrentTask);
         Assert.Contains("等待导航栏", coordinator.StatusMessage);
         Assert.DoesNotContain("切换下一任务", coordinator.StatusMessage);
+    }
+
+    [Fact]
+    public void UnionRequest_AfterSkipConfirmClick_WaitsInsteadOfDoubleSubmitting_AndRollsBackOnFailure()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+
+        var towers = new[]
+        {
+            new UnionTowerState(0, "Milesgard", IsOpen: true, RemainingCount: 4, MaxCount: 4, CanChallenge: false, CanSkip: true, IsEntryButtonClickable: true)
+        };
+
+        // 1. Open maxed tower directly to skip confirm
+        var openAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            UnionTowers: towers), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickUnionTowerChallenge, openAction.Kind);
+
+        // 2. Max out skip count
+        var maxAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.UnionRequestSkipConfirm,
+            TopPopupSkipMaxReady: true), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickTopPopupSkipMax, maxAction.Kind);
+
+        // 3. Submit confirm once
+        var confirmAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.UnionRequestSkipConfirm,
+            TopPopupSkipMaxReady: false), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, confirmAction.Kind);
+
+        // 4. API latency > cooldown while confirm popup still open -> MUST WAIT, never double-submit
+        var waitAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.UnionRequestSkipConfirm,
+            TopPopupSkipMaxReady: false), 0.2f);
+        Assert.Equal(AutomationActionKind.None, waitAction.Kind);
+        Assert.Contains("等待", coordinator.StatusMessage);
+
+        // 5. Rollback on execution failure -> retries Confirm once
+        coordinator.NotifyActionExecutionFailed(confirmAction);
+        var retryConfirm = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.UnionRequestSkipConfirm,
+            TopPopupSkipMaxReady: false), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, retryConfirm.Kind);
+
+        // Waits again after retry
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.UnionRequestSkipConfirm,
+            TopPopupSkipMaxReady: false), 0.2f).Kind);
+
+        // 6. ClearReward arrives -> closes reward popup
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.ClearReward), 0.2f).Kind);
+
+        // 7. Stacked UnionRequestSkipConfirm remains -> cancels instead of re-submitting
+        Assert.Equal(AutomationActionKind.ClickTopPopupCancel, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.UnionRequestSkipConfirm,
+            TopPopupSkipMaxReady: false), 0.2f).Kind);
+    }
+
+    [Fact]
+    public void Disaster_AfterSimpleSkipConfirmClick_WaitsInsteadOfDoubleSubmitting_AndRollsBackOnFailure()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(disaster: true, cooldown: 0.1f));
+
+        var slots = new[]
+        {
+            new DisasterSlotState(0, IsDisasterSet: true, IsSpecialBoss: false, IsNormalAreaUiActive: true, IsSpecialLvBadgeActive: false)
+        };
+
+        Assert.Equal(AutomationActionKind.ClickDisasterSlot, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.DisasterTop,
+            RawSceneName: "DisasterTop",
+            HasGlobalFooter: true,
+            DisasterSlots: slots), 0.2f).Kind);
+
+        Assert.Equal(AutomationActionKind.ClickTopPopupSkip, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.DisasterTop,
+            RawSceneName: "DisasterTop",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.DisasterDetail,
+            TopPopupSkipButtonReady: true), 0.2f).Kind);
+
+        var confirmAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.DisasterTop,
+            RawSceneName: "DisasterTop",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.SimpleSkipConfirm,
+            TopPopupHasConfirmButton: true), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, confirmAction.Kind);
+
+        // Same popup still visible after cooldown -> MUST WAIT
+        var waitAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.DisasterTop,
+            RawSceneName: "DisasterTop",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.SimpleSkipConfirm,
+            TopPopupHasConfirmButton: true), 0.2f);
+        Assert.Equal(AutomationActionKind.None, waitAction.Kind);
+        Assert.Contains("等待", coordinator.StatusMessage);
+
+        // Execution failed rollback -> retries Confirm
+        coordinator.NotifyActionExecutionFailed(confirmAction);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.DisasterTop,
+            RawSceneName: "DisasterTop",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.SimpleSkipConfirm,
+            TopPopupHasConfirmButton: true), 0.2f).Kind);
+
+        // SkipReward arrives -> closes reward popup
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.DisasterTop,
+            RawSceneName: "DisasterTop",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.SkipReward), 0.2f).Kind);
     }
 }

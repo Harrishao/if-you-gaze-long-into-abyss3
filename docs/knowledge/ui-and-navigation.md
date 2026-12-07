@@ -47,6 +47,10 @@
   - **冒险（QuestSelect）**：`Footer/BgS2/Button_QuestSelect`（挂有 `Project.Outgame.GlobalFooterButton`）
   - **回主页 / 其它主模块**：`GlobalFooterViewController` 内部提供 `GetButton(TransitionSceneId)` 及主页、编队、酒馆、冒险、扭蛋、商店、探索等底栏按钮，可直接跨场景跳转，无需层层点击返回键。
 
+### 3.3 全局加载与阻塞遮罩（`Absf.Loading` / `RaycastMask` / `Transition`）
+- 场景过渡与射线屏蔽：`Engine/View`（`Project.SystemView`）挂载 `RaycastMask`（`IsShown`）与 `Transition`（`_showingTransitionTypes.Count > 0`）。
+- **HTTP API 请求遮罩**：服务器通信（如扫荡提交 `UnionRequestApiDataStore.RequestSkipQuestAsync`）主要使用挂载在 `Engine` 子树下的 **`Absf.Loading`**（`_runningElementInfos.Count > 0` 或 `_loadingDisplay.activeInHierarchy`）。由于代码通过 `ExecuteEvents.Execute` 派发点击会绕过 UGUI 物理遮罩，自动化输入阻塞检测必须同时检查 `Absf.Loading`、`RaycastMask` 与 `Transition`。
+
 ---
 
 ## 4. `PopupService` 模态弹窗栈与顶层优先原则

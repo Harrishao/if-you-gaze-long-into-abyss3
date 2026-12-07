@@ -24,6 +24,7 @@ public static class GameStateObserver
     internal const string GlobalMenuPath = "Engine/View/Canvas/Front/GlobalMenu";
     internal const string GlobalFooterPath = "Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer";
     internal const string PopupServicePath = "Engine/View/Canvas/Front/PopupService";
+    internal const string EngineRootPath = "Engine";
     internal const string SystemViewPath = "Engine/View";
     internal const string DisasterResultNextButtonPath = "DisasterResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next";
 
@@ -417,6 +418,16 @@ public static class GameStateObserver
 
     private static bool DetectInputBlocked()
     {
+        var engineGo = GameObject.Find(EngineRootPath);
+        var loading = engineGo != null ? engineGo.GetComponentInChildren<Absf.Loading>(includeInactive: true) : null;
+        bool apiLoading = loading != null && (
+            (loading._runningElementInfos != null && loading._runningElementInfos.Count > 0) ||
+            (loading._loadingDisplay != null && loading._loadingDisplay.activeInHierarchy));
+        if (apiLoading)
+        {
+            return true;
+        }
+
         var systemViewGo = GameObject.Find(SystemViewPath);
         if (systemViewGo == null)
         {

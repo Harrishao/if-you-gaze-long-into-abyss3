@@ -45,28 +45,28 @@ public static class PluginConfig
             "Automation",
             "EnableIdleRewards",
             true,
-            "MVP1: 是否自动领取挂机收益"
+            "是否自动领取挂机收益"
         );
 
         EnableHomeGifts = config.Bind(
             "Automation",
             "EnableHomeGifts",
             true,
-            "MVP1: 是否自动领取主页小人日常礼物（自动避让带EVENT剧情小人）"
+            "是否自动领取主页小人日常礼物（不会碰带剧情的小人）"
         );
 
         EnableUnionRequest = config.Bind(
             "Automation",
             "EnableUnionRequest",
             true,
-            "MVP1: 是否自动扫荡每日开放势力塔"
+            "是否自动扫荡每日开放的势力塔"
         );
 
         EnableDisaster = config.Bind(
             "Automation",
             "EnableDisaster",
             true,
-            "MVP1: 是否自动清理每日灾厄（首打自动战斗解锁扫荡，严格避让大灾厄）"
+            "是否自动清理每日灾厄（不会碰大灾）"
         );
 
         ActionCooldownSeconds = config.Bind(

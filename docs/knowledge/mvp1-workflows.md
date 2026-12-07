@@ -80,12 +80,12 @@ MVP1 涵盖四个日常模块：**挂机收益**、**主页小人每日礼物**�
    - **满层塔 `CanChallenge == false` 陷阱**：当某个势力塔已通关当前开放的最高层（如 STAGE 80）时，`UnionRequestContentModel.HasAvailableStage` 为 `false`，导致 `CanChallenge == false`，但 `HasSkipTargetStage` 为 `true`（`CanSkip == true`）。游戏自身 `UnionRequestContentView.SetModel` 以 **`model.CanChallenge || model.CanSkip`** 启用 `_challengeButton`，因此判断入口可点与扫荡资格时只能以 `CanSkip` 为准，绝不可要求 `CanChallenge == true`。
    - **无底栏返回**：`UnionRequest` 场景会隐藏全局底栏 `Footer`，全部势力塔处理完毕后需点击顶栏 `GlobalHeaderViewController._backButton` 退回 `QuestSelect`，再衔接到后续任务或回主页。
 3. **详情窗 -> 扫荡拉满 -> 结算闭环**：
-   - 顶层弹窗为 `Project.UnionRequest.UnionRequestDetailPopup`（`Popup_UnionRequestDetail(Clone)`）：点击 `Box/Contents/Popup_ButtonSet2/Button_SkipMode`（若不可扫荡则跳过该塔并记录日志，不强行手打）。
-   - 顶层弹窗变为 `Project.UnionRequest.UnionRequestSkipConfirmPopup`（`Popup_Comfirm_Skip_UnionRequest(Clone)`，注意原版拼写 `Comfirm`）：
+   - 当某塔仍有可打新层时，顶层弹窗为 `Project.UnionRequest.UnionRequestDetailPopup`（`Popup_UnionRequestDetail(Clone)`）：点击 `Box/Contents/Popup_ButtonSet2/Button_SkipMode`（若不可扫荡则跳过该塔并记录日志，不强行手打）。
+   - 当某塔已打满最高层（如 STAGE 80，`CanChallenge == false && CanSkip == true`）时，点击 `ButtonChallenge` 会**跳过详情窗直接弹出** `Project.UnionRequest.UnionRequestSkipConfirmPopup`（`Popup_Comfirm_Skip_UnionRequest(Clone)`，注意原版拼写 `Comfirm`）：
      1. 点击 `Box/Contents/SliderValueMaxMin/Button_Max` 将扫荡次数设为上限。
-     2. 点击 `Box/Contents/Popup_ButtonSet2/Button_Confirm`。
+     2. **一次性提交锁**：点击 `Box/Contents/Popup_ButtonSet2/Button_Confirm` 后必须置位提交中等待锁，严禁在等待 API 响应期间重复点击 `Button_Confirm`（否则在服务器扣完次数后再次发包会触发 **`Error Code: 290104` `【勢力依頼】本日の挑戦回数が上限に達した`**）。
    - 顶层弹窗变为 `Project.Outgame.QuestClearRewardNotifyPopup`（`Popup_ClearRewards(Clone)`）：点击 `Box/Parent/FullScreenCloseButton` 关闭奖励窗。
-   - 若关闭后底层 `UnionRequestDetailPopup` 仍打开则关闭它，返回 `ForceRequestTop` 继续检查下一个 `List_Country_*`，直至所有开放势力塔剩余次数归零。
+   - 若关闭后底层 `UnionRequestDetailPopup` / `UnionRequestSkipConfirmPopup` 仍打开则关闭它，返回 `ForceRequestTop` 继续检查下一个 `List_Country_*`，直至所有开放势力塔剩余次数归零。
 
 ---
 

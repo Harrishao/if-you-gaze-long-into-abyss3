@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace IfYouGazeLongIntoAbyss3.Automation.Core;
 
-public enum Mvp1TaskKind
+public enum TaskKind
 {
     IdleRewards,
     HomeGifts,
@@ -53,7 +53,7 @@ public enum IdleRewardsBoxState
     Claimable
 }
 
-public sealed record Mvp1RunOptions(
+public sealed record RunOptions(
     bool RunIdleRewards = true,
     bool RunHomeGifts = true,
     bool RunUnionRequest = true,

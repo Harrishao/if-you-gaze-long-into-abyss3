@@ -261,7 +261,7 @@ public class Behaviour : MonoBehaviour
             return;
         }
 
-        var options = new Mvp1RunOptions(
+        var options = new RunOptions(
             RunIdleRewards: PluginConfig.EnableIdleRewards.Value,
             RunHomeGifts: PluginConfig.EnableHomeGifts.Value,
             RunUnionRequest: PluginConfig.EnableUnionRequest.Value,
@@ -279,7 +279,7 @@ public class Behaviour : MonoBehaviour
         }
         else
         {
-            ShowToast("开始执行 MVP1 自动清日常", true);
+            ShowToast("开始自动收菜", true);
         }
     }
 
@@ -290,7 +290,7 @@ public class Behaviour : MonoBehaviour
         if (finalStatus == AutomationRunStatus.Completed)
         {
             Plugin.Log.LogInfo($"[Automation] Completed: {_coordinator.StatusMessage}. Notes: {notes}");
-            ShowToast("MVP1 自动清日常已完成", true);
+            ShowToast("自动收菜已完成", true);
         }
         else if (finalStatus == AutomationRunStatus.Halted)
         {
