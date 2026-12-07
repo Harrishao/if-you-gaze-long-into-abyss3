@@ -18,8 +18,8 @@ public class Plugin : BasePlugin
 
         PluginConfig.Init(Config);
 
-        ClassInjector.RegisterTypeInIl2Cpp<IfYouGazeLongIntoAbyss3Behaviour>();
-        AddComponent<IfYouGazeLongIntoAbyss3Behaviour>();
+        ClassInjector.RegisterTypeInIl2Cpp<Behaviour>();
+        AddComponent<Behaviour>();
 
         Log.LogInfo($"{MyPluginInfo.PLUGIN_NAME} loaded successfully.");
     }

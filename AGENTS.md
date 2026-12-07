@@ -38,7 +38,7 @@
   - **严格禁止**在纯 C# 核心文件中引用 `UnityEngine`、`TMPro`、`BepInEx`、`Il2CppInterop`、`Project`、`Absf`、`Absl` 等命名空间或类型，确保可在 `tests/IfYouGazeLongIntoAbyss3.Tests` 中独立编译执行。
   - 遵循 `Red -> Green -> Refactor` TDD 流程。
 - **IL2CPP / Unity 适配层（薄封装 + 实机日志验证）**：
-  - 包括 `src/Plugin.cs`、`src/PluginConfig.cs`、`src/IfYouGazeLongIntoAbyss3Behaviour.cs`、`src/Diagnostics/UiHoverDumper.cs` 等。
+  - 包括 `src/Plugin.cs`、`src/PluginConfig.cs`、`src/Behaviour.cs`、`src/Diagnostics/UiHoverDumper.cs` 等。
   - 保持逻辑极简，仅负责场景/组件读取、IMGUI 渲染与后续点击/操作派发。
 
 ---
