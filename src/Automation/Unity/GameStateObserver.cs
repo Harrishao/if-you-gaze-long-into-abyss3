@@ -21,6 +21,7 @@ namespace IfYouGazeLongIntoAbyss3.Automation.Unity;
 
 public static class GameStateObserver
 {
+    internal const string GlobalMenuPath = "Engine/View/Canvas/Front/GlobalMenu";
     internal const string GlobalFooterPath = "Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer";
     internal const string PopupServicePath = "Engine/View/Canvas/Front/PopupService";
     internal const string SystemViewPath = "Engine/View";
@@ -32,6 +33,7 @@ public static class GameStateObserver
         bool isInputBlocked = DetectInputBlocked();
 
         GlobalFooterViewController? footerCtrl = FindGlobalFooter(out bool hasGlobalFooter);
+        bool hasGlobalBackButton = FindGlobalBackButton() != null;
         IdleRewardsBoxState idleBox = ReadIdleRewardsBoxState(footerCtrl);
 
         PopupBase? topPopup = ResolveTopMostPopup();
@@ -66,6 +68,7 @@ public static class GameStateObserver
             RawSceneName: rawSceneName,
             IsInputBlocked: isInputBlocked,
             HasGlobalFooter: hasGlobalFooter,
+            HasGlobalBackButton: hasGlobalBackButton,
             TopPopup: popupKind,
             TopPopupIsClosing: topPopupIsClosing,
             TopPopupTypeName: popupTypeName,
@@ -105,6 +108,24 @@ public static class GameStateObserver
         var ctrl = footerGo.GetComponent<GlobalFooterViewController>();
         isActive = ctrl != null;
         return ctrl;
+    }
+
+    internal static AppButton? FindGlobalBackButton()
+    {
+        var menuGo = GameObject.Find(GlobalMenuPath);
+        if (menuGo == null || !menuGo.activeInHierarchy)
+        {
+            return null;
+        }
+
+        var menuCtrl = menuGo.GetComponent<GlobalMenuViewController>();
+        if (menuCtrl == null || menuCtrl._headerViewController == null)
+        {
+            return null;
+        }
+
+        AppButton? backBtn = menuCtrl._headerViewController._backButton;
+        return IsButtonClickable(backBtn) ? backBtn : null;
     }
 
     internal static PopupBase? ResolveTopMostPopup()
@@ -664,7 +685,7 @@ public static class GameStateObserver
     private static IReadOnlyList<UnionTowerState> CollectUnionTowers()
     {
         var ctrl = FindInScene<Project.UnionRequest.Top.SubViewController>("UnionRequest");
-        if (ctrl == null || ctrl._unionContentViews == null)
+        if (ctrl == null || ctrl._unionContentViews == null || ctrl._model == null)
         {
             return Array.Empty<UnionTowerState>();
         }
@@ -679,20 +700,22 @@ public static class GameStateObserver
                 continue;
             }
 
+            bool buttonClickable = IsButtonClickable(view._challengeButton);
             IUnionRequestContentViewModel? model = view._model;
             if (model != null)
             {
                 bool openObjActive = view._openRootObject == null || view._openRootObject.activeInHierarchy;
                 bool isOpen = model.IsOpeningStage && openObjActive;
-                bool canChallenge = model.CanChallenge && IsButtonClickable(view._challengeButton);
+                bool entryReady = (model.CanChallenge || model.CanSkip) && buttonClickable;
                 towers.Add(new UnionTowerState(
                     Index: i,
                     UnionKey: model.UnionType.ToString(),
                     IsOpen: isOpen,
                     RemainingCount: model.ChallengeRemainingCount,
                     MaxCount: model.ChallengeMaxCount,
-                    CanChallenge: canChallenge,
-                    CanSkip: model.CanSkip));
+                    CanChallenge: model.CanChallenge,
+                    CanSkip: model.CanSkip,
+                    IsEntryButtonClickable: entryReady));
                 continue;
             }
 
@@ -710,8 +733,9 @@ public static class GameStateObserver
                 IsOpen: fallbackOpen,
                 RemainingCount: rem,
                 MaxCount: max,
-                CanChallenge: IsButtonClickable(view._challengeButton),
-                CanSkip: true));
+                CanChallenge: buttonClickable,
+                CanSkip: true,
+                IsEntryButtonClickable: buttonClickable));
         }
 
         return towers;

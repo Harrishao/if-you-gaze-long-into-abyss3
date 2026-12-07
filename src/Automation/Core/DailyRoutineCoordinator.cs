@@ -195,7 +195,8 @@ public sealed class DailyRoutineCoordinator
                 _homeGiftWaitTimer += dt;
                 if (_homeGiftWaitTimer < HomeGiftPopupWaitSeconds)
                 {
-                    return AutomationAction.Wait("等待小人礼物弹窗...");
+                    StatusMessage = "等待小人礼物弹窗...";
+                    return AutomationAction.Wait(StatusMessage);
                 }
 
                 _waitingForHomeGiftPopup = false;
@@ -237,6 +238,10 @@ public sealed class DailyRoutineCoordinator
             {
                 StatusMessage = action.Description;
             }
+        }
+        else if (!string.IsNullOrEmpty(action.Description))
+        {
+            StatusMessage = action.Description;
         }
 
         return action;
@@ -285,12 +290,12 @@ public sealed class DailyRoutineCoordinator
             return AutomationAction.Wait(StatusMessage);
         }
 
-        if (state.HasGlobalFooter)
-        {
-            return new AutomationAction(AutomationActionKind.ClickFooterHome, Description: "日常完成，返回主页");
-        }
-
-        return AutomationAction.Wait("等待全局底栏以返回主页...");
+        return NavigateViaFooterOrHeaderBack(
+            state,
+            AutomationActionKind.ClickFooterHome,
+            footerDescription: "日常完成，返回主页",
+            backDescription: "日常完成，点击返回离开当前页",
+            waitDescription: "等待导航栏以返回主页...");
     }
 
     private AutomationAction StepIdleRewards(GameScreenState state)
@@ -320,9 +325,12 @@ public sealed class DailyRoutineCoordinator
 
         if (state.Scene != GameSceneKind.Home)
         {
-            return state.HasGlobalFooter
-                ? new AutomationAction(AutomationActionKind.ClickFooterHome, Description: "挂机收益: 切换回主页")
-                : AutomationAction.Wait("挂机收益: 等待返回主页...");
+            return NavigateViaFooterOrHeaderBack(
+                state,
+                AutomationActionKind.ClickFooterHome,
+                footerDescription: "挂机收益: 切换回主页",
+                backDescription: "挂机收益: 点击返回以离开当前页",
+                waitDescription: "挂机收益: 等待返回主页...");
         }
 
         if (state.IdleRewardsBox == IdleRewardsBoxState.Empty)
@@ -354,9 +362,12 @@ public sealed class DailyRoutineCoordinator
 
         if (state.Scene != GameSceneKind.Home)
         {
-            return state.HasGlobalFooter
-                ? new AutomationAction(AutomationActionKind.ClickFooterHome, Description: "主页礼物: 切换回主页")
-                : AutomationAction.Wait("主页礼物: 等待进入主页...");
+            return NavigateViaFooterOrHeaderBack(
+                state,
+                AutomationActionKind.ClickFooterHome,
+                footerDescription: "主页礼物: 切换回主页",
+                backDescription: "主页礼物: 点击返回以离开当前页",
+                waitDescription: "主页礼物: 等待进入主页...");
         }
 
         var candidates = state.SafeHomeGiftCandidates;
@@ -450,6 +461,11 @@ public sealed class DailyRoutineCoordinator
         if (state.Scene == GameSceneKind.UnionRequest)
         {
             var towers = state.SafeUnionTowers;
+            if (towers.Count == 0)
+            {
+                return AutomationAction.Wait("每日势力塔: 等待势力塔列表加载...");
+            }
+
             for (int i = 0; i < towers.Count; i++)
             {
                 var tower = towers[i];
@@ -458,11 +474,16 @@ public sealed class DailyRoutineCoordinator
                     continue;
                 }
 
-                if (!tower.CanChallenge || !tower.CanSkip)
+                if (!tower.CanSkip)
                 {
                     _skippedUnionTowers.Add(tower.Index);
                     _summaryNotes.Add($"势力塔 {tower.UnionKey}: 不可扫荡(已跳过)");
                     continue;
+                }
+
+                if (!tower.IsEntryButtonClickable)
+                {
+                    return AutomationAction.Wait($"每日势力塔: 等待 {tower.UnionKey} 入口按钮就绪...");
                 }
 
                 _activeUnionTowerIndex = tower.Index;
@@ -487,9 +508,12 @@ public sealed class DailyRoutineCoordinator
             return new AutomationAction(AutomationActionKind.ClickQuestSelectUnionRequest, Description: "每日势力塔: 进入势力委托");
         }
 
-        return state.HasGlobalFooter
-            ? new AutomationAction(AutomationActionKind.ClickFooterQuestSelect, Description: "每日势力塔: 前往冒险入口")
-            : AutomationAction.Wait("每日势力塔: 等待全局底栏...");
+        return NavigateViaFooterOrHeaderBack(
+            state,
+            AutomationActionKind.ClickFooterQuestSelect,
+            footerDescription: "每日势力塔: 前往冒险入口",
+            backDescription: "每日势力塔: 点击返回以离开当前页",
+            waitDescription: "每日势力塔: 等待导航栏...");
     }
 
     private AutomationAction StepDisaster(GameScreenState state)
@@ -638,9 +662,32 @@ public sealed class DailyRoutineCoordinator
             return new AutomationAction(AutomationActionKind.ClickQuestSelectDisaster, Description: "每日灾厄: 进入灾厄战");
         }
 
-        return state.HasGlobalFooter
-            ? new AutomationAction(AutomationActionKind.ClickFooterQuestSelect, Description: "每日灾厄: 前往冒险入口")
-            : AutomationAction.Wait("每日灾厄: 等待全局底栏...");
+        return NavigateViaFooterOrHeaderBack(
+            state,
+            AutomationActionKind.ClickFooterQuestSelect,
+            footerDescription: "每日灾厄: 前往冒险入口",
+            backDescription: "每日灾厄: 点击返回离开当前页",
+            waitDescription: "每日灾厄: 等待导航栏...");
+    }
+
+    private static AutomationAction NavigateViaFooterOrHeaderBack(
+        GameScreenState state,
+        AutomationActionKind footerAction,
+        string footerDescription,
+        string backDescription,
+        string waitDescription)
+    {
+        if (state.HasGlobalFooter)
+        {
+            return new AutomationAction(footerAction, Description: footerDescription);
+        }
+
+        if (state.HasGlobalBackButton)
+        {
+            return new AutomationAction(AutomationActionKind.ClickHeaderBack, Description: backDescription);
+        }
+
+        return AutomationAction.Wait(waitDescription);
     }
 
     private void CompleteCurrentTask(string note, GameScreenState state)
@@ -721,12 +768,17 @@ public sealed class DailyRoutineCoordinator
         }
 
         int unionRemainingSum = 0;
+        int unionReadyCount = 0;
         var towers = state.SafeUnionTowers;
         for (int i = 0; i < towers.Count; i++)
         {
             if (towers[i].IsOpen && towers[i].RemainingCount > 0)
             {
                 unionRemainingSum += towers[i].RemainingCount;
+                if (towers[i].CanSkip && towers[i].IsEntryButtonClickable && !_skippedUnionTowers.Contains(towers[i].Index))
+                {
+                    unionReadyCount++;
+                }
             }
         }
 
@@ -742,7 +794,7 @@ public sealed class DailyRoutineCoordinator
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{_currentTask}|{_returningHomeAtEnd}|{state.Scene}|{state.HasGlobalFooter}|{state.TopPopup}|{state.TopPopupTypeName}|{state.TopPopupIsClosing}|{state.TopPopupHasConfirmButton}|{state.TopPopupDisasterIsSpecialBoss}|{state.IdleRewardsBox}|{safeHomeGiftCount}|{state.QuestSelectUnionRemaining}|{state.QuestSelectDisasterRemaining}|{unionRemainingSum}|{safeDisasterSlotCount}|{state.TopPopupSkipButtonReady}|{state.TopPopupSkipMaxReady}|{state.IsInputBlocked}|{state.DisasterTopHasPlayingAnimation}|{_unionSweptSinceOpen}|{_disasterSweptSinceOpen}|{_disasterBattleTransitionPending}");
+            $"{_currentTask}|{_returningHomeAtEnd}|{state.Scene}|{state.HasGlobalFooter}|{state.HasGlobalBackButton}|{state.TopPopup}|{state.TopPopupTypeName}|{state.TopPopupIsClosing}|{state.TopPopupHasConfirmButton}|{state.TopPopupDisasterIsSpecialBoss}|{state.IdleRewardsBox}|{safeHomeGiftCount}|{state.QuestSelectUnionRemaining}|{state.QuestSelectDisasterRemaining}|{towers.Count}|{unionRemainingSum}|{unionReadyCount}|{safeDisasterSlotCount}|{state.TopPopupSkipButtonReady}|{state.TopPopupSkipMaxReady}|{state.IsInputBlocked}|{state.DisasterTopHasPlayingAnimation}|{_unionSweptSinceOpen}|{_disasterSweptSinceOpen}|{_disasterBattleTransitionPending}");
     }
 
     private static bool IsRewardPopup(TopPopupKind kind) =>

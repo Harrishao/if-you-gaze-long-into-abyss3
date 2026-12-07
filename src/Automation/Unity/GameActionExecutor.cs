@@ -24,6 +24,7 @@ public static class GameActionExecutor
                 AutomationActionKind.None => true,
                 AutomationActionKind.ClickFooterHome => ClickFooterHome(),
                 AutomationActionKind.ClickFooterQuestSelect => ClickFooterQuestSelect(),
+                AutomationActionKind.ClickHeaderBack => ClickHeaderBack(),
                 AutomationActionKind.ClickIdleRewardsBox => ClickIdleRewardsBox(),
                 AutomationActionKind.TriggerHomeGift => TriggerHomeGift(action),
                 AutomationActionKind.ClickQuestSelectUnionRequest => ClickQuestSelectUnionRequest(),
@@ -66,6 +67,12 @@ public static class GameActionExecutor
         }
 
         return TryClickAppButton(footer._questButton.Button, "Footer.QuestSelect");
+    }
+
+    private static bool ClickHeaderBack()
+    {
+        AppButton? backBtn = GameStateObserver.FindGlobalBackButton();
+        return TryClickAppButton(backBtn, "Header.Back");
     }
 
     private static bool ClickIdleRewardsBox()

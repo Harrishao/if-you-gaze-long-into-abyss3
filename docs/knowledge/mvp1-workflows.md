@@ -71,12 +71,14 @@ MVP1 涵盖四个日常模块：**挂机收益**、**主页小人每日礼物**�
    - 容器路径：`QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/Button_Reinforcement`（挂载 `Project.SwitchObject`）。
    - 其下子节点按星期命名切换（例如周四为 `04_Thu/Button_04_Thu/Button`），**严禁写死星期名称**，必须遍历 `Button_Reinforcement` 子节点找到当前 `activeInHierarchy` 的 `Project.QuestSelect.Top.QuestSelectButton` / `Project.AppButton`。
    - 注意：`QuestSelect` 入口上的 `Button_Status/Value`（如 `"3/3"`）仅反映聚合或单塔达成数，若有剩余次数则点击进入 `UnionRequest` 场景逐塔核查。
-2. **`UnionRequest` 列表页多塔遍历**：
-   - 容器：`UnionRequest/UICanvas/RootUI/UIGroup/ForceRequestTop`，挂载 `Project.UnionRequest.Top.SubViewController`。
+2. **`UnionRequest` 列表页多塔遍历与满层判据**：
+   - 容器：`UnionRequest/UICanvas/RootUI/UIGroup/ForceRequestTop`，挂载 `Project.UnionRequest.Top.SubViewController`（等待 `_model != null` 后再读取列表）。
    - 各势力条目：`List_Country_*`（如 `List_Country_Coalition`、`List_Country_Eldorana` 等），均挂载 `Project.UnionRequest.UnionRequestContentView`：
      - `_openRootObject`（子节点 `Open`）：`activeInHierarchy == true` 表示该势力今日开放且已解锁（未开放时 `_lockRootObject` 即 `Lock` 激活）。
      - `_challengeCountText`（或 `Open/ButtonChallenge/RootUI/Parts/Label/Layout/Text`）：格式如 `"3/3"`，解析分子 `> 0` 即表示该势力还有剩余次数。
      - `_challengeButton`（`Open/ButtonChallenge`）：点击打开该势力的详情弹窗。
+   - **满层塔 `CanChallenge == false` 陷阱**：当某个势力塔已通关当前开放的最高层（如 STAGE 80）时，`UnionRequestContentModel.HasAvailableStage` 为 `false`，导致 `CanChallenge == false`，但 `HasSkipTargetStage` 为 `true`（`CanSkip == true`）。游戏自身 `UnionRequestContentView.SetModel` 以 **`model.CanChallenge || model.CanSkip`** 启用 `_challengeButton`，因此判断入口可点与扫荡资格时只能以 `CanSkip` 为准，绝不可要求 `CanChallenge == true`。
+   - **无底栏返回**：`UnionRequest` 场景会隐藏全局底栏 `Footer`，全部势力塔处理完毕后需点击顶栏 `GlobalHeaderViewController._backButton` 退回 `QuestSelect`，再衔接到后续任务或回主页。
 3. **详情窗 -> 扫荡拉满 -> 结算闭环**：
    - 顶层弹窗为 `Project.UnionRequest.UnionRequestDetailPopup`（`Popup_UnionRequestDetail(Clone)`）：点击 `Box/Contents/Popup_ButtonSet2/Button_SkipMode`（若不可扫荡则跳过该塔并记录日志，不强行手打）。
    - 顶层弹窗变为 `Project.UnionRequest.UnionRequestSkipConfirmPopup`（`Popup_Comfirm_Skip_UnionRequest(Clone)`，注意原版拼写 `Comfirm`）：

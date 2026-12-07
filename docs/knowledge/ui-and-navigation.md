@@ -37,10 +37,11 @@
 - `DisasterTop`：每日灾厄主场景（`Project.Disaster.TopScene`）
 - `DisasterResult`：灾厄手打结算场景（`Project.BattleResult.DisasterResult.TopScene`）
 
-### 3.2 常驻全局底栏（`GlobalMenu`）
+### 3.2 常驻全局导航（`GlobalMenu` / `Header` / `Footer`）
 - 根节点路径：`Engine/View/Canvas/Front/GlobalMenu`（挂载 `Project.Outgame.GlobalMenuViewController`）
+- 顶栏控制器：`GlobalMenuViewController._headerViewController`（`Project.Outgame.GlobalHeaderViewController`），在 `HeaderDisplayMode = Default` 时激活左上方返回按钮 `GlobalMenuViewController.BackButton`（`_backButton`）。
 - 底栏控制器：`Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer`（挂载 `Project.Outgame.GlobalFooterViewController`）
-- `GlobalMenu` 在 `Home`、`QuestSelect`、`UnionRequest`、`DisasterTop` 等外围场景中**全程保持激活**。
+- **注意场景差异**：`GlobalMenu` 根节点在 `Home`、`QuestSelect`、`UnionRequest`、`DisasterTop` 中保持激活，但 `UnionRequest` 的 `GlobalMenuParameter.FooterDisplayMode` 为 `GlobalFooterUtility.DisplayMode.None (0)`，因此 **`GlobalMenu/RootUI/Footer` 会在 `UnionRequest` 场景被主动隐藏**，离开 `UnionRequest` 必须点击顶栏返回键 `GlobalHeaderViewController._backButton`（通过 `SceneHistory.Back()` 返回 `QuestSelect`），不可死等 `Footer`。
 - 已确认底栏关键入口：
   - **挂机收益箱**：`Footer/BgL1/Button_RewardsBox`（父节点 `BgL1` 挂有 `Project.IdleExploration.IdleExplorationRewardsServiceView`）
   - **冒险（QuestSelect）**：`Footer/BgS2/Button_QuestSelect`（挂有 `Project.Outgame.GlobalFooterButton`）

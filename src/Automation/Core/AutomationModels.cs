@@ -84,7 +84,8 @@ public sealed record UnionTowerState(
     int RemainingCount,
     int MaxCount,
     bool CanChallenge,
-    bool CanSkip);
+    bool CanSkip,
+    bool IsEntryButtonClickable = true);
 
 public sealed record DisasterSlotState(
     int SlotIndex,
@@ -105,6 +106,7 @@ public sealed record GameScreenState(
     string RawSceneName = "",
     bool IsInputBlocked = false,
     bool HasGlobalFooter = false,
+    bool HasGlobalBackButton = false,
     TopPopupKind TopPopup = TopPopupKind.None,
     string? TopPopupTypeName = null,
     bool TopPopupIsClosing = false,
@@ -136,6 +138,7 @@ public enum AutomationActionKind
     None,
     ClickFooterHome,
     ClickFooterQuestSelect,
+    ClickHeaderBack,
     ClickIdleRewardsBox,
     TriggerHomeGift,
     ClickQuestSelectUnionRequest,

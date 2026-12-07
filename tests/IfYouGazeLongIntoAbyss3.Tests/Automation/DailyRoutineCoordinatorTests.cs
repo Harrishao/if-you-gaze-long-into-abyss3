@@ -756,4 +756,168 @@ public class DailyRoutineCoordinatorTests
         Assert.Equal(AutomationActionKind.ClickUnionTowerChallenge, clickTower1.Kind);
         Assert.Equal(1, clickTower1.TargetIndex);
     }
+
+    [Fact]
+    public void UnionRequest_MaxedTowerWithCanChallengeFalseAndCanSkipTrue_StillSweepsInsteadOfSkipping()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+
+        var towers = new[]
+        {
+            new UnionTowerState(0, "Milesgard", IsOpen: true, RemainingCount: 4, MaxCount: 4, CanChallenge: false, CanSkip: true, IsEntryButtonClickable: true)
+        };
+
+        var action = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            UnionTowers: towers), 0.2f);
+
+        Assert.Equal(AutomationActionKind.ClickUnionTowerChallenge, action.Kind);
+        Assert.Equal(0, action.TargetIndex);
+        Assert.DoesNotContain(coordinator.SummaryNotes, n => n.Contains("不可扫荡"));
+    }
+
+    [Fact]
+    public void UnionRequest_SkippableTowerWithUnreadyButton_WaitsInsteadOfPermanentlySkipping()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+
+        var unreadyTowers = new[]
+        {
+            new UnionTowerState(0, "Milesgard", IsOpen: true, RemainingCount: 4, MaxCount: 4, CanChallenge: false, CanSkip: true, IsEntryButtonClickable: false)
+        };
+
+        var waitAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            UnionTowers: unreadyTowers), 0.2f);
+
+        Assert.Equal(AutomationActionKind.None, waitAction.Kind);
+        Assert.Contains("等待", coordinator.StatusMessage);
+        Assert.DoesNotContain(coordinator.SummaryNotes, n => n.Contains("不可扫荡"));
+
+        var readyTowers = new[]
+        {
+            new UnionTowerState(0, "Milesgard", IsOpen: true, RemainingCount: 4, MaxCount: 4, CanChallenge: false, CanSkip: true, IsEntryButtonClickable: true)
+        };
+
+        var challengeAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            UnionTowers: readyTowers), 0.2f);
+
+        Assert.Equal(AutomationActionKind.ClickUnionTowerChallenge, challengeAction.Kind);
+        Assert.Equal(0, challengeAction.TargetIndex);
+    }
+
+    [Fact]
+    public void UnionRequest_EmptyTowerListWhileLoading_WaitsInsteadOfCompleting()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+
+        var action = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            UnionTowers: Array.Empty<UnionTowerState>()), 0.2f);
+
+        Assert.Equal(AutomationActionKind.None, action.Kind);
+        Assert.Equal(AutomationRunStatus.Running, coordinator.Status);
+        Assert.Equal(Mvp1TaskKind.UnionRequest, coordinator.CurrentTask);
+        Assert.Contains("等待", coordinator.StatusMessage);
+    }
+
+    [Fact]
+    public void UnionRequest_WithoutGlobalFooter_UsesHeaderBackToTransitionToDisasterAndReturnHome()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(union: true, disaster: true, cooldown: 0.1f));
+
+        var clearedTowers = new[]
+        {
+            new UnionTowerState(0, "Milesgard", IsOpen: true, RemainingCount: 0, MaxCount: 4, CanChallenge: false, CanSkip: false, IsEntryButtonClickable: false)
+        };
+
+        // 1. UnionRequest finishes on UnionRequest scene without GlobalFooter -> must click Header Back to advance to Disaster
+        var backAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            UnionTowers: clearedTowers), 0.2f);
+
+        Assert.Equal(AutomationActionKind.ClickHeaderBack, backAction.Kind);
+        Assert.Equal(Mvp1TaskKind.Disaster, coordinator.CurrentTask);
+
+        // 2. Arrives at QuestSelect -> clicks Disaster
+        var disasterAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            QuestSelectDisasterRemaining: 2), 0.2f);
+
+        Assert.Equal(AutomationActionKind.ClickQuestSelectDisaster, disasterAction.Kind);
+
+        // 3. Single-task UnionRequest finishing on UnionRequest without GlobalFooter -> StepReturnHomeAtEnd clicks Header Back, then Footer Home
+        var singleUnion = new DailyRoutineCoordinator();
+        singleUnion.Start(SingleTask(union: true, cooldown: 0.1f));
+
+        var returnBack = singleUnion.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: true,
+            UnionTowers: clearedTowers), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickHeaderBack, returnBack.Kind);
+        Assert.Null(singleUnion.CurrentTask);
+
+        var returnHome = singleUnion.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, returnHome.Kind);
+
+        var done = singleUnion.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true), 0.2f);
+        Assert.Equal(AutomationActionKind.None, done.Kind);
+        Assert.Equal(AutomationRunStatus.Completed, singleUnion.Status);
+    }
+
+    [Fact]
+    public void Tick_WaitActionUpdatesStatusMessageInsteadOfKeepingStaleMessage()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(union: true, disaster: true, cooldown: 0.1f));
+
+        var clearedTowers = new[]
+        {
+            new UnionTowerState(0, "Milesgard", IsOpen: true, RemainingCount: 0, MaxCount: 4, CanChallenge: false, CanSkip: false, IsEntryButtonClickable: false)
+        };
+
+        var waitAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.UnionRequest,
+            RawSceneName: "UnionRequest",
+            HasGlobalFooter: false,
+            HasGlobalBackButton: false,
+            UnionTowers: clearedTowers), 0.2f);
+
+        Assert.Equal(AutomationActionKind.None, waitAction.Kind);
+        Assert.Equal(Mvp1TaskKind.Disaster, coordinator.CurrentTask);
+        Assert.Contains("等待导航栏", coordinator.StatusMessage);
+        Assert.DoesNotContain("切换下一任务", coordinator.StatusMessage);
+    }
 }
