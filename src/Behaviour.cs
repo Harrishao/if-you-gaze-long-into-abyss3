@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BepInEx.Configuration;
 using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Automation.Unity;
@@ -19,18 +20,22 @@ public class Behaviour : MonoBehaviour
 
     private GUIStyle? _toastBoxStyle;
     private GUIStyle? _toastTextStyle;
+    private GUIStyle? _panelBorderStyle;
     private GUIStyle? _panelBoxStyle;
     private GUIStyle? _panelHeaderStyle;
     private GUIStyle? _panelTextStyle;
-    private GUIStyle? _panelButtonStyle;
+    private GUIStyle? _hideButtonStyle;
+    private GUIStyle? _toggleRowOffStyle;
+    private GUIStyle? _toggleRowOnStyle;
+    private GUIStyle? _toggleTextOffStyle;
+    private GUIStyle? _toggleTextOnStyle;
     private GUIStyle? _panelPrimaryButtonStyle;
     private GUIStyle? _panelStopButtonStyle;
 
-    private Texture2D? _toastBgTexture;
-    private Texture2D? _panelBgTexture;
-    private Texture2D? _btnBgTexture;
-    private Texture2D? _primaryBtnBgTexture;
-    private Texture2D? _stopBtnBgTexture;
+    private Texture2D? _dividerTexture;
+    private Texture2D? _checkboxUncheckedTexture;
+    private Texture2D? _checkboxCheckedTexture;
+    private readonly List<Texture2D> _ownedTextures = new();
 
     // IL2CPP 构造函数
     public Behaviour(IntPtr ptr) : base(ptr)
@@ -44,18 +49,29 @@ public class Behaviour : MonoBehaviour
 
     private void OnDestroy()
     {
-        DestroyTexture(ref _toastBgTexture);
-        DestroyTexture(ref _panelBgTexture);
-        DestroyTexture(ref _btnBgTexture);
-        DestroyTexture(ref _primaryBtnBgTexture);
-        DestroyTexture(ref _stopBtnBgTexture);
+        for (int i = 0; i < _ownedTextures.Count; i++)
+        {
+            if (_ownedTextures[i] != null)
+            {
+                Destroy(_ownedTextures[i]);
+            }
+        }
+        _ownedTextures.Clear();
 
+        _dividerTexture = null;
+        _checkboxUncheckedTexture = null;
+        _checkboxCheckedTexture = null;
         _toastBoxStyle = null;
         _toastTextStyle = null;
+        _panelBorderStyle = null;
         _panelBoxStyle = null;
         _panelHeaderStyle = null;
         _panelTextStyle = null;
-        _panelButtonStyle = null;
+        _hideButtonStyle = null;
+        _toggleRowOffStyle = null;
+        _toggleRowOnStyle = null;
+        _toggleTextOffStyle = null;
+        _toggleTextOnStyle = null;
         _panelPrimaryButtonStyle = null;
         _panelStopButtonStyle = null;
     }
@@ -79,11 +95,6 @@ public class Behaviour : MonoBehaviour
         if (Input.GetKeyDown(PluginConfig.TogglePanelKey.Value))
         {
             _isPanelVisible = !_isPanelVisible;
-        }
-
-        if (Input.GetKeyDown(PluginConfig.StartStopRoutineKey.Value))
-        {
-            ToggleRoutineExecution();
         }
 
         if (_coordinator.Status == AutomationRunStatus.Running)
@@ -129,50 +140,57 @@ public class Behaviour : MonoBehaviour
 
         const float panelX = 16f;
         const float panelY = 16f;
-        const float panelW = 310f;
+        const float panelW = 304f;
         const float pad = 12f;
         const float innerW = panelW - pad * 2f;
 
         string summaryText = BuildSummaryDisplay();
-        float summaryHeight = string.IsNullOrEmpty(summaryText) ? 0f : 66f;
-        float panelH = 316f + summaryHeight;
+        bool hasSummary = !string.IsNullOrEmpty(summaryText);
+        const float statusHeight = 70f;
+        const float summaryHeight = 66f;
+        float panelH = hasSummary ? 376f : 306f;
 
+        GUI.Box(new Rect(panelX - 1f, panelY - 1f, panelW + 2f, panelH + 2f), GUIContent.none, _panelBorderStyle!);
         GUI.Box(new Rect(panelX, panelY, panelW, panelH), GUIContent.none, _panelBoxStyle!);
 
         float x = panelX + pad;
-        float y = panelY + 10f;
+        float y = panelY + 12f;
 
         GUI.Label(
-            new Rect(x, y, innerW - 64f, 24f),
+            new Rect(x, y, innerW - 68f, 24f),
             new GUIContent("当你凝视深渊时..."),
             _panelHeaderStyle!);
 
-        if (GUI.Button(new Rect(x + innerW - 60f, y, 60f, 22f), new GUIContent("隐藏 F8"), _panelButtonStyle!))
+        if (GUI.Button(new Rect(x + innerW - 62f, y + 1f, 62f, 22f), new GUIContent("隐藏"), _hideButtonStyle!))
         {
             _isPanelVisible = false;
         }
 
         y += 30f;
+        GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
+        y += 8f;
 
         DrawTaskToggle(x, y, innerW, "挂机箱", PluginConfig.EnableIdleRewards);
-        y += 28f;
+        y += 30f;
         DrawTaskToggle(x, y, innerW, "送礼小人", PluginConfig.EnableHomeGifts);
-        y += 28f;
+        y += 30f;
         DrawTaskToggle(x, y, innerW, "势力塔", PluginConfig.EnableUnionRequest);
-        y += 28f;
+        y += 30f;
         DrawTaskToggle(x, y, innerW, "灾厄", PluginConfig.EnableDisaster);
         y += 34f;
 
         bool isRunning = _coordinator.Status == AutomationRunStatus.Running;
-        string primaryLabel = isRunning ? "停止运行 (F9)" : "开始清日常 (F9)";
+        string primaryLabel = isRunning ? "停止运行" : "开始运行";
         GUIStyle primaryStyle = isRunning ? _panelStopButtonStyle! : _panelPrimaryButtonStyle!;
 
-        if (GUI.Button(new Rect(x, y, innerW, 32f), new GUIContent(primaryLabel), primaryStyle))
+        if (GUI.Button(new Rect(x, y, innerW, 34f), new GUIContent(primaryLabel), primaryStyle))
         {
             ToggleRoutineExecution();
         }
 
-        y += 40f;
+        y += 42f;
+        GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
+        y += 8f;
 
         string taskLabel = _coordinator.CurrentTask.HasValue
             ? DailyRoutineCoordinator.FormatTaskName(_coordinator.CurrentTask.Value)
@@ -182,11 +200,11 @@ public class Behaviour : MonoBehaviour
             $"状态: {FormatRunStatus(_coordinator.Status)} | 当前: {taskLabel}\n" +
             $"说明: {_coordinator.StatusMessage}";
 
-        GUI.Label(new Rect(x, y, innerW, 72f), new GUIContent(statusBlock), _panelTextStyle!);
+        GUI.Label(new Rect(x, y, innerW, statusHeight), new GUIContent(statusBlock), _panelTextStyle!);
 
-        if (summaryHeight > 0f)
+        if (hasSummary)
         {
-            y += 74f;
+            y += statusHeight + 4f;
             GUI.Label(new Rect(x, y, innerW, summaryHeight), new GUIContent(summaryText), _panelTextStyle!);
         }
     }
@@ -194,11 +212,24 @@ public class Behaviour : MonoBehaviour
     [HideFromIl2Cpp]
     private void DrawTaskToggle(float x, float y, float width, string title, ConfigEntry<bool> entry)
     {
-        string prefix = entry.Value ? "[x] " : "[ ] ";
-        if (GUI.Button(new Rect(x, y, width, 24f), new GUIContent(prefix + title), _panelButtonStyle!))
+        bool isChecked = entry.Value;
+        var rowRect = new Rect(x, y, width, 26f);
+        GUIStyle rowStyle = isChecked ? _toggleRowOnStyle! : _toggleRowOffStyle!;
+
+        if (GUI.Button(rowRect, GUIContent.none, rowStyle))
         {
-            entry.Value = !entry.Value;
+            isChecked = !isChecked;
+            entry.Value = isChecked;
         }
+
+        const float boxSize = 16f;
+        var checkRect = new Rect(x + 8f, y + (rowRect.height - boxSize) * 0.5f, boxSize, boxSize);
+        Texture2D checkTex = isChecked ? _checkboxCheckedTexture! : _checkboxUncheckedTexture!;
+        GUI.DrawTexture(checkRect, checkTex);
+
+        var labelRect = new Rect(x + 32f, y, width - 40f, rowRect.height);
+        GUIStyle labelStyle = isChecked ? _toggleTextOnStyle! : _toggleTextOffStyle!;
+        GUI.Label(labelRect, new GUIContent(title), labelStyle);
     }
 
     [HideFromIl2Cpp]
@@ -224,7 +255,7 @@ public class Behaviour : MonoBehaviour
     {
         if (_coordinator.Status == AutomationRunStatus.Running)
         {
-            _coordinator.Stop("已手动停止 (F9)");
+            _coordinator.Stop("已手动停止");
             Plugin.Log.LogInfo("[Automation] Routine stopped by user.");
             ShowToast("已停止自动清日常", false);
             return;
@@ -302,10 +333,9 @@ public class Behaviour : MonoBehaviour
     {
         if (_toastBoxStyle == null)
         {
-            _toastBgTexture = CreateSolidTexture(new Color(0.08f, 0.08f, 0.08f, 0.85f));
             _toastBoxStyle = new GUIStyle
             {
-                normal = { background = _toastBgTexture }
+                normal = { background = TrackSolidTexture(new Color(0.08f, 0.08f, 0.08f, 0.85f)) }
             };
         }
 
@@ -325,14 +355,23 @@ public class Behaviour : MonoBehaviour
     [HideFromIl2Cpp]
     private void InitPanelStyles()
     {
-        if (_panelBoxStyle == null)
+        if (_panelBorderStyle == null)
         {
-            _panelBgTexture = CreateSolidTexture(new Color(0.07f, 0.09f, 0.12f, 0.88f));
-            _panelBoxStyle = new GUIStyle
+            _panelBorderStyle = new GUIStyle
             {
-                normal = { background = _panelBgTexture }
+                normal = { background = TrackSolidTexture(new Color(0.28f, 0.35f, 0.45f, 0.92f)) }
             };
         }
+
+        if (_panelBoxStyle == null)
+        {
+            _panelBoxStyle = new GUIStyle
+            {
+                normal = { background = TrackSolidTexture(new Color(0.07f, 0.09f, 0.12f, 0.92f)) }
+            };
+        }
+
+        _dividerTexture ??= TrackSolidTexture(new Color(1f, 1f, 1f, 0.10f));
 
         if (_panelHeaderStyle == null)
         {
@@ -341,7 +380,7 @@ public class Behaviour : MonoBehaviour
                 alignment = TextAnchor.MiddleLeft,
                 fontSize = 14,
                 fontStyle = FontStyle.Bold,
-                normal = { textColor = new Color(0.92f, 0.96f, 1f, 1f) }
+                normal = { textColor = new Color(0.93f, 0.96f, 1f, 1f) }
             };
         }
 
@@ -356,41 +395,162 @@ public class Behaviour : MonoBehaviour
             };
         }
 
-        if (_panelButtonStyle == null)
+        _hideButtonStyle ??= CreateButtonStyle(
+            normalBg: new Color(0.18f, 0.22f, 0.28f, 0.92f),
+            hoverBg: new Color(0.24f, 0.30f, 0.38f, 0.98f),
+            activeBg: new Color(0.14f, 0.17f, 0.22f, 1f),
+            normalText: new Color(0.90f, 0.94f, 0.98f, 1f),
+            hoverText: Color.white,
+            activeText: new Color(0.82f, 0.86f, 0.90f, 1f),
+            fontSize: 12,
+            fontStyle: FontStyle.Normal);
+
+        if (_toggleRowOffStyle == null || _toggleRowOnStyle == null)
         {
-            _btnBgTexture = CreateSolidTexture(new Color(0.18f, 0.22f, 0.28f, 0.95f));
-            _panelButtonStyle = new GUIStyle
+            Texture2D rowActive = TrackSolidTexture(new Color(0.10f, 0.13f, 0.17f, 0.96f));
+            _toggleRowOffStyle ??= new GUIStyle
             {
-                alignment = TextAnchor.MiddleLeft,
-                fontSize = 12,
-                padding = new RectOffset(8, 8, 2, 2),
-                normal = { background = _btnBgTexture, textColor = Color.white }
+                normal = { background = TrackSolidTexture(new Color(0.13f, 0.16f, 0.21f, 0.72f)) },
+                hover = { background = TrackSolidTexture(new Color(0.18f, 0.22f, 0.29f, 0.90f)) },
+                active = { background = rowActive }
+            };
+
+            _toggleRowOnStyle ??= new GUIStyle
+            {
+                normal = { background = TrackSolidTexture(new Color(0.14f, 0.22f, 0.19f, 0.78f)) },
+                hover = { background = TrackSolidTexture(new Color(0.18f, 0.29f, 0.24f, 0.92f)) },
+                active = { background = rowActive }
             };
         }
 
-        if (_panelPrimaryButtonStyle == null)
+        if (_checkboxUncheckedTexture == null)
         {
-            _primaryBtnBgTexture = CreateSolidTexture(new Color(0.16f, 0.48f, 0.28f, 0.95f));
-            _panelPrimaryButtonStyle = new GUIStyle
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = 13,
-                fontStyle = FontStyle.Bold,
-                normal = { background = _primaryBtnBgTexture, textColor = Color.white }
-            };
+            _checkboxUncheckedTexture = CreateCheckboxTexture(isChecked: false);
+            _ownedTextures.Add(_checkboxUncheckedTexture);
         }
 
-        if (_panelStopButtonStyle == null)
+        if (_checkboxCheckedTexture == null)
         {
-            _stopBtnBgTexture = CreateSolidTexture(new Color(0.62f, 0.20f, 0.20f, 0.95f));
-            _panelStopButtonStyle = new GUIStyle
-            {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = 13,
-                fontStyle = FontStyle.Bold,
-                normal = { background = _stopBtnBgTexture, textColor = Color.white }
-            };
+            _checkboxCheckedTexture = CreateCheckboxTexture(isChecked: true);
+            _ownedTextures.Add(_checkboxCheckedTexture);
         }
+
+        _toggleTextOnStyle ??= new GUIStyle
+        {
+            alignment = TextAnchor.MiddleLeft,
+            fontSize = 13,
+            normal = { textColor = new Color(0.95f, 0.98f, 1f, 1f) }
+        };
+
+        _toggleTextOffStyle ??= new GUIStyle
+        {
+            alignment = TextAnchor.MiddleLeft,
+            fontSize = 13,
+            normal = { textColor = new Color(0.58f, 0.64f, 0.72f, 1f) }
+        };
+
+        _panelPrimaryButtonStyle ??= CreateButtonStyle(
+            normalBg: new Color(0.16f, 0.48f, 0.28f, 0.95f),
+            hoverBg: new Color(0.20f, 0.57f, 0.34f, 0.98f),
+            activeBg: new Color(0.13f, 0.39f, 0.22f, 1f),
+            normalText: Color.white,
+            hoverText: Color.white,
+            activeText: new Color(0.88f, 0.94f, 0.90f, 1f),
+            fontSize: 13,
+            fontStyle: FontStyle.Bold);
+
+        _panelStopButtonStyle ??= CreateButtonStyle(
+            normalBg: new Color(0.62f, 0.20f, 0.20f, 0.95f),
+            hoverBg: new Color(0.72f, 0.24f, 0.24f, 0.98f),
+            activeBg: new Color(0.50f, 0.16f, 0.16f, 1f),
+            normalText: Color.white,
+            hoverText: Color.white,
+            activeText: new Color(0.95f, 0.88f, 0.88f, 1f),
+            fontSize: 13,
+            fontStyle: FontStyle.Bold);
+    }
+
+    [HideFromIl2Cpp]
+    private GUIStyle CreateButtonStyle(
+        Color normalBg,
+        Color hoverBg,
+        Color activeBg,
+        Color normalText,
+        Color hoverText,
+        Color activeText,
+        int fontSize,
+        FontStyle fontStyle) => new()
+    {
+        alignment = TextAnchor.MiddleCenter,
+        fontSize = fontSize,
+        fontStyle = fontStyle,
+        normal = { background = TrackSolidTexture(normalBg), textColor = normalText },
+        hover = { background = TrackSolidTexture(hoverBg), textColor = hoverText },
+        active = { background = TrackSolidTexture(activeBg), textColor = activeText }
+    };
+
+    [HideFromIl2Cpp]
+    private Texture2D TrackSolidTexture(Color color)
+    {
+        Texture2D tex = CreateSolidTexture(color);
+        _ownedTextures.Add(tex);
+        return tex;
+    }
+
+    [HideFromIl2Cpp]
+    private static Texture2D CreateCheckboxTexture(bool isChecked)
+    {
+        const int size = 16;
+        var tex = new Texture2D(size, size)
+        {
+            hideFlags = HideFlags.HideAndDontSave,
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        var transparent = new Color(0f, 0f, 0f, 0f);
+        var borderColor = isChecked
+            ? new Color(0.29f, 0.78f, 0.50f, 1f)
+            : new Color(0.44f, 0.52f, 0.64f, 1f);
+        var fillColor = isChecked
+            ? new Color(0.18f, 0.58f, 0.35f, 1f)
+            : new Color(0.09f, 0.11f, 0.15f, 0.96f);
+
+        for (int py = 0; py < size; py++)
+        {
+            for (int px = 0; px < size; px++)
+            {
+                bool isOuterCorner =
+                    (px == 0 || px == size - 1) &&
+                    (py == 0 || py == size - 1);
+
+                if (isOuterCorner)
+                {
+                    tex.SetPixel(px, py, transparent);
+                    continue;
+                }
+
+                bool isBorder =
+                    px == 0 || px == size - 1 ||
+                    py == 0 || py == size - 1 ||
+                    ((px == 1 || px == size - 2) && (py == 1 || py == size - 2));
+
+                tex.SetPixel(px, py, isBorder ? borderColor : fillColor);
+            }
+        }
+
+        if (isChecked)
+        {
+            int[] checkX = { 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12 };
+            int[] checkY = { 8, 7, 7, 6, 6, 5, 5, 4, 6, 5, 7, 6, 8, 7,  9,  8, 10,  9, 11, 10 };
+            for (int i = 0; i < checkX.Length; i++)
+            {
+                tex.SetPixel(checkX[i], checkY[i], Color.white);
+            }
+        }
+
+        tex.Apply();
+        return tex;
     }
 
     [HideFromIl2Cpp]
@@ -398,21 +558,12 @@ public class Behaviour : MonoBehaviour
     {
         var tex = new Texture2D(1, 1)
         {
-            hideFlags = HideFlags.HideAndDontSave
+            hideFlags = HideFlags.HideAndDontSave,
+            wrapMode = TextureWrapMode.Clamp
         };
         tex.SetPixel(0, 0, color);
         tex.Apply();
         return tex;
-    }
-
-    [HideFromIl2Cpp]
-    private static void DestroyTexture(ref Texture2D? tex)
-    {
-        if (tex != null)
-        {
-            Destroy(tex);
-            tex = null;
-        }
     }
 
     [HideFromIl2Cpp]

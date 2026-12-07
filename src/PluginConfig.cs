@@ -8,7 +8,6 @@ public static class PluginConfig
     public static ConfigEntry<bool> EnableDebugDumpHotkey { get; private set; } = null!;
     public static ConfigEntry<KeyCode> DumpUiKey { get; private set; } = null!;
     public static ConfigEntry<KeyCode> TogglePanelKey { get; private set; } = null!;
-    public static ConfigEntry<KeyCode> StartStopRoutineKey { get; private set; } = null!;
 
     public static ConfigEntry<bool> EnableIdleRewards { get; private set; } = null!;
     public static ConfigEntry<bool> EnableHomeGifts { get; private set; } = null!;
@@ -38,15 +37,8 @@ public static class PluginConfig
         TogglePanelKey = config.Bind(
             "Hotkeys",
             "TogglePanelKey",
-            KeyCode.F8,
-            "显示/隐藏 MVP1 自动日常控制面板热键（默认 F8）"
-        );
-
-        StartStopRoutineKey = config.Bind(
-            "Hotkeys",
-            "StartStopRoutineKey",
-            KeyCode.F9,
-            "一键启动/停止 MVP1 自动清日常热键（默认 F9）"
+            KeyCode.Alpha1,
+            "显示/隐藏 imgui 控制面板热键（默认主键盘数字1）"
         );
 
         EnableIdleRewards = config.Bind(
