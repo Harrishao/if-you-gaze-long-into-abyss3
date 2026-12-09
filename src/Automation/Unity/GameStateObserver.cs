@@ -5,13 +5,20 @@ using Project;
 using Project.Common;
 using Project.Disaster;
 using Project.Disaster.Top;
+using Project.Gacha;
 using Project.Home;
 using Project.Home.AI;
+using Project.Home.Mission;
 using Project.IdleExploration;
 using Project.Ingame.Disaster;
+using Project.LoginAnnouncement;
 using Project.Outgame;
+using Project.Outgame.Mission;
 using Project.Outgame.SkipConfirm;
+using Project.Outgame.UIParts;
+using Project.PresentBox;
 using Project.QuestSelect.Top;
+using Project.Shop.PaymentShop;
 using Project.UnionRequest;
 using TMPro;
 using UnityEngine;
@@ -23,6 +30,7 @@ public static class GameStateObserver
 {
     internal const string GlobalMenuPath = "Engine/View/Canvas/Front/GlobalMenu";
     internal const string GlobalFooterPath = "Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer";
+    internal const string HeaderAddGoldButtonPath = "Engine/View/Canvas/Front/GlobalMenu/RootUI/HeaderRoot/Header/Default/InfomationBar/Gold/Body/Button_AddGold";
     internal const string PopupServicePath = "Engine/View/Canvas/Front/PopupService";
     internal const string EngineRootPath = "Engine";
     internal const string SystemViewPath = "Engine/View";
@@ -35,16 +43,41 @@ public static class GameStateObserver
 
         GlobalFooterViewController? footerCtrl = FindGlobalFooter(out bool hasGlobalFooter);
         bool hasGlobalBackButton = FindGlobalBackButton() != null;
+        bool hasHeaderAddGoldButton = FindHeaderAddGoldButton() != null;
         IdleRewardsBoxState idleBox = ReadIdleRewardsBoxState(footerCtrl);
 
         PopupBase? topPopup = ResolveTopMostPopup();
         bool topPopupIsClosing = topPopup != null && topPopup.IsClosing;
-        var (popupKind, popupTypeName, hasConfirm, hasCancel, skipReady, skipMaxReady, disasterIsSpBoss) =
-            InspectTopPopup(topPopup);
+        var (
+            popupKind,
+            popupTypeName,
+            hasConfirm,
+            hasCancel,
+            skipReady,
+            skipMaxReady,
+            disasterIsSpBoss,
+            paymentIsSafeFree,
+            closeButtonClickable,
+            pagerRightClickable,
+            skipClickable,
+            presentBoxState) = InspectTopPopup(topPopup);
 
         IReadOnlyList<HomeGiftCandidate> homeGifts = sceneKind == GameSceneKind.Home
             ? CollectHomeGiftCandidates()
             : Array.Empty<HomeGiftCandidate>();
+
+        bool? homeHasClearMission = null;
+        int? homePresentCount = null;
+        bool homeMissionButtonClickable = false;
+        bool homePresentBoxButtonClickable = false;
+        if (sceneKind == GameSceneKind.Home)
+        {
+            ReadHomeButtonsAndBadges(
+                out homeHasClearMission,
+                out homePresentCount,
+                out homeMissionButtonClickable,
+                out homePresentBoxButtonClickable);
+        }
 
         int? questUnionRemaining = null;
         int? questDisasterRemaining = null;
@@ -64,12 +97,30 @@ public static class GameStateObserver
             disasterSlots = CollectDisasterSlots(out disasterPlayingAnim);
         }
 
+        bool paymentShopLoaded = false;
+        int paymentShopCurrentSubCategory = -1;
+        IReadOnlyList<PaymentSubTabState> paymentSubTabs = Array.Empty<PaymentSubTabState>();
+        IReadOnlyList<PaymentFreeItemCandidate> paymentFreeItems = Array.Empty<PaymentFreeItemCandidate>();
+        if (sceneKind == GameSceneKind.PaymentShop)
+        {
+            ReadPaymentShopState(
+                out paymentShopLoaded,
+                out paymentShopCurrentSubCategory,
+                out paymentSubTabs,
+                out paymentFreeItems);
+        }
+
+        HomeMissionState? homeMissionState = sceneKind == GameSceneKind.HomeMission
+            ? CollectHomeMissionState()
+            : null;
+
         return new GameScreenState(
             Scene: sceneKind,
             RawSceneName: rawSceneName,
             IsInputBlocked: isInputBlocked,
             HasGlobalFooter: hasGlobalFooter,
             HasGlobalBackButton: hasGlobalBackButton,
+            HasHeaderAddGoldButton: hasHeaderAddGoldButton,
             TopPopup: popupKind,
             TopPopupIsClosing: topPopupIsClosing,
             TopPopupTypeName: popupTypeName,
@@ -78,13 +129,27 @@ public static class GameStateObserver
             TopPopupSkipButtonReady: skipReady,
             TopPopupSkipMaxReady: skipMaxReady,
             TopPopupDisasterIsSpecialBoss: disasterIsSpBoss,
+            TopPopupPaymentIsSafeFree: paymentIsSafeFree,
+            TopPopupCloseButtonClickable: closeButtonClickable,
+            TopPopupPagerRightClickable: pagerRightClickable,
+            TopPopupSkipClickable: skipClickable,
             IdleRewardsBox: idleBox,
             HomeGiftCandidates: homeGifts,
+            HomeHasClearMission: homeHasClearMission,
+            HomePresentCount: homePresentCount,
+            HomeMissionButtonClickable: homeMissionButtonClickable,
+            HomePresentBoxButtonClickable: homePresentBoxButtonClickable,
             QuestSelectUnionRemaining: questUnionRemaining,
             QuestSelectDisasterRemaining: questDisasterRemaining,
             UnionTowers: unionTowers,
             DisasterSlots: disasterSlots,
-            DisasterTopHasPlayingAnimation: disasterPlayingAnim);
+            DisasterTopHasPlayingAnimation: disasterPlayingAnim,
+            PaymentShopLoaded: paymentShopLoaded,
+            PaymentShopCurrentSubCategory: paymentShopCurrentSubCategory,
+            PaymentSubTabs: paymentSubTabs,
+            PaymentFreeItems: paymentFreeItems,
+            PresentBox: presentBoxState,
+            HomeMission: homeMissionState);
     }
 
     internal static bool IsButtonClickable(AppButton? button)
@@ -127,6 +192,41 @@ public static class GameStateObserver
 
         AppButton? backBtn = menuCtrl._headerViewController._backButton;
         return IsButtonClickable(backBtn) ? backBtn : null;
+    }
+
+    internal static AppButton? FindHeaderAddGoldButton()
+    {
+        var menuGo = GameObject.Find(GlobalMenuPath);
+        if (menuGo != null && menuGo.activeInHierarchy)
+        {
+            var menuCtrl = menuGo.GetComponent<GlobalMenuViewController>();
+            var headerCtrl = menuCtrl != null ? menuCtrl._headerViewController : null;
+            var resourceViews = headerCtrl != null ? headerCtrl._resourceViews : null;
+            if (resourceViews != null)
+            {
+                for (int i = 0; i < resourceViews.Length; i++)
+                {
+                    GlobalHeaderResourceView? rv = resourceViews[i];
+                    if (rv == null || rv.gameObject == null || !rv.gameObject.activeInHierarchy)
+                    {
+                        continue;
+                    }
+
+                    if (rv.ResourceType == GlobalHeaderUtility.ResourceType.Gold)
+                    {
+                        AppButton? addBtn = rv.AddButton;
+                        if (IsButtonClickable(addBtn))
+                        {
+                            return addBtn;
+                        }
+                    }
+                }
+            }
+        }
+
+        var fallbackGo = GameObject.Find(HeaderAddGoldButtonPath);
+        AppButton? fallbackBtn = fallbackGo != null ? fallbackGo.GetComponent<AppButton>() : null;
+        return IsButtonClickable(fallbackBtn) ? fallbackBtn : null;
     }
 
     internal static PopupBase? ResolveTopMostPopup()
@@ -195,7 +295,8 @@ public static class GameStateObserver
         }
 
         return FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet3/Button_Confirm")
-            ?? FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet2/Button_Confirm");
+            ?? FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet2/Button_Confirm")
+            ?? FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet/Button_Confirm");
     }
 
     internal static AppButton? ResolvePopupCancelButton(PopupBase? popup)
@@ -227,7 +328,92 @@ public static class GameStateObserver
 
         return FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet3/Button_Cancel")
             ?? FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet2/Button_Cancel")
-            ?? FindChildAppButton(popup.transform, "Box/Parent/Button_Close");
+            ?? FindChildAppButton(popup.transform, "Box/Parent/Button_Close")
+            ?? FindChildAppButton(popup.transform, "Box/Popup_Close");
+    }
+
+    internal static bool IsPaymentConfirmPopupSafeFree(PaymentConfirmPopup? payConfirm)
+    {
+        if (payConfirm == null || payConfirm._model == null || !payConfirm._model.IsRemainingStock)
+        {
+            return false;
+        }
+
+        bool isFree = false;
+        int cost = -1;
+
+        var common = payConfirm._model.TryCast<PaymentCommonItemContentViewModel>();
+        if (common != null)
+        {
+            isFree = common.IsFree;
+            cost = common.Cost;
+        }
+        else
+        {
+            var itemVm = payConfirm._model.TryCast<IPaymentItemViewModel>();
+            if (itemVm == null)
+            {
+                return false;
+            }
+
+            isFree = itemVm.IsFree;
+            cost = itemVm.Cost;
+        }
+
+        if (!isFree || cost != 0)
+        {
+            return false;
+        }
+
+        if (payConfirm._cost != null &&
+            payConfirm._cost._displayCostView != null &&
+            payConfirm._cost._displayCostView._value != null)
+        {
+            if (!AutomationParsers.IsZeroCostText(payConfirm._cost._displayCostView._value.text))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    internal static bool TryReadPaymentViewModelInfo(
+        IPaymentItemContentViewModel model,
+        out long paymentMasterId,
+        out int subCategoryType,
+        out bool isFree,
+        out int cost,
+        out bool isRemainingStock)
+    {
+        paymentMasterId = 0;
+        subCategoryType = model.SubCategoryType;
+        isFree = false;
+        cost = -1;
+        isRemainingStock = false;
+
+        var common = model.TryCast<PaymentCommonItemContentViewModel>();
+        if (common != null)
+        {
+            paymentMasterId = common.PaymentMasterId;
+            subCategoryType = common.SubCategoryType;
+            isFree = common.IsFree;
+            cost = common.Cost;
+            isRemainingStock = common.IsRemainingStock;
+            return true;
+        }
+
+        var itemVm = model.TryCast<IPaymentItemViewModel>();
+        if (itemVm != null)
+        {
+            paymentMasterId = itemVm.PaymentMasterId;
+            isFree = itemVm.IsFree;
+            cost = itemVm.Cost;
+            isRemainingStock = itemVm.IsUnlimited || (itemVm.HasStock && itemVm.StockCurrentValue > 0);
+            return true;
+        }
+
+        return false;
     }
 
     internal static AppButton? FindChildAppButton(Transform? root, string relativePath)
@@ -369,7 +555,9 @@ public static class GameStateObserver
 
         GameSceneKind kind = rawName switch
         {
-            "Home" => GameSceneKind.Home,
+            "LoginBonus" => GameSceneKind.LoginBonus,
+            "Home" => DetectHomeSubScene(),
+            "Shop" => DetectShopSubScene(),
             "QuestSelect" => GameSceneKind.QuestSelect,
             "UnionRequest" => GameSceneKind.UnionRequest,
             "DisasterTop" => GameSceneKind.DisasterTop,
@@ -378,6 +566,36 @@ public static class GameStateObserver
         };
 
         return (kind, rawName);
+    }
+
+    private static GameSceneKind DetectHomeSubScene()
+    {
+        if (FindInScene<Project.Home.Mission.SubScene>("Home") != null)
+        {
+            return GameSceneKind.HomeMission;
+        }
+
+        if (FindInScene<Project.Home.Top.SubScene>("Home") != null)
+        {
+            return GameSceneKind.Home;
+        }
+
+        return GameSceneKind.Unknown;
+    }
+
+    private static GameSceneKind DetectShopSubScene()
+    {
+        if (FindInScene<Project.Shop.PaymentShop.SubScene>("Shop") != null)
+        {
+            return GameSceneKind.PaymentShop;
+        }
+
+        if (FindInScene<Project.Shop.ShopTop.SubScene>("Shop") != null)
+        {
+            return GameSceneKind.ShopTop;
+        }
+
+        return GameSceneKind.Unknown;
     }
 
     private static DisasterScene? FindDisasterBattleSceneComponent()
@@ -483,49 +701,147 @@ public static class GameStateObserver
         bool HasCancel,
         bool SkipReady,
         bool SkipMaxReady,
-        bool DisasterIsSpBoss) InspectTopPopup(PopupBase? popup)
+        bool DisasterIsSpBoss,
+        bool PaymentIsSafeFree,
+        bool CloseButtonClickable,
+        bool PagerRightClickable,
+        bool SkipClickable,
+        PresentBoxPopupState? PresentBoxState) InspectTopPopup(PopupBase? popup)
     {
         if (popup == null)
         {
-            return (TopPopupKind.None, null, false, false, false, false, false);
+            return (TopPopupKind.None, null, false, false, false, false, false, false, false, false, false, null);
         }
 
         string? typeName = popup.GetIl2CppType()?.FullName;
         bool hasConfirm = IsButtonClickable(ResolvePopupConfirmButton(popup));
         bool hasCancel = IsButtonClickable(ResolvePopupCancelButton(popup));
 
-        if (popup.TryCast<SimpleRewardPopup>() != null)
+        var simpleReward = popup.TryCast<SimpleRewardPopup>();
+        if (simpleReward != null)
         {
-            return (TopPopupKind.SimpleReward, typeName, hasConfirm, hasCancel, false, false, false);
+            bool skipClickable = IsButtonClickable(simpleReward._skip);
+            bool closeClickable = IsButtonClickable(FindChildAppButton(popup.transform, "Box/Parent/FullScreenCloseButton"));
+            return (TopPopupKind.SimpleReward, typeName, hasConfirm, hasCancel, false, false, false, false, closeClickable, false, skipClickable, null);
         }
 
         if (popup.TryCast<RewardPopup>() != null)
         {
-            return (TopPopupKind.IdleReward, typeName, hasConfirm, hasCancel, false, false, false);
+            return (TopPopupKind.IdleReward, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
         }
 
         if (popup.TryCast<QuestClearRewardNotifyPopup>() != null)
         {
-            return (TopPopupKind.ClearReward, typeName, hasConfirm, hasCancel, false, false, false);
+            return (TopPopupKind.ClearReward, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
         }
 
         if (popup.TryCast<SkipRewardPopup>() != null)
         {
-            return (TopPopupKind.SkipReward, typeName, hasConfirm, hasCancel, false, false, false);
+            return (TopPopupKind.SkipReward, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
+        }
+
+        if (popup.TryCast<ItemReceivedPopup>() != null)
+        {
+            return (TopPopupKind.ItemReceived, typeName, hasConfirm, hasCancel, false, false, false, false, hasCancel, false, false, null);
+        }
+
+        if (popup.TryCast<PlayerLvUpPopup>() != null)
+        {
+            return (TopPopupKind.PlayerLvUp, typeName, hasConfirm, hasCancel, false, false, false, false, hasCancel || hasConfirm, false, false, null);
+        }
+
+        var loginBonus = popup.TryCast<LoginBonusPopup>();
+        if (loginBonus != null)
+        {
+            bool skipClickable = IsButtonClickable(loginBonus._skipButton);
+            AppButton? touchBtn = loginBonus._nextFullScreenTouchArea != null
+                ? (loginBonus._nextFullScreenTouchArea.GetComponent<AppButton>() ??
+                   loginBonus._nextFullScreenTouchArea.GetComponentInChildren<AppButton>(false))
+                : null;
+            bool closeClickable = IsButtonClickable(touchBtn) || hasCancel;
+            return (TopPopupKind.LoginBonus, typeName, hasConfirm, hasCancel, false, false, false, false, closeClickable, false, skipClickable, null);
+        }
+
+        var imageBanner = popup.TryCast<ImageBannerPopup>();
+        if (imageBanner != null)
+        {
+            AppButton? bannerCloseBtn = imageBanner._closeButtonObject != null
+                ? (imageBanner._closeButtonObject.GetComponent<AppButton>() ??
+                   imageBanner._closeButtonObject.GetComponentInChildren<AppButton>(false))
+                : null;
+            bannerCloseBtn ??= FindChildAppButton(popup.transform, "Content/Button_Close");
+            bool closeClickable = IsButtonClickable(bannerCloseBtn);
+            bool pagerRightClickable = imageBanner._pagerView != null && IsButtonClickable(imageBanner._pagerView._rightButton);
+            return (TopPopupKind.ImageBanner, typeName, hasConfirm, hasCancel, false, false, false, false, closeClickable, pagerRightClickable, false, null);
+        }
+
+        var confirmTwo = popup.TryCast<ConfirmButtonTwoPopup>();
+        if (confirmTwo != null)
+        {
+            string? bodyText = confirmTwo._text != null ? confirmTwo._text.text : null;
+            TopPopupKind kind = AutomationParsers.IsBrowserNewsConfirmText(bodyText)
+                ? TopPopupKind.BrowserNewsConfirm
+                : TopPopupKind.Unknown;
+            return (kind, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
+        }
+
+        if (popup.TryCast<FriendPointGetPopup>() != null)
+        {
+            bool closeClickable = IsButtonClickable(FindChildAppButton(popup.transform, "Box/Parent/FullScreenCloseButton"));
+            return (TopPopupKind.FriendPointGet, typeName, hasConfirm, hasCancel, false, false, false, false, closeClickable, false, false, null);
+        }
+
+        if (popup.TryCast<LoginLimitedDaysBonusRewardsPopup>() != null)
+        {
+            return (TopPopupKind.LoginLimitedDaysBonus, typeName, hasConfirm, hasCancel, false, false, false, false, hasCancel || hasConfirm, false, false, null);
+        }
+
+        if (popup.TryCast<ExpiresSoonLimitedItemPopup>() != null)
+        {
+            return (TopPopupKind.ExpiresSoonLimitedItem, typeName, hasConfirm, hasCancel, false, false, false, false, hasCancel, false, false, null);
+        }
+
+        if (popup.TryCast<SubscriptionUpdatePopup>() != null)
+        {
+            return (TopPopupKind.SubscriptionUpdate, typeName, hasConfirm, hasCancel, false, false, false, false, hasCancel || hasConfirm, false, false, null);
+        }
+
+        if (popup.TryCast<ConvertItemPopup>() != null)
+        {
+            return (TopPopupKind.ConvertItem, typeName, hasConfirm, hasCancel, false, false, false, false, hasCancel || hasConfirm, false, false, null);
+        }
+
+        var paymentConfirm = popup.TryCast<PaymentConfirmPopup>();
+        if (paymentConfirm != null)
+        {
+            bool safeFree = IsPaymentConfirmPopupSafeFree(paymentConfirm);
+            return (TopPopupKind.PaymentConfirm, typeName, hasConfirm, hasCancel, false, false, false, safeFree, false, false, false, null);
+        }
+
+        var presentBox = popup.TryCast<PresentBoxPopup>();
+        if (presentBox != null)
+        {
+            PresentBoxPopupState? pbState = ReadPresentBoxState(presentBox);
+            return (TopPopupKind.PresentBox, typeName, hasConfirm, hasCancel, false, false, false, false, hasCancel, false, false, pbState);
+        }
+
+        if (popup.TryCast<PresentBoxSingleNotePopup>() != null)
+        {
+            return (TopPopupKind.PresentBoxSingleNote, typeName, hasConfirm, hasCancel, false, false, false, false, hasCancel, false, false, null);
         }
 
         var unionDetail = popup.TryCast<UnionRequestDetailPopup>();
         if (unionDetail != null)
         {
             bool skipReady = IsButtonClickable(unionDetail._skipButton);
-            return (TopPopupKind.UnionRequestDetail, typeName, hasConfirm, hasCancel, skipReady, false, false);
+            return (TopPopupKind.UnionRequestDetail, typeName, hasConfirm, hasCancel, skipReady, false, false, false, false, false, false, null);
         }
 
         var unionSkipConfirm = popup.TryCast<UnionRequestSkipConfirmPopup>();
         if (unionSkipConfirm != null)
         {
             bool maxReady = IsSkipMaxNeededAndClickable(unionSkipConfirm._countSelectView);
-            return (TopPopupKind.UnionRequestSkipConfirm, typeName, hasConfirm, hasCancel, false, maxReady, false);
+            return (TopPopupKind.UnionRequestSkipConfirm, typeName, hasConfirm, hasCancel, false, maxReady, false, false, false, false, false, null);
         }
 
         var disasterDetail = popup.TryCast<DisasterQuestDetailPopup>();
@@ -534,20 +850,65 @@ public static class GameStateObserver
             bool skipReady = IsButtonClickable(disasterDetail._skipButton);
             bool isSpBoss = disasterDetail._disasterSpBossBadgeToggle != null &&
                             disasterDetail._disasterSpBossBadgeToggle.ToggleValue;
-            return (TopPopupKind.DisasterDetail, typeName, hasConfirm, hasCancel, skipReady, false, isSpBoss);
+            return (TopPopupKind.DisasterDetail, typeName, hasConfirm, hasCancel, skipReady, false, isSpBoss, false, false, false, false, null);
         }
 
         if (popup.TryCast<SimpleSkipConfirmPopup>() != null)
         {
-            return (TopPopupKind.SimpleSkipConfirm, typeName, hasConfirm, hasCancel, false, false, false);
+            return (TopPopupKind.SimpleSkipConfirm, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
         }
 
         if (popup.TryCast<ConfirmNoteButtonTwoPopup>() != null)
         {
-            return (TopPopupKind.ConfirmNoteButton2, typeName, hasConfirm, hasCancel, false, false, false);
+            return (TopPopupKind.ConfirmNoteButton2, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
         }
 
-        return (TopPopupKind.Unknown, typeName, hasConfirm, hasCancel, false, false, false);
+        return (TopPopupKind.Unknown, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
+    }
+
+    private static PresentBoxPopupState? ReadPresentBoxState(PresentBoxPopup popup)
+    {
+        PresentBoxPopupView? view = popup._popupView;
+        if (view == null || popup._model == null)
+        {
+            return null;
+        }
+
+        bool batchClickable = IsButtonClickable(view._reciveButton);
+        bool isEmpty = view._empty != null && view._empty.activeInHierarchy;
+
+        int displayedUnclaimedCount = -1;
+        if (view._remaindText != null &&
+            view._remaindText.gameObject != null &&
+            view._remaindText.gameObject.activeInHierarchy &&
+            AutomationParsers.TryParseFraction(view._remaindText.text, out int unclaimed, out _))
+        {
+            displayedUnclaimedCount = unclaimed;
+        }
+
+        bool deadlineClickable = false;
+        bool nonDeadlineClickable = false;
+        if (view._tabGroupView != null && view._tabGroupView._tabViewList != null)
+        {
+            var tabs = view._tabGroupView._tabViewList;
+            if (tabs.Count > 0 && tabs[0] != null && tabs[0]._toggleView != null)
+            {
+                deadlineClickable = IsButtonClickable(tabs[0]._toggleView._button);
+            }
+
+            if (tabs.Count > 1 && tabs[1] != null && tabs[1]._toggleView != null)
+            {
+                nonDeadlineClickable = IsButtonClickable(tabs[1]._toggleView._button);
+            }
+        }
+
+        return new PresentBoxPopupState(
+            CurrentTabIndex: (int)popup.TabIndex,
+            IsBatchReceiveClickable: batchClickable,
+            IsEmpty: isEmpty,
+            DisplayedUnclaimedCount: displayedUnclaimedCount,
+            DeadlineTabClickable: deadlineClickable,
+            NonDeadlineTabClickable: nonDeadlineClickable);
     }
 
     private static bool IsSkipMaxNeededAndClickable(CountSelectView? countSelectView)
@@ -810,5 +1171,274 @@ public static class GameStateObserver
         }
 
         return slots;
+    }
+
+    private static void ReadHomeButtonsAndBadges(
+        out bool? hasClearMission,
+        out int? presentCount,
+        out bool missionButtonClickable,
+        out bool presentBoxButtonClickable)
+    {
+        hasClearMission = null;
+        presentCount = null;
+        missionButtonClickable = false;
+        presentBoxButtonClickable = false;
+
+        var ctrl = FindInScene<Project.Home.ButtonViewController>("Home");
+        if (ctrl == null)
+        {
+            return;
+        }
+
+        ButtonView? view = ctrl._buttonView;
+        if (ctrl._model != null)
+        {
+            hasClearMission = ctrl._model.HasClearMission;
+
+            string? presentText = ctrl._model.PresentCountText;
+            if (presentText != null)
+            {
+                string trimmed = presentText.Trim();
+                if (trimmed.Length == 0 || string.Equals(trimmed, "0", StringComparison.Ordinal))
+                {
+                    presentCount = 0;
+                }
+                else if (int.TryParse(trimmed.TrimEnd('+'), out int parsedCount))
+                {
+                    presentCount = Math.Max(1, parsedCount);
+                }
+                else
+                {
+                    presentCount = 1;
+                }
+            }
+            else if (view != null && view._presentBox != null && view._presentBox._badge != null)
+            {
+                presentCount = view._presentBox._badge.activeInHierarchy ? 1 : 0;
+            }
+        }
+
+        if (view != null)
+        {
+            missionButtonClickable = view._mission != null && IsButtonClickable(view._mission._button);
+            presentBoxButtonClickable = view._presentBox != null && IsButtonClickable(view._presentBox._button);
+        }
+    }
+
+    private static void ReadPaymentShopState(
+        out bool loaded,
+        out int currentSubCategory,
+        out IReadOnlyList<PaymentSubTabState> subTabs,
+        out IReadOnlyList<PaymentFreeItemCandidate> freeItems)
+    {
+        loaded = false;
+        currentSubCategory = -1;
+        var tabStates = new List<PaymentSubTabState>();
+        var itemCandidates = new List<PaymentFreeItemCandidate>();
+        subTabs = tabStates;
+        freeItems = itemCandidates;
+
+        var subScene = FindInScene<Project.Shop.PaymentShop.SubScene>("Shop");
+        if (subScene == null)
+        {
+            return;
+        }
+
+        PaymentShopViewService? shopService = subScene._subService != null ? subScene._subService._paymentShopViewService : null;
+        PaymentItemModelStore? store = shopService != null ? shopService._paymentItemModelStore : null;
+        PaymentShopViewController? viewCtrl = subScene._viewController;
+        PaymentItemListViewController? listCtrl = viewCtrl != null ? viewCtrl._paymentItemListViewController : null;
+
+        if (shopService == null || store == null || listCtrl == null)
+        {
+            return;
+        }
+
+        long mainCategoryId = shopService._selectingMPaymentCategoryId;
+        currentSubCategory = shopService._selectingSubCategory;
+        PaymentItemScrollViewService? scroller = ResolveActivePaymentScroller(listCtrl);
+
+        if (mainCategoryId <= 0 ||
+            store._categoryModels == null ||
+            store._categoryModels.Count == 0 ||
+            scroller == null ||
+            scroller._viewModels == null)
+        {
+            return;
+        }
+
+        var viewModels = scroller._viewModels;
+        var activeViewsByIndex = new Dictionary<int, PaymentItemContentView>();
+        var views = scroller.GetComponentsInChildren<PaymentItemContentView>(includeInactive: false);
+        if (views != null)
+        {
+            for (int i = 0; i < views.Count; i++)
+            {
+                PaymentItemContentView? v = views[i];
+                if (v != null && v.gameObject != null && v.gameObject.activeInHierarchy && v._index >= 0)
+                {
+                    activeViewsByIndex[v._index] = v;
+                }
+            }
+        }
+
+        if (viewModels.Count > 0 && activeViewsByIndex.Count == 0)
+        {
+            return;
+        }
+
+        loaded = true;
+
+        if (listCtrl._subCategoryRoot != null &&
+            listCtrl._subCategoryRoot.activeInHierarchy &&
+            listCtrl._subTabGroup != null &&
+            listCtrl._subTabGroup._tabGroup != null &&
+            listCtrl._subTabGroup._tabGroup._tabViewList != null)
+        {
+            var tabList = listCtrl._subTabGroup._tabGroup._tabViewList;
+            for (int i = 0; i < tabList.Count; i++)
+            {
+                TabView? tabView = tabList[i];
+                if (tabView == null)
+                {
+                    continue;
+                }
+
+                PaymentCategoryTab? catTab = tabView.TryCast<PaymentCategoryTab>();
+                if (catTab == null)
+                {
+                    continue;
+                }
+
+                bool isActive = catTab.gameObject != null && catTab.gameObject.activeInHierarchy;
+                ToggleView? toggle = catTab.ToggleView;
+                bool isSelected = toggle != null && toggle.IsOn;
+                bool isClickable = toggle != null && IsButtonClickable(toggle._button);
+                bool hasFreeItem = false;
+
+                if (isActive)
+                {
+                    PaymentCategoryModel? catModel = store.GetByMainCategoryType(
+                        mainCategoryId,
+                        new Il2CppSystem.Nullable<int>(catTab.CategoryType));
+                    hasFreeItem = catModel != null && catModel.HasPurchasableFreeItem();
+                }
+
+                tabStates.Add(new PaymentSubTabState(
+                    TabIndex: i,
+                    CategoryType: catTab.CategoryType,
+                    IsSelected: isSelected,
+                    IsActive: isActive,
+                    IsClickable: isClickable,
+                    HasPurchasableFreeItem: hasFreeItem));
+            }
+        }
+
+        for (int i = 0; i < viewModels.Count; i++)
+        {
+            IPaymentItemContentViewModel? vm = viewModels[i];
+            if (vm == null)
+            {
+                continue;
+            }
+
+            if (!TryReadPaymentViewModelInfo(
+                    vm,
+                    out long masterId,
+                    out int subCatType,
+                    out bool isFree,
+                    out int cost,
+                    out bool isRemainingStock))
+            {
+                continue;
+            }
+
+            bool isClickable = false;
+            if (activeViewsByIndex.TryGetValue(i, out PaymentItemContentView? contentView))
+            {
+                bool soldOut = contentView._soldOutObject != null && contentView._soldOutObject.activeInHierarchy;
+                bool purchased = contentView._purchasedObject != null && contentView._purchasedObject.activeInHierarchy;
+                isClickable = !soldOut && !purchased && IsButtonClickable(contentView._button);
+            }
+
+            itemCandidates.Add(new PaymentFreeItemCandidate(
+                ItemIndex: i,
+                PaymentMasterId: masterId,
+                SubCategoryType: subCatType,
+                IsFree: isFree,
+                Cost: cost,
+                IsRemainingStock: isRemainingStock,
+                IsClickable: isClickable));
+        }
+    }
+
+    internal static PaymentItemScrollViewService? ResolveActivePaymentScroller(PaymentItemListViewController? listCtrl)
+    {
+        if (listCtrl == null)
+        {
+            return null;
+        }
+
+        if (listCtrl._currentDisplayScroller != null &&
+            listCtrl._currentDisplayScroller.gameObject != null &&
+            listCtrl._currentDisplayScroller.gameObject.activeInHierarchy)
+        {
+            return listCtrl._currentDisplayScroller;
+        }
+
+        if (listCtrl._subCategoryScroller != null &&
+            listCtrl._subCategoryScroller.gameObject != null &&
+            listCtrl._subCategoryScroller.gameObject.activeInHierarchy)
+        {
+            return listCtrl._subCategoryScroller;
+        }
+
+        if (listCtrl._allAreaScroller != null &&
+            listCtrl._allAreaScroller.gameObject != null &&
+            listCtrl._allAreaScroller.gameObject.activeInHierarchy)
+        {
+            return listCtrl._allAreaScroller;
+        }
+
+        return null;
+    }
+
+    private static HomeMissionState? CollectHomeMissionState()
+    {
+        var vc = FindInScene<Project.Home.Mission.MissionViewController>("Home");
+        if (vc == null)
+        {
+            return null;
+        }
+
+        var missions = vc._missions;
+        if (missions == null || missions.Count == 0)
+        {
+            return new HomeMissionState(IsLoaded: false, UnreceivedCount: 0, IsBulkReceiveClickable: false);
+        }
+
+        int unreceivedCount = 0;
+        for (int key = 0; key <= 16; key++)
+        {
+            if (!missions.TryGetValue(key, out var list) || list == null)
+            {
+                continue;
+            }
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                MissionCellModel? cell = list[i];
+                if (cell != null && cell.StatusType == MissionStatusType.Unreceived)
+                {
+                    unreceivedCount++;
+                }
+            }
+        }
+
+        bool bulkClickable = IsButtonClickable(vc._allReceive);
+        return new HomeMissionState(
+            IsLoaded: true,
+            UnreceivedCount: unreceivedCount,
+            IsBulkReceiveClickable: bulkClickable);
     }
 }

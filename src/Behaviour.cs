@@ -12,6 +12,7 @@ namespace IfYouGazeLongIntoAbyss3;
 public class Behaviour : MonoBehaviour
 {
     private readonly DailyRoutineCoordinator _coordinator = new();
+    private readonly PopupAutoDismissController _popupAutoDismiss = new();
 
     private bool _isPanelVisible = true;
     private float _toastTimer;
@@ -97,10 +98,46 @@ public class Behaviour : MonoBehaviour
             _isPanelVisible = !_isPanelVisible;
         }
 
+        bool autoDismissEnabled = PluginConfig.EnableAutoDismissPopups.Value;
+        bool routineRunning = _coordinator.Status == AutomationRunStatus.Running;
+        if (!autoDismissEnabled && !routineRunning)
+        {
+            _popupAutoDismiss.Reset();
+            return;
+        }
+
+        GameScreenState screenState = GameStateObserver.Observe();
+
+        if (autoDismissEnabled)
+        {
+            bool isStartupPopup = PopupAutoDismissController.IsManagedStartupPopup(screenState);
+            AutomationAction dismissAction = _popupAutoDismiss.Tick(
+                screenState,
+                unscaledDt,
+                Mathf.Max(0.55f, PluginConfig.ActionCooldownSeconds.Value));
+
+            if (dismissAction.Kind != AutomationActionKind.None)
+            {
+                bool dismissOk = GameActionExecutor.Execute(dismissAction);
+                if (!dismissOk)
+                {
+                    Plugin.Log.LogWarning($"[AutoDismiss] Action {dismissAction.Kind} returned false ({dismissAction.Description}).");
+                }
+            }
+
+            if (isStartupPopup && !_popupAutoDismiss.IsBackingOff)
+            {
+                return;
+            }
+        }
+        else
+        {
+            _popupAutoDismiss.Reset();
+        }
+
         if (_coordinator.Status == AutomationRunStatus.Running)
         {
             AutomationRunStatus prevStatus = _coordinator.Status;
-            GameScreenState screenState = GameStateObserver.Observe();
             AutomationAction action = _coordinator.Tick(screenState, unscaledDt);
 
             if (action.Kind != AutomationActionKind.None)
@@ -146,9 +183,9 @@ public class Behaviour : MonoBehaviour
 
         string summaryText = BuildSummaryDisplay();
         bool hasSummary = !string.IsNullOrEmpty(summaryText);
-        const float statusHeight = 70f;
+        const float statusHeight = 76f;
         const float summaryHeight = 66f;
-        float panelH = hasSummary ? 376f : 306f;
+        float panelH = 350f + statusHeight + (hasSummary ? 4f + summaryHeight : 0f) + 12f;
 
         GUI.Box(new Rect(panelX - 1f, panelY - 1f, panelW + 2f, panelH + 2f), GUIContent.none, _panelBorderStyle!);
         GUI.Box(new Rect(panelX, panelY, panelW, panelH), GUIContent.none, _panelBoxStyle!);
@@ -174,9 +211,15 @@ public class Behaviour : MonoBehaviour
         y += 30f;
         DrawTaskToggle(x, y, innerW, "送礼小人", PluginConfig.EnableHomeGifts);
         y += 30f;
+        DrawTaskToggle(x, y, innerW, "每日免费钻", PluginConfig.EnableFreeGems);
+        y += 30f;
         DrawTaskToggle(x, y, innerW, "势力塔", PluginConfig.EnableUnionRequest);
         y += 30f;
         DrawTaskToggle(x, y, innerW, "灾厄", PluginConfig.EnableDisaster);
+        y += 30f;
+        DrawTaskToggle(x, y, innerW, "任务奖励", PluginConfig.EnableMission);
+        y += 30f;
+        DrawTaskToggle(x, y, innerW, "邮箱奖励", PluginConfig.EnablePresentBox);
         y += 34f;
 
         bool isRunning = _coordinator.Status == AutomationRunStatus.Running;
@@ -188,7 +231,13 @@ public class Behaviour : MonoBehaviour
             ToggleRoutineExecution();
         }
 
-        y += 42f;
+        y += 40f;
+        GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
+        y += 6f;
+
+        DrawTaskToggle(x, y, innerW, "自动关弹窗（常驻）", PluginConfig.EnableAutoDismissPopups);
+        y += 32f;
+
         GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
         y += 8f;
 
@@ -196,9 +245,14 @@ public class Behaviour : MonoBehaviour
             ? DailyRoutineCoordinator.FormatTaskName(_coordinator.CurrentTask.Value)
             : "-";
 
+        string autoDismissLine = PluginConfig.EnableAutoDismissPopups.Value
+            ? $"弹窗助手: {_popupAutoDismiss.StatusMessage} (已关 {_popupAutoDismiss.DismissedCount})"
+            : "弹窗助手: 已关闭";
+
         string statusBlock =
             $"状态: {FormatRunStatus(_coordinator.Status)} | 当前: {taskLabel}\n" +
-            $"说明: {_coordinator.StatusMessage}";
+            $"说明: {_coordinator.StatusMessage}\n" +
+            autoDismissLine;
 
         GUI.Label(new Rect(x, y, innerW, statusHeight), new GUIContent(statusBlock), _panelTextStyle!);
 
@@ -264,8 +318,11 @@ public class Behaviour : MonoBehaviour
         var options = new RunOptions(
             RunIdleRewards: PluginConfig.EnableIdleRewards.Value,
             RunHomeGifts: PluginConfig.EnableHomeGifts.Value,
+            RunFreeGems: PluginConfig.EnableFreeGems.Value,
             RunUnionRequest: PluginConfig.EnableUnionRequest.Value,
             RunDisaster: PluginConfig.EnableDisaster.Value,
+            RunMission: PluginConfig.EnableMission.Value,
+            RunPresentBox: PluginConfig.EnablePresentBox.Value,
             ActionCooldownSeconds: Mathf.Max(0.55f, PluginConfig.ActionCooldownSeconds.Value),
             StepTimeoutSeconds: Mathf.Max(5f, PluginConfig.StepTimeoutSeconds.Value),
             BattleTimeoutSeconds: Mathf.Max(30f, PluginConfig.BattleTimeoutSeconds.Value));

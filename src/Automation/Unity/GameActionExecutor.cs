@@ -5,7 +5,12 @@ using Project.Disaster;
 using Project.Disaster.Top;
 using Project.Home;
 using Project.Home.AI;
+using Project.Home.Mission;
+using Project.LoginAnnouncement;
 using Project.Outgame;
+using Project.Outgame.UIParts;
+using Project.PresentBox;
+using Project.Shop.PaymentShop;
 using Project.UnionRequest;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -25,6 +30,15 @@ public static class GameActionExecutor
                 AutomationActionKind.ClickFooterHome => ClickFooterHome(),
                 AutomationActionKind.ClickFooterQuestSelect => ClickFooterQuestSelect(),
                 AutomationActionKind.ClickHeaderBack => ClickHeaderBack(),
+                AutomationActionKind.ClickHeaderAddGold => ClickHeaderAddGold(),
+                AutomationActionKind.ClickShopTopPaymentEntry => ClickShopTopPaymentEntry(),
+                AutomationActionKind.ClickPaymentSubTab => ClickPaymentSubTab(action.TargetIndex),
+                AutomationActionKind.ClickPaymentFreeItem => ClickPaymentFreeItem(action.TargetIndex),
+                AutomationActionKind.ClickHomeMissionButton => ClickHomeMissionButton(),
+                AutomationActionKind.ClickMissionBulkReceive => ClickMissionBulkReceive(),
+                AutomationActionKind.ClickHomePresentBoxButton => ClickHomePresentBoxButton(),
+                AutomationActionKind.ClickPresentBoxTab => ClickPresentBoxTab(action.TargetIndex),
+                AutomationActionKind.ClickPresentBoxBatchReceive => ClickPresentBoxBatchReceive(),
                 AutomationActionKind.ClickIdleRewardsBox => ClickIdleRewardsBox(),
                 AutomationActionKind.TriggerHomeGift => TriggerHomeGift(action),
                 AutomationActionKind.ClickQuestSelectUnionRequest => ClickQuestSelectUnionRequest(),
@@ -36,6 +50,8 @@ public static class GameActionExecutor
                 AutomationActionKind.ClickTopPopupCancel => ClickTopPopupCancel(),
                 AutomationActionKind.ClickTopPopupSkip => ClickTopPopupSkip(),
                 AutomationActionKind.ClickTopPopupSkipMax => ClickTopPopupSkipMax(),
+                AutomationActionKind.ClickTopPopupPagerRight => ClickTopPopupPagerRight(),
+                AutomationActionKind.ClickTopPopupLoginSkip => ClickTopPopupLoginSkip(),
                 AutomationActionKind.ClickDisasterResultNext => ClickDisasterResultNext(),
                 _ => false
             };
@@ -73,6 +89,177 @@ public static class GameActionExecutor
     {
         AppButton? backBtn = GameStateObserver.FindGlobalBackButton();
         return TryClickAppButton(backBtn, "Header.Back");
+    }
+
+    private static bool ClickHeaderAddGold()
+    {
+        AppButton? addBtn = GameStateObserver.FindHeaderAddGoldButton();
+        return TryClickAppButton(addBtn, "Header.AddGold");
+    }
+
+    private static bool ClickShopTopPaymentEntry()
+    {
+        var ctrl = GameStateObserver.FindInScene<Project.Shop.ShopTop.SubViewController>("Shop");
+        AppButton? btn = ctrl != null && ctrl._paymentShopButton != null ? ctrl._paymentShopButton._button : null;
+        return TryClickAppButton(btn, "ShopTop.PaymentEntry");
+    }
+
+    private static bool ClickPaymentSubTab(int index)
+    {
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var subScene = GameStateObserver.FindInScene<Project.Shop.PaymentShop.SubScene>("Shop");
+        var listCtrl = subScene != null && subScene._viewController != null
+            ? subScene._viewController._paymentItemListViewController
+            : null;
+        var tabList = listCtrl != null &&
+                      listCtrl._subTabGroup != null &&
+                      listCtrl._subTabGroup._tabGroup != null
+            ? listCtrl._subTabGroup._tabGroup._tabViewList
+            : null;
+
+        if (tabList == null || index >= tabList.Count)
+        {
+            return false;
+        }
+
+        TabView? tabView = tabList[index];
+        AppButton? btn = tabView != null && tabView._toggleView != null ? tabView._toggleView._button : null;
+        return TryClickAppButton(btn, $"PaymentShop.SubTab[{index}]");
+    }
+
+    private static bool ClickPaymentFreeItem(int index)
+    {
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var subScene = GameStateObserver.FindInScene<Project.Shop.PaymentShop.SubScene>("Shop");
+        var listCtrl = subScene != null && subScene._viewController != null
+            ? subScene._viewController._paymentItemListViewController
+            : null;
+        PaymentItemScrollViewService? scroller = GameStateObserver.ResolveActivePaymentScroller(listCtrl);
+        if (scroller == null || scroller._viewModels == null || index >= scroller._viewModels.Count)
+        {
+            return false;
+        }
+
+        IPaymentItemContentViewModel? vm = scroller._viewModels[index];
+        if (vm == null ||
+            !GameStateObserver.TryReadPaymentViewModelInfo(
+                vm,
+                out long masterId,
+                out _,
+                out bool isFree,
+                out int cost,
+                out bool isRemainingStock) ||
+            !isFree ||
+            cost != 0 ||
+            !isRemainingStock)
+        {
+            Plugin.Log.LogWarning($"[Automation] Refused to click PaymentShop item #{index} because free-item guard failed.");
+            return false;
+        }
+
+        var views = scroller.GetComponentsInChildren<PaymentItemContentView>(includeInactive: false);
+        if (views == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < views.Count; i++)
+        {
+            PaymentItemContentView? contentView = views[i];
+            if (contentView == null || contentView.gameObject == null || !contentView.gameObject.activeInHierarchy)
+            {
+                continue;
+            }
+
+            if (contentView._index != index)
+            {
+                continue;
+            }
+
+            bool soldOut = contentView._soldOutObject != null && contentView._soldOutObject.activeInHierarchy;
+            bool purchased = contentView._purchasedObject != null && contentView._purchasedObject.activeInHierarchy;
+            if (soldOut || purchased)
+            {
+                Plugin.Log.LogWarning($"[Automation] Refused to click PaymentShop item #{index} (Id={masterId}) because SoldOut/Purchased is active.");
+                return false;
+            }
+
+            return TryClickAppButton(contentView._button, $"PaymentShop.FreeItem[{index}]");
+        }
+
+        return false;
+    }
+
+    private static bool ClickHomeMissionButton()
+    {
+        var ctrl = GameStateObserver.FindInScene<Project.Home.ButtonViewController>("Home");
+        AppButton? btn = ctrl != null && ctrl._buttonView != null && ctrl._buttonView._mission != null
+            ? ctrl._buttonView._mission._button
+            : null;
+        if (btn == null)
+        {
+            var go = GameObject.Find("Home/UICanvas/RootUI/Home/ButtonGroup/Button_Mission");
+            btn = go != null ? go.GetComponent<AppButton>() : null;
+        }
+
+        return TryClickAppButton(btn, "Home.MissionButton");
+    }
+
+    private static bool ClickMissionBulkReceive()
+    {
+        var vc = GameStateObserver.FindInScene<Project.Home.Mission.MissionViewController>("Home");
+        return vc != null && TryClickAppButton(vc._allReceive, "Mission.BulkReceive");
+    }
+
+    private static bool ClickHomePresentBoxButton()
+    {
+        var ctrl = GameStateObserver.FindInScene<Project.Home.ButtonViewController>("Home");
+        AppButton? btn = ctrl != null && ctrl._buttonView != null && ctrl._buttonView._presentBox != null
+            ? ctrl._buttonView._presentBox._button
+            : null;
+        if (btn == null)
+        {
+            var go = GameObject.Find("Home/UICanvas/RootUI/Home/ButtonGroup/Button_PresentBox");
+            btn = go != null ? go.GetComponent<AppButton>() : null;
+        }
+
+        return TryClickAppButton(btn, "Home.PresentBoxButton");
+    }
+
+    private static bool ClickPresentBoxTab(int index)
+    {
+        PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
+        PresentBoxPopup? pb = popup != null ? popup.TryCast<PresentBoxPopup>() : null;
+        var tabList = pb != null &&
+                      pb._popupView != null &&
+                      pb._popupView._tabGroupView != null
+            ? pb._popupView._tabGroupView._tabViewList
+            : null;
+
+        if (tabList == null || index < 0 || index >= tabList.Count)
+        {
+            return false;
+        }
+
+        TabView? tabView = tabList[index];
+        AppButton? btn = tabView != null && tabView._toggleView != null ? tabView._toggleView._button : null;
+        return TryClickAppButton(btn, $"PresentBox.Tab[{index}]");
+    }
+
+    private static bool ClickPresentBoxBatchReceive()
+    {
+        PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
+        PresentBoxPopup? pb = popup != null ? popup.TryCast<PresentBoxPopup>() : null;
+        AppButton? btn = pb != null && pb._popupView != null ? pb._popupView._reciveButton : null;
+        return TryClickAppButton(btn, "PresentBox.BatchReceive");
     }
 
     private static bool ClickIdleRewardsBox()
@@ -242,7 +429,7 @@ public static class GameActionExecutor
             return false;
         }
 
-        // Re-verify Special Boss safety guard immediately prior to click.
+        // 避让大灾
         if (!slotModel.IsDisasterSet ||
             slotModel.IsSpecialBoss ||
             (thumb._specialLvTextRoot != null && thumb._specialLvTextRoot.activeInHierarchy))
@@ -274,6 +461,47 @@ public static class GameActionExecutor
             return TryClickAppButton(skipRewardPopup._button, "SkipRewardPopup.FullScreenButton");
         }
 
+        var imageBanner = popup.TryCast<ImageBannerPopup>();
+        if (imageBanner != null)
+        {
+            AppButton? bannerCloseBtn = imageBanner._closeButtonObject != null
+                ? (imageBanner._closeButtonObject.GetComponent<AppButton>() ??
+                   imageBanner._closeButtonObject.GetComponentInChildren<AppButton>(false))
+                : null;
+            bannerCloseBtn ??= GameStateObserver.FindChildAppButton(popup.transform, "Content/Button_Close");
+            if (TryClickAppButton(bannerCloseBtn, "ImageBannerPopup.Close"))
+            {
+                return true;
+            }
+        }
+
+        var loginBonus = popup.TryCast<LoginBonusPopup>();
+        if (loginBonus != null)
+        {
+            AppButton? touchBtn = loginBonus._nextFullScreenTouchArea != null
+                ? (loginBonus._nextFullScreenTouchArea.GetComponent<AppButton>() ??
+                   loginBonus._nextFullScreenTouchArea.GetComponentInChildren<AppButton>(false))
+                : null;
+            if (TryClickAppButton(touchBtn, "LoginBonusPopup.NextTouchArea"))
+            {
+                return true;
+            }
+
+            if (TryClickAppButton(loginBonus._skipButton, "LoginBonusPopup.SkipFallback"))
+            {
+                return true;
+            }
+        }
+
+        var singleNote = popup.TryCast<PresentBoxSingleNotePopup>();
+        if (singleNote != null && singleNote._view != null &&
+            TryClickAppButton(singleNote._view._closeButton, "PresentBoxSingleNote.Close"))
+        {
+            return true;
+        }
+
+        bool isExpiresSoon = popup.TryCast<ExpiresSoonLimitedItemPopup>() != null;
+
         var closeAppBtn = GameStateObserver.FindChildAppButton(popup.transform, "Box/Parent/FullScreenCloseButton");
         if (TryClickAppButton(closeAppBtn, "Popup.FullScreenCloseButton"))
         {
@@ -288,7 +516,27 @@ public static class GameActionExecutor
                 return true;
             }
 
+            if (buttonGroup._cancelButton != null && TryClickAppButton(buttonGroup._cancelButton._button, "Popup.CancelButton"))
+            {
+                return true;
+            }
+
             if (buttonGroup._outerAreaButton != null && TryClickAppButton(buttonGroup._outerAreaButton._button, "Popup.OuterAreaButton"))
+            {
+                return true;
+            }
+        }
+
+        var boxCloseBtn = GameStateObserver.FindChildAppButton(popup.transform, "Box/Popup_Close");
+        if (TryClickAppButton(boxCloseBtn, "Popup.BoxClose"))
+        {
+            return true;
+        }
+
+        if (!isExpiresSoon)
+        {
+            AppButton? confirmFallback = GameStateObserver.ResolvePopupConfirmButton(popup);
+            if (TryClickAppButton(confirmFallback, "Popup.ConfirmCloseFallback"))
             {
                 return true;
             }
@@ -300,6 +548,16 @@ public static class GameActionExecutor
     private static bool ClickTopPopupConfirm()
     {
         PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
+        if (popup != null)
+        {
+            var payConfirm = popup.TryCast<PaymentConfirmPopup>();
+            if (payConfirm != null && !GameStateObserver.IsPaymentConfirmPopupSafeFree(payConfirm))
+            {
+                Plugin.Log.LogWarning("[Automation] Refused to confirm PaymentConfirmPopup because IsFree/Cost==0 guard failed.");
+                return false;
+            }
+        }
+
         AppButton? confirmBtn = GameStateObserver.ResolvePopupConfirmButton(popup);
         return TryClickAppButton(confirmBtn, "Popup.Confirm");
     }
@@ -309,6 +567,38 @@ public static class GameActionExecutor
         PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
         AppButton? cancelBtn = GameStateObserver.ResolvePopupCancelButton(popup);
         return TryClickAppButton(cancelBtn, "Popup.Cancel");
+    }
+
+    private static bool ClickTopPopupPagerRight()
+    {
+        PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
+        var banner = popup != null ? popup.TryCast<ImageBannerPopup>() : null;
+        return banner != null &&
+               banner._pagerView != null &&
+               TryClickAppButton(banner._pagerView._rightButton, "ImageBannerPopup.PagerRight");
+    }
+
+    private static bool ClickTopPopupLoginSkip()
+    {
+        PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
+        if (popup == null)
+        {
+            return false;
+        }
+
+        var simpleReward = popup.TryCast<SimpleRewardPopup>();
+        if (simpleReward != null)
+        {
+            return TryClickAppButton(simpleReward._skip, "SimpleRewardPopup.Skip");
+        }
+
+        var loginBonus = popup.TryCast<LoginBonusPopup>();
+        if (loginBonus != null)
+        {
+            return TryClickAppButton(loginBonus._skipButton, "LoginBonusPopup.Skip");
+        }
+
+        return false;
     }
 
     private static bool ClickTopPopupSkip()

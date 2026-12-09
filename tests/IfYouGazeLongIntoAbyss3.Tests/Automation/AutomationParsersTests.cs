@@ -38,4 +38,41 @@ public class AutomationParsersTests
         Assert.Equal(0, current);
         Assert.Equal(0, max);
     }
+
+    [Theory]
+    [InlineData("ウェブブラウザを起動して、お知らせを確認します。<br>よろしいですか？")]
+    [InlineData("ブラウザでお知らせを開きます。よろしいですか？")]
+    [InlineData("将启动浏览器确认公告，确定吗？")]
+    public void IsBrowserNewsConfirmText_ReturnsTrueForBrowserNewsPrompts(string bodyText)
+    {
+        Assert.True(AutomationParsers.IsBrowserNewsConfirmText(bodyText));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("スタミナを回復します。よろしいですか？")]
+    [InlineData("ウェブブラウザを起動して利用規約を確認します。")]
+    [InlineData("お知らせを更新しました。")]
+    [InlineData("确定要购买此商品吗？")]
+    public void IsBrowserNewsConfirmText_ReturnsFalseForNonBrowserNewsPrompts(string? bodyText)
+    {
+        Assert.False(AutomationParsers.IsBrowserNewsConfirmText(bodyText));
+    }
+
+    [Theory]
+    [InlineData("0", true)]
+    [InlineData(" 0 ", true)]
+    [InlineData("0\n", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("   ", false)]
+    [InlineData("100", false)]
+    [InlineData("00", false)]
+    [InlineData("12,800", false)]
+    public void IsZeroCostText_MatchesExactZeroOnly(string? raw, bool expected)
+    {
+        Assert.Equal(expected, AutomationParsers.IsZeroCostText(raw));
+    }
 }

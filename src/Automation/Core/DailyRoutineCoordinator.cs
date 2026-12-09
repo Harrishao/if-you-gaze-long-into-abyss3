@@ -14,6 +14,9 @@ public sealed class DailyRoutineCoordinator
     private readonly HashSet<(bool IsFixed, long CharacterId, long VisitorId)> _triggeredHomeGifts = new();
     private readonly HashSet<int> _skippedUnionTowers = new();
     private readonly HashSet<int> _blockedDisasterSlots = new();
+    private readonly HashSet<long> _blockedFreeGemItemIds = new();
+    private readonly HashSet<int> _visitedFreeGemSubTabIndices = new();
+    private readonly HashSet<int> _exhaustedPresentTabs = new();
 
     private RunOptions _options = new();
     private TaskKind? _currentTask;
@@ -27,10 +30,14 @@ public sealed class DailyRoutineCoordinator
     private long _lastActionCharacterId;
     private int _sameActionStreak;
 
-    // Task-local state
+
     private bool _idleRewardsClaimed;
     private bool _waitingForHomeGiftPopup;
     private float _homeGiftWaitTimer;
+    private bool _freeGemPurchaseSubmitPending;
+    private bool _freeGemPurchaseJustCompleted;
+    private long _activeFreeGemPaymentMasterId;
+    private int _freeGemClaimedCount;
     private bool _unionSweptSinceOpen;
     private bool _unionSkipSubmitPending;
     private int _activeUnionTowerIndex = -1;
@@ -40,6 +47,20 @@ public sealed class DailyRoutineCoordinator
     private bool _disasterBattleTransitionPending;
     private bool _disasterExhausted;
     private int _activeDisasterSlotIndex = -1;
+    private bool _missionReceiveSubmitPending;
+    private bool _missionClaimedAny;
+    private bool _missionExhausted;
+    private int _missionClaimAttempts;
+    private int _missionUnreceivedBeforeSubmit;
+    private float _missionPostReceiveSettleRemaining;
+    private bool _presentReceiveSubmitPending;
+    private bool _presentJustReceived;
+    private bool _presentBoxDoneClosing;
+    private bool _presentClaimedAny;
+    private int _activePresentTabIndex = -1;
+    private int _presentCountBeforeSubmit = -1;
+    private int _presentTab0Attempts;
+    private int _presentTab1Attempts;
 
     public AutomationRunStatus Status { get; private set; } = AutomationRunStatus.Idle;
     public TaskKind? CurrentTask => _currentTask;
@@ -83,6 +104,11 @@ public sealed class DailyRoutineCoordinator
             _pendingTasks.Enqueue(TaskKind.HomeGifts);
         }
 
+        if (options.RunFreeGems)
+        {
+            _pendingTasks.Enqueue(TaskKind.FreeGems);
+        }
+
         if (options.RunUnionRequest)
         {
             _pendingTasks.Enqueue(TaskKind.UnionRequest);
@@ -91,6 +117,16 @@ public sealed class DailyRoutineCoordinator
         if (options.RunDisaster)
         {
             _pendingTasks.Enqueue(TaskKind.Disaster);
+        }
+
+        if (options.RunMission)
+        {
+            _pendingTasks.Enqueue(TaskKind.Mission);
+        }
+
+        if (options.RunPresentBox)
+        {
+            _pendingTasks.Enqueue(TaskKind.PresentBox);
         }
 
         if (_pendingTasks.Count == 0)
@@ -129,6 +165,22 @@ public sealed class DailyRoutineCoordinator
             _disasterBattleTransitionPending = false;
             _unionSkipSubmitPending = false;
             _disasterSkipSubmitPending = false;
+            _freeGemPurchaseSubmitPending = false;
+            _missionReceiveSubmitPending = false;
+            _presentReceiveSubmitPending = false;
+        }
+        else if (action.Kind == AutomationActionKind.ClickMissionBulkReceive)
+        {
+            _missionReceiveSubmitPending = false;
+            if (_missionClaimAttempts > 0)
+            {
+                _missionClaimAttempts--;
+            }
+        }
+        else if (action.Kind == AutomationActionKind.ClickPresentBoxBatchReceive)
+        {
+            _presentReceiveSubmitPending = false;
+            DecrementPresentTabAttempts(action.TargetIndex);
         }
     }
 
@@ -145,6 +197,14 @@ public sealed class DailyRoutineCoordinator
         if (_cooldownRemaining > 0f)
         {
             _cooldownRemaining = Math.Max(0f, _cooldownRemaining - dt);
+        }
+
+        if (_missionPostReceiveSettleRemaining > 0f &&
+            state.TopPopup == TopPopupKind.None &&
+            !state.IsInputBlocked &&
+            !state.TopPopupIsClosing)
+        {
+            _missionPostReceiveSettleRemaining = Math.Max(0f, _missionPostReceiveSettleRemaining - dt);
         }
 
         string fingerprint = ComputeFingerprint(state);
@@ -268,14 +328,22 @@ public sealed class DailyRoutineCoordinator
         {
             TaskKind.IdleRewards => StepIdleRewards(state),
             TaskKind.HomeGifts => StepHomeGifts(state),
+            TaskKind.FreeGems => StepFreeGems(state),
             TaskKind.UnionRequest => StepUnionRequest(state),
             TaskKind.Disaster => StepDisaster(state),
+            TaskKind.Mission => StepMission(state),
+            TaskKind.PresentBox => StepPresentBox(state),
             _ => AutomationAction.Wait("未知任务")
         };
     }
 
     private AutomationAction StepReturnHomeAtEnd(GameScreenState state)
     {
+        if (state.TopPopup == TopPopupKind.ItemReceived)
+        {
+            return new AutomationAction(AutomationActionKind.ClickTopPopupConfirm, Description: "关闭结算奖励确认弹窗");
+        }
+
         if (IsRewardPopup(state.TopPopup))
         {
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "关闭结算奖励弹窗");
@@ -402,6 +470,145 @@ public sealed class DailyRoutineCoordinator
 
         CompleteCurrentTask($"主页小人礼物: 已清理完毕(共触发 {_triggeredHomeGifts.Count} 次)", state);
         return DispatchCurrentPhase(state);
+    }
+
+    private AutomationAction StepFreeGems(GameScreenState state)
+    {
+        if (state.TopPopup == TopPopupKind.ItemReceived)
+        {
+            _freeGemPurchaseSubmitPending = false;
+            if (!_freeGemPurchaseJustCompleted)
+            {
+                _freeGemClaimedCount++;
+                _freeGemPurchaseJustCompleted = true;
+            }
+
+            return new AutomationAction(AutomationActionKind.ClickTopPopupConfirm, Description: "每日免费钻: 确认领取结果");
+        }
+
+        if (state.TopPopup == TopPopupKind.PaymentConfirm)
+        {
+            if (_freeGemPurchaseJustCompleted)
+            {
+                return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "每日免费钻: 领取完毕，关闭确认弹窗");
+            }
+
+            if (_freeGemPurchaseSubmitPending)
+            {
+                return AutomationAction.Wait("每日免费钻: 已提交领取请求，等待结果...");
+            }
+
+            if (!state.TopPopupPaymentIsSafeFree)
+            {
+                if (_activeFreeGemPaymentMasterId > 0)
+                {
+                    _blockedFreeGemItemIds.Add(_activeFreeGemPaymentMasterId);
+                }
+
+                _summaryNotes.Add("每日免费钻: 检测到非免费购买确认弹窗，已安全取消");
+                return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "每日免费钻: 非免费商品，安全取消");
+            }
+
+            if (state.TopPopupHasConfirmButton)
+            {
+                _freeGemPurchaseSubmitPending = true;
+                return new AutomationAction(AutomationActionKind.ClickTopPopupConfirm, Description: "每日免费钻: 确认免费领取");
+            }
+
+            return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "每日免费钻: 确认按钮不可用，取消弹窗");
+        }
+
+        if (state.TopPopup == TopPopupKind.SimpleReward)
+        {
+            return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "关闭延迟到达的奖励弹窗");
+        }
+
+        if (state.TopPopup != TopPopupKind.None)
+        {
+            Halt($"每日免费钻期间出现意外弹窗: {state.TopPopup}");
+            return AutomationAction.Wait(StatusMessage);
+        }
+
+        _freeGemPurchaseSubmitPending = false;
+        _freeGemPurchaseJustCompleted = false;
+
+        if (state.Scene == GameSceneKind.PaymentShop)
+        {
+            if (!state.PaymentShopLoaded)
+            {
+                return AutomationAction.Wait("每日免费钻: 等待商店数据加载...");
+            }
+
+            var freeItems = state.SafePaymentFreeItems;
+            for (int i = 0; i < freeItems.Count; i++)
+            {
+                var item = freeItems[i];
+                if (!item.IsSafeClaimableFreeItem || _blockedFreeGemItemIds.Contains(item.PaymentMasterId))
+                {
+                    continue;
+                }
+
+                _activeFreeGemPaymentMasterId = item.PaymentMasterId;
+                return new AutomationAction(
+                    AutomationActionKind.ClickPaymentFreeItem,
+                    TargetIndex: item.ItemIndex,
+                    Description: $"每日免费钻: 领取免费礼包 #{item.ItemIndex}");
+            }
+
+            var subTabs = state.SafePaymentSubTabs;
+            for (int i = 0; i < subTabs.Count; i++)
+            {
+                if (subTabs[i].IsSelected)
+                {
+                    _visitedFreeGemSubTabIndices.Add(subTabs[i].TabIndex);
+                }
+            }
+
+            for (int i = 0; i < subTabs.Count; i++)
+            {
+                var tab = subTabs[i];
+                if (!tab.IsActive ||
+                    tab.IsSelected ||
+                    !tab.IsClickable ||
+                    !tab.HasPurchasableFreeItem ||
+                    _visitedFreeGemSubTabIndices.Contains(tab.TabIndex))
+                {
+                    continue;
+                }
+
+                return new AutomationAction(
+                    AutomationActionKind.ClickPaymentSubTab,
+                    TargetIndex: tab.TabIndex,
+                    Description: $"每日免费钻: 切换商店页签 #{tab.TabIndex}");
+            }
+
+            CompleteCurrentTask(
+                _freeGemClaimedCount > 0 ? $"每日免费钻: 已领取 {_freeGemClaimedCount} 项" : "每日免费钻: 无可领取(已跳过)",
+                state);
+            return DispatchCurrentPhase(state);
+        }
+
+        if (state.Scene == GameSceneKind.ShopTop)
+        {
+            return new AutomationAction(AutomationActionKind.ClickShopTopPaymentEntry, Description: "每日免费钻: 进入宝石购买商店");
+        }
+
+        if (state.HasHeaderAddGoldButton)
+        {
+            return new AutomationAction(AutomationActionKind.ClickHeaderAddGold, Description: "每日免费钻: 点击顶栏宝石入口");
+        }
+
+        if (state.Scene != GameSceneKind.Home)
+        {
+            return NavigateViaFooterOrHeaderBack(
+                state,
+                AutomationActionKind.ClickFooterHome,
+                footerDescription: "每日免费钻: 切换回主页",
+                backDescription: "每日免费钻: 点击返回以离开当前页",
+                waitDescription: "每日免费钻: 等待导航栏...");
+        }
+
+        return AutomationAction.Wait("每日免费钻: 等待顶栏商店入口就绪...");
     }
 
     private AutomationAction StepUnionRequest(GameScreenState state)
@@ -696,6 +903,273 @@ public sealed class DailyRoutineCoordinator
             waitDescription: "每日灾厄: 等待导航栏...");
     }
 
+    private AutomationAction StepMission(GameScreenState state)
+    {
+        if (state.TopPopup == TopPopupKind.ItemReceived)
+        {
+            _missionReceiveSubmitPending = false;
+            _missionClaimedAny = true;
+            _missionPostReceiveSettleRemaining = 0.8f;
+            return new AutomationAction(AutomationActionKind.ClickTopPopupConfirm, Description: "任务奖励: 确认领取道具");
+        }
+
+        if (state.TopPopup == TopPopupKind.PlayerLvUp)
+        {
+            _missionPostReceiveSettleRemaining = 0f;
+            return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "任务奖励: 关闭玩家升级弹窗");
+        }
+
+        if (state.TopPopup == TopPopupKind.SimpleReward)
+        {
+            return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "关闭延迟到达的奖励弹窗");
+        }
+
+        if (state.TopPopup != TopPopupKind.None)
+        {
+            Halt($"任务奖励期间出现意外弹窗: {state.TopPopup}");
+            return AutomationAction.Wait(StatusMessage);
+        }
+
+        if (state.Scene == GameSceneKind.HomeMission)
+        {
+            if (_missionReceiveSubmitPending)
+            {
+                return AutomationAction.Wait("任务奖励: 已提交一键领取，等待结果...");
+            }
+
+            if (state.HomeMission == null || !state.HomeMission.IsLoaded)
+            {
+                return AutomationAction.Wait("任务奖励: 等待任务列表加载...");
+            }
+
+            if (_missionClaimAttempts > 0 &&
+                state.HomeMission.UnreceivedCount >= _missionUnreceivedBeforeSubmit &&
+                _missionUnreceivedBeforeSubmit > 0)
+            {
+                _missionExhausted = true;
+            }
+
+            if (!_missionExhausted &&
+                _missionClaimAttempts < 3 &&
+                state.HomeMission.UnreceivedCount > 0 &&
+                state.HomeMission.IsBulkReceiveClickable)
+            {
+                _missionUnreceivedBeforeSubmit = state.HomeMission.UnreceivedCount;
+                _missionClaimAttempts++;
+                _missionReceiveSubmitPending = true;
+                _missionPostReceiveSettleRemaining = 0f;
+                return new AutomationAction(AutomationActionKind.ClickMissionBulkReceive, Description: "任务奖励: 点击一键领取");
+            }
+
+            if (_missionPostReceiveSettleRemaining > 0f)
+            {
+                return AutomationAction.Wait("任务奖励: 等待升级结算弹窗...");
+            }
+
+            CompleteCurrentTask(_missionClaimedAny ? "任务奖励: 已一键领取" : "任务奖励: 无可领取(已跳过)", state);
+            return DispatchCurrentPhase(state);
+        }
+
+        _missionReceiveSubmitPending = false;
+
+        if (state.Scene == GameSceneKind.Home)
+        {
+            if (state.HomeHasClearMission == false)
+            {
+                CompleteCurrentTask("任务奖励: 无红点(已跳过)", state);
+                return DispatchCurrentPhase(state);
+            }
+
+            if (state.HomeMissionButtonClickable)
+            {
+                return new AutomationAction(AutomationActionKind.ClickHomeMissionButton, Description: "任务奖励: 进入任务界面");
+            }
+
+            return AutomationAction.Wait("任务奖励: 等待主页任务按钮就绪...");
+        }
+
+        return NavigateViaFooterOrHeaderBack(
+            state,
+            AutomationActionKind.ClickFooterHome,
+            footerDescription: "任务奖励: 切换回主页",
+            backDescription: "任务奖励: 点击返回离开当前页",
+            waitDescription: "任务奖励: 等待导航栏...");
+    }
+
+    private AutomationAction StepPresentBox(GameScreenState state)
+    {
+        if (state.TopPopup == TopPopupKind.ItemReceived)
+        {
+            _presentReceiveSubmitPending = false;
+            _presentClaimedAny = true;
+            _presentJustReceived = true;
+            return new AutomationAction(AutomationActionKind.ClickTopPopupConfirm, Description: "邮箱奖励: 确认领取结果");
+        }
+
+        if (state.TopPopup == TopPopupKind.PresentBoxSingleNote)
+        {
+            _presentReceiveSubmitPending = false;
+            if (_activePresentTabIndex >= 0)
+            {
+                _exhaustedPresentTabs.Add(_activePresentTabIndex);
+            }
+
+            _summaryNotes.Add("邮箱奖励: 部分道具因上限无法领取(已跳过)");
+            return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "邮箱奖励: 关闭无法领取提示");
+        }
+
+        if (state.TopPopup == TopPopupKind.PlayerLvUp)
+        {
+            return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "邮箱奖励: 关闭玩家升级弹窗");
+        }
+
+        if (state.TopPopup == TopPopupKind.PresentBox)
+        {
+            if (_presentReceiveSubmitPending)
+            {
+                return AutomationAction.Wait("邮箱奖励: 已提交一键领取，等待结果...");
+            }
+
+            if (state.PresentBox == null)
+            {
+                return AutomationAction.Wait("邮箱奖励: 等待邮箱状态加载...");
+            }
+
+            if (_presentJustReceived)
+            {
+                _presentJustReceived = false;
+                if (_activePresentTabIndex >= 0 &&
+                    _presentCountBeforeSubmit >= 0 &&
+                    state.PresentBox.DisplayedUnclaimedCount >= _presentCountBeforeSubmit)
+                {
+                    _exhaustedPresentTabs.Add(_activePresentTabIndex);
+                }
+            }
+
+            for (int tabIdx = 0; tabIdx <= 1; tabIdx++)
+            {
+                if (_exhaustedPresentTabs.Contains(tabIdx))
+                {
+                    continue;
+                }
+
+                if (state.PresentBox.CurrentTabIndex != tabIdx)
+                {
+                    bool tabClickable = tabIdx == 0
+                        ? state.PresentBox.DeadlineTabClickable
+                        : state.PresentBox.NonDeadlineTabClickable;
+                    if (tabClickable)
+                    {
+                        string tabLabel = tabIdx == 0 ? "有期限" : "无期限";
+                        return new AutomationAction(
+                            AutomationActionKind.ClickPresentBoxTab,
+                            TargetIndex: tabIdx,
+                            Description: $"邮箱奖励: 切换至{tabLabel}页签");
+                    }
+
+                    return AutomationAction.Wait("邮箱奖励: 等待页签可点击...");
+                }
+
+                if (state.PresentBox.IsEmpty ||
+                    !state.PresentBox.IsBatchReceiveClickable ||
+                    GetPresentTabAttempts(tabIdx) >= 5)
+                {
+                    _exhaustedPresentTabs.Add(tabIdx);
+                    continue;
+                }
+
+                _activePresentTabIndex = tabIdx;
+                _presentCountBeforeSubmit = state.PresentBox.DisplayedUnclaimedCount;
+                IncrementPresentTabAttempts(tabIdx);
+                _presentReceiveSubmitPending = true;
+                string currentLabel = tabIdx == 0 ? "有期限" : "无期限";
+                return new AutomationAction(
+                    AutomationActionKind.ClickPresentBoxBatchReceive,
+                    TargetIndex: tabIdx,
+                    Description: $"邮箱奖励: 一键领取{currentLabel}奖励");
+            }
+
+            _presentBoxDoneClosing = true;
+            return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "邮箱奖励: 领取完成，关闭邮箱");
+        }
+
+        if (state.TopPopup == TopPopupKind.SimpleReward)
+        {
+            return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "关闭延迟到达的奖励弹窗");
+        }
+
+        if (state.TopPopup != TopPopupKind.None)
+        {
+            Halt($"邮箱奖励期间出现意外弹窗: {state.TopPopup}");
+            return AutomationAction.Wait(StatusMessage);
+        }
+
+        _presentReceiveSubmitPending = false;
+
+        if (_presentBoxDoneClosing)
+        {
+            _presentBoxDoneClosing = false;
+            CompleteCurrentTask(
+                _presentClaimedAny ? "邮箱奖励: 已一键领取(有期限+无期限)" : "邮箱奖励: 无可领取(已跳过)",
+                state);
+            return DispatchCurrentPhase(state);
+        }
+
+        if (state.Scene == GameSceneKind.Home)
+        {
+            if (state.HomePresentCount.HasValue && state.HomePresentCount.Value <= 0)
+            {
+                CompleteCurrentTask("邮箱奖励: 数量为0(已跳过)", state);
+                return DispatchCurrentPhase(state);
+            }
+
+            if (state.HomePresentBoxButtonClickable)
+            {
+                return new AutomationAction(AutomationActionKind.ClickHomePresentBoxButton, Description: "邮箱奖励: 打开礼物箱");
+            }
+
+            return AutomationAction.Wait("邮箱奖励: 等待礼物箱按钮就绪...");
+        }
+
+        return NavigateViaFooterOrHeaderBack(
+            state,
+            AutomationActionKind.ClickFooterHome,
+            footerDescription: "邮箱奖励: 切换回主页",
+            backDescription: "邮箱奖励: 点击返回离开当前页",
+            waitDescription: "邮箱奖励: 等待导航栏...");
+    }
+
+    private int GetPresentTabAttempts(int tabIndex) => tabIndex switch
+    {
+        0 => _presentTab0Attempts,
+        1 => _presentTab1Attempts,
+        _ => 0
+    };
+
+    private void IncrementPresentTabAttempts(int tabIndex)
+    {
+        if (tabIndex == 0)
+        {
+            _presentTab0Attempts++;
+        }
+        else if (tabIndex == 1)
+        {
+            _presentTab1Attempts++;
+        }
+    }
+
+    private void DecrementPresentTabAttempts(int tabIndex)
+    {
+        if (tabIndex == 0 && _presentTab0Attempts > 0)
+        {
+            _presentTab0Attempts--;
+        }
+        else if (tabIndex == 1 && _presentTab1Attempts > 0)
+        {
+            _presentTab1Attempts--;
+        }
+    }
+
     private static AutomationAction NavigateViaFooterOrHeaderBack(
         GameScreenState state,
         AutomationActionKind footerAction,
@@ -703,6 +1177,13 @@ public sealed class DailyRoutineCoordinator
         string backDescription,
         string waitDescription)
     {
+        if (footerAction == AutomationActionKind.ClickFooterHome &&
+            state.Scene == GameSceneKind.HomeMission &&
+            state.HasGlobalBackButton)
+        {
+            return new AutomationAction(AutomationActionKind.ClickHeaderBack, Description: backDescription);
+        }
+
         if (state.HasGlobalFooter)
         {
             return new AutomationAction(footerAction, Description: footerDescription);
@@ -757,6 +1238,9 @@ public sealed class DailyRoutineCoordinator
         _triggeredHomeGifts.Clear();
         _skippedUnionTowers.Clear();
         _blockedDisasterSlots.Clear();
+        _blockedFreeGemItemIds.Clear();
+        _visitedFreeGemSubTabIndices.Clear();
+        _exhaustedPresentTabs.Clear();
 
         _currentTask = null;
         _returningHomeAtEnd = false;
@@ -771,6 +1255,10 @@ public sealed class DailyRoutineCoordinator
         _idleRewardsClaimed = false;
         _waitingForHomeGiftPopup = false;
         _homeGiftWaitTimer = 0f;
+        _freeGemPurchaseSubmitPending = false;
+        _freeGemPurchaseJustCompleted = false;
+        _activeFreeGemPaymentMasterId = 0;
+        _freeGemClaimedCount = 0;
         _unionSweptSinceOpen = false;
         _unionSkipSubmitPending = false;
         _activeUnionTowerIndex = -1;
@@ -780,6 +1268,20 @@ public sealed class DailyRoutineCoordinator
         _disasterBattleTransitionPending = false;
         _disasterExhausted = false;
         _activeDisasterSlotIndex = -1;
+        _missionReceiveSubmitPending = false;
+        _missionClaimedAny = false;
+        _missionExhausted = false;
+        _missionClaimAttempts = 0;
+        _missionUnreceivedBeforeSubmit = 0;
+        _missionPostReceiveSettleRemaining = 0f;
+        _presentReceiveSubmitPending = false;
+        _presentJustReceived = false;
+        _presentBoxDoneClosing = false;
+        _presentClaimedAny = false;
+        _activePresentTabIndex = -1;
+        _presentCountBeforeSubmit = -1;
+        _presentTab0Attempts = 0;
+        _presentTab1Attempts = 0;
     }
 
     private string ComputeFingerprint(GameScreenState state)
@@ -820,23 +1322,59 @@ public sealed class DailyRoutineCoordinator
             }
         }
 
+        int safeFreeGemItemCount = 0;
+        var freeItems = state.SafePaymentFreeItems;
+        for (int i = 0; i < freeItems.Count; i++)
+        {
+            var item = freeItems[i];
+            if (item.IsSafeClaimableFreeItem && !_blockedFreeGemItemIds.Contains(item.PaymentMasterId))
+            {
+                safeFreeGemItemCount++;
+            }
+        }
+
+        int selectedSubTabIndex = -1;
+        int unvisitedFreeSubTabCount = 0;
+        var subTabs = state.SafePaymentSubTabs;
+        for (int i = 0; i < subTabs.Count; i++)
+        {
+            var tab = subTabs[i];
+            if (tab.IsSelected)
+            {
+                selectedSubTabIndex = tab.TabIndex;
+            }
+
+            if (tab.IsActive &&
+                !tab.IsSelected &&
+                tab.IsClickable &&
+                tab.HasPurchasableFreeItem &&
+                !_visitedFreeGemSubTabIndices.Contains(tab.TabIndex))
+            {
+                unvisitedFreeSubTabCount++;
+            }
+        }
+
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{_currentTask}|{_returningHomeAtEnd}|{state.Scene}|{state.HasGlobalFooter}|{state.HasGlobalBackButton}|{state.TopPopup}|{state.TopPopupTypeName}|{state.TopPopupIsClosing}|{state.TopPopupHasConfirmButton}|{state.TopPopupDisasterIsSpecialBoss}|{state.IdleRewardsBox}|{safeHomeGiftCount}|{state.QuestSelectUnionRemaining}|{state.QuestSelectDisasterRemaining}|{towers.Count}|{unionRemainingSum}|{unionReadyCount}|{safeDisasterSlotCount}|{state.TopPopupSkipButtonReady}|{state.TopPopupSkipMaxReady}|{state.IsInputBlocked}|{state.DisasterTopHasPlayingAnimation}|{_unionSweptSinceOpen}|{_unionSkipSubmitPending}|{_disasterSweptSinceOpen}|{_disasterSkipSubmitPending}|{_disasterBattleTransitionPending}");
+            $"{_currentTask}|{_returningHomeAtEnd}|{state.Scene}|{state.HasGlobalFooter}|{state.HasGlobalBackButton}|{state.HasHeaderAddGoldButton}|{state.TopPopup}|{state.TopPopupTypeName}|{state.TopPopupIsClosing}|{state.TopPopupHasConfirmButton}|{state.TopPopupHasCancelButton}|{state.TopPopupCloseButtonClickable}|{state.TopPopupDisasterIsSpecialBoss}|{state.TopPopupPaymentIsSafeFree}|{state.IdleRewardsBox}|{safeHomeGiftCount}|{state.HomeHasClearMission}|{state.HomePresentCount}|{state.HomeMissionButtonClickable}|{state.HomePresentBoxButtonClickable}|{state.QuestSelectUnionRemaining}|{state.QuestSelectDisasterRemaining}|{towers.Count}|{unionRemainingSum}|{unionReadyCount}|{safeDisasterSlotCount}|{state.PaymentShopLoaded}|{state.PaymentShopCurrentSubCategory}|{selectedSubTabIndex}|{safeFreeGemItemCount}|{unvisitedFreeSubTabCount}|{_freeGemClaimedCount}|{_freeGemPurchaseSubmitPending}|{_freeGemPurchaseJustCompleted}|{state.HomeMission?.IsLoaded}|{state.HomeMission?.UnreceivedCount}|{state.HomeMission?.IsBulkReceiveClickable}|{_missionReceiveSubmitPending}|{_missionClaimedAny}|{_missionExhausted}|{_missionPostReceiveSettleRemaining > 0f}|{state.PresentBox?.CurrentTabIndex}|{state.PresentBox?.IsBatchReceiveClickable}|{state.PresentBox?.IsEmpty}|{state.PresentBox?.DisplayedUnclaimedCount}|{state.PresentBox?.DeadlineTabClickable}|{state.PresentBox?.NonDeadlineTabClickable}|{_presentReceiveSubmitPending}|{_presentBoxDoneClosing}|{_presentClaimedAny}|{_exhaustedPresentTabs.Count}|{state.TopPopupSkipButtonReady}|{state.TopPopupSkipMaxReady}|{state.IsInputBlocked}|{state.DisasterTopHasPlayingAnimation}|{_unionSweptSinceOpen}|{_unionSkipSubmitPending}|{_disasterSweptSinceOpen}|{_disasterSkipSubmitPending}|{_disasterBattleTransitionPending}");
     }
 
     private static bool IsRewardPopup(TopPopupKind kind) =>
         kind is TopPopupKind.SimpleReward
             or TopPopupKind.IdleReward
             or TopPopupKind.ClearReward
-            or TopPopupKind.SkipReward;
+            or TopPopupKind.SkipReward
+            or TopPopupKind.PlayerLvUp;
 
     public static string FormatTaskName(TaskKind kind) => kind switch
     {
         TaskKind.IdleRewards => "挂机收益",
         TaskKind.HomeGifts => "主页礼物",
+        TaskKind.FreeGems => "每日免费钻",
         TaskKind.UnionRequest => "每日势力塔",
         TaskKind.Disaster => "每日灾厄",
+        TaskKind.Mission => "任务奖励",
+        TaskKind.PresentBox => "邮箱奖励",
         _ => kind.ToString()
     };
 }

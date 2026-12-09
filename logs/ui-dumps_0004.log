@@ -1,0 +1,177 @@
+﻿本次dump内容：游戏启动后弹出的各种窗口，如登录奖励，公告跳转，友情点
+
+========== [UI DUMP 2026-12-07 14:32:52] ==========
+Mouse: (1213, 838) | Screen: 1294x1018
+ActiveScenes: LoginBonus*
+ActivePages: PopupService/NormalRoot/Popup_LoginBonus(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_SimpleRewards(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Contents/Button_Skip/Button_Skip/Ray
+    [ACTIVE] Depth=114, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Parent/FullScreenCloseButton
+    [ACTIVE] Depth=86, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=81, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_LoginBonus(Clone)/SkipGroup/Button_Skip/Button_Skip/Ray
+    [ACTIVE] Depth=80, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Common.AnimationEventHandler, Project.Outgame.SimpleRewardPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (4):
+    - Box/Parent/Frame/Back/Next/Text: "确认后继续"
+    - Box/Parent/Frame/Back/Next/Text_Over: "确认后继续"
+    - Box/Contents/Button_Skip/Button_Skip/RootUI/Parts/Text: "SKIP"
+    - Box/Contents/ContentsMiddle/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button/RootUI/Fade/Info/Value: "×1"
+  Buttons (3):
+    - [ACTIVE] Box/Parent/FullScreenCloseButton | Button(interactable=True)
+    - [ACTIVE] Box/Contents/Button_Skip/Button_Skip | Button(interactable=True, raycast=True) | Text="SKIP"
+    - [ACTIVE] Box/Contents/ContentsMiddle/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Contents/Button_Skip/Button_Skip/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Contents/Button_Skip/Button_Skip | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Contents/Button_Skip | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Contents | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Common.AnimationEventHandler, Project.Outgame.SimpleRewardPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SimpleRewards(Clone)/Box/Contents/Button_Skip/Button_Skip]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="SKIP"
+  [ACTIVE] RootUI/Parts/Pict | [UnityEngine.UI.Image]
+===================================================
+
+========== [UI DUMP 2026-12-07 14:32:59] ==========
+Mouse: (655, 194) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_ImageBanner(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ImageBanner(Clone)/Content/Button_Close/Ray
+    [ACTIVE] Depth=186, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ImageBanner(Clone)/Content
+    [ACTIVE] Depth=152, Layer=0, Order=0
+    [UnityEngine.CanvasGroup, Absl.UI.RaycastReceiver]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=150, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS1/Button_Gacha/Ray
+    [ACTIVE] Depth=86, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ImageBanner(Clone)]:
+  Components: [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Outgame.ImageBannerPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (1):
+    - Content/Button_Close/RootUI/Parts/Text: "关闭"
+  Buttons (3):
+    - [ACTIVE] Content/Button_Close | Button(interactable=True, raycast=True) | Text="关闭"
+    - [ACTIVE] Content/Pager/R/Button_ArrowR | Button(interactable=True, raycast=True)
+    - [ACTIVE] Content/Pager/L/Button_ArrowL | Button(interactable=True, raycast=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ImageBanner(Clone)/Content/Button_Close/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ImageBanner(Clone)/Content/Button_Close | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator, UnityEngine.CanvasGroup] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ImageBanner(Clone)/Content | [UnityEngine.CanvasGroup, Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ImageBanner(Clone) | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Outgame.ImageBannerPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ImageBanner(Clone)/Content/Button_Close]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator, UnityEngine.CanvasGroup] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="关闭"
+  [ACTIVE] RootUI/Parts/Text/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+===================================================
+
+========== [UI DUMP 2026-12-07 14:33:02] ==========
+Mouse: (541, 386) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Confirm_Button2(Clone)
+RaycastHits (3):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel/Ray
+    [ACTIVE] Depth=156, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box
+    [ACTIVE] Depth=147, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=144, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.ConfirmButtonTwoPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (4):
+    - Box/TextTitle: "确认"
+    - Box/Contents/Text: "ウェブブラウザを起動して、お知らせを確認します。<br>よろしいですか？"
+    - Box/Contents/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "閉じる"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "移動する"
+  Buttons (3):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="閉じる"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="移動する"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.ConfirmButtonTwoPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="閉じる"
+===================================================
+
+========== [UI DUMP 2026-12-07 14:33:05] ==========
+Mouse: (691, 346) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_FullScreen_FriendPt(Clone)
+RaycastHits (2):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_FullScreen_FriendPt(Clone)/Box/Parent/FullScreenCloseButton
+    [ACTIVE] Depth=149, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=144, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_FullScreen_FriendPt(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.FriendPointGetPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (7):
+    - Box/Contents/ContentsMiddle/TextFollow/Text_Follow: "关注数"
+    - Box/Contents/ContentsMiddle/TextFollow/Text_Num: "20人"
+    - Box/Contents/ContentsMiddle/Text_FriendPt/Text_Fast: "协助迎击，"
+    - Box/Contents/ContentsMiddle/Text_FriendPt/Text_Pt: "200友情点数"
+    - Box/Contents/ContentsMiddle/Text_FriendPt/Text_End: "已获得。"
+    - Box/Parent/Frame/Back/Next/Text: "确认后继续"
+    - Box/Parent/Frame/Back/Next/Text_Over: "确认后继续"
+  Buttons (1):
+    - [ACTIVE] Box/Parent/FullScreenCloseButton | Button(interactable=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_FullScreen_FriendPt(Clone)/Box/Parent/FullScreenCloseButton | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_FullScreen_FriendPt(Clone)/Box | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_FullScreen_FriendPt(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.FriendPointGetPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_FullScreen_FriendPt(Clone)/Box/Parent/FullScreenCloseButton]:
+  [ACTIVE] . | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+===================================================
+

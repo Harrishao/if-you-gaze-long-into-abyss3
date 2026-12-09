@@ -7,8 +7,11 @@ public enum TaskKind
 {
     IdleRewards,
     HomeGifts,
+    FreeGems,
     UnionRequest,
-    Disaster
+    Disaster,
+    Mission,
+    PresentBox
 }
 
 public enum AutomationRunStatus
@@ -23,7 +26,11 @@ public enum AutomationRunStatus
 public enum GameSceneKind
 {
     Unknown,
+    LoginBonus,
     Home,
+    HomeMission,
+    ShopTop,
+    PaymentShop,
     QuestSelect,
     UnionRequest,
     DisasterTop,
@@ -38,6 +45,19 @@ public enum TopPopupKind
     IdleReward,
     ClearReward,
     SkipReward,
+    ItemReceived,
+    PlayerLvUp,
+    LoginBonus,
+    ImageBanner,
+    BrowserNewsConfirm,
+    FriendPointGet,
+    LoginLimitedDaysBonus,
+    ExpiresSoonLimitedItem,
+    SubscriptionUpdate,
+    ConvertItem,
+    PaymentConfirm,
+    PresentBox,
+    PresentBoxSingleNote,
     UnionRequestDetail,
     UnionRequestSkipConfirm,
     DisasterDetail,
@@ -56,8 +76,11 @@ public enum IdleRewardsBoxState
 public sealed record RunOptions(
     bool RunIdleRewards = true,
     bool RunHomeGifts = true,
+    bool RunFreeGems = true,
     bool RunUnionRequest = true,
     bool RunDisaster = true,
+    bool RunMission = true,
+    bool RunPresentBox = true,
     float ActionCooldownSeconds = 0.65f,
     float StepTimeoutSeconds = 20f,
     float BattleTimeoutSeconds = 360f,
@@ -101,12 +124,47 @@ public sealed record DisasterSlotState(
         !IsSpecialLvBadgeActive;
 }
 
+public sealed record PaymentSubTabState(
+    int TabIndex,
+    int CategoryType,
+    bool IsSelected,
+    bool IsActive,
+    bool IsClickable,
+    bool HasPurchasableFreeItem);
+
+public sealed record PaymentFreeItemCandidate(
+    int ItemIndex,
+    long PaymentMasterId,
+    int SubCategoryType,
+    bool IsFree,
+    int Cost,
+    bool IsRemainingStock,
+    bool IsClickable)
+{
+    public bool IsSafeClaimableFreeItem =>
+        IsFree && Cost == 0 && IsRemainingStock && IsClickable;
+}
+
+public sealed record PresentBoxPopupState(
+    int CurrentTabIndex,
+    bool IsBatchReceiveClickable,
+    bool IsEmpty,
+    int DisplayedUnclaimedCount,
+    bool DeadlineTabClickable,
+    bool NonDeadlineTabClickable);
+
+public sealed record HomeMissionState(
+    bool IsLoaded,
+    int UnreceivedCount,
+    bool IsBulkReceiveClickable);
+
 public sealed record GameScreenState(
     GameSceneKind Scene = GameSceneKind.Unknown,
     string RawSceneName = "",
     bool IsInputBlocked = false,
     bool HasGlobalFooter = false,
     bool HasGlobalBackButton = false,
+    bool HasHeaderAddGoldButton = false,
     TopPopupKind TopPopup = TopPopupKind.None,
     string? TopPopupTypeName = null,
     bool TopPopupIsClosing = false,
@@ -115,13 +173,27 @@ public sealed record GameScreenState(
     bool TopPopupSkipButtonReady = false,
     bool TopPopupSkipMaxReady = false,
     bool TopPopupDisasterIsSpecialBoss = false,
+    bool TopPopupPaymentIsSafeFree = false,
+    bool TopPopupCloseButtonClickable = false,
+    bool TopPopupPagerRightClickable = false,
+    bool TopPopupSkipClickable = false,
     IdleRewardsBoxState IdleRewardsBox = IdleRewardsBoxState.Unknown,
     IReadOnlyList<HomeGiftCandidate>? HomeGiftCandidates = null,
+    bool? HomeHasClearMission = null,
+    int? HomePresentCount = null,
+    bool HomeMissionButtonClickable = false,
+    bool HomePresentBoxButtonClickable = false,
     int? QuestSelectUnionRemaining = null,
     int? QuestSelectDisasterRemaining = null,
     IReadOnlyList<UnionTowerState>? UnionTowers = null,
     IReadOnlyList<DisasterSlotState>? DisasterSlots = null,
-    bool DisasterTopHasPlayingAnimation = false)
+    bool DisasterTopHasPlayingAnimation = false,
+    bool PaymentShopLoaded = false,
+    int PaymentShopCurrentSubCategory = -1,
+    IReadOnlyList<PaymentSubTabState>? PaymentSubTabs = null,
+    IReadOnlyList<PaymentFreeItemCandidate>? PaymentFreeItems = null,
+    PresentBoxPopupState? PresentBox = null,
+    HomeMissionState? HomeMission = null)
 {
     public IReadOnlyList<HomeGiftCandidate> SafeHomeGiftCandidates =>
         HomeGiftCandidates ?? Array.Empty<HomeGiftCandidate>();
@@ -131,6 +203,12 @@ public sealed record GameScreenState(
 
     public IReadOnlyList<DisasterSlotState> SafeDisasterSlots =>
         DisasterSlots ?? Array.Empty<DisasterSlotState>();
+
+    public IReadOnlyList<PaymentSubTabState> SafePaymentSubTabs =>
+        PaymentSubTabs ?? Array.Empty<PaymentSubTabState>();
+
+    public IReadOnlyList<PaymentFreeItemCandidate> SafePaymentFreeItems =>
+        PaymentFreeItems ?? Array.Empty<PaymentFreeItemCandidate>();
 }
 
 public enum AutomationActionKind
@@ -139,6 +217,15 @@ public enum AutomationActionKind
     ClickFooterHome,
     ClickFooterQuestSelect,
     ClickHeaderBack,
+    ClickHeaderAddGold,
+    ClickShopTopPaymentEntry,
+    ClickPaymentSubTab,
+    ClickPaymentFreeItem,
+    ClickHomeMissionButton,
+    ClickMissionBulkReceive,
+    ClickHomePresentBoxButton,
+    ClickPresentBoxTab,
+    ClickPresentBoxBatchReceive,
     ClickIdleRewardsBox,
     TriggerHomeGift,
     ClickQuestSelectUnionRequest,
@@ -150,6 +237,8 @@ public enum AutomationActionKind
     ClickTopPopupConfirm,
     ClickTopPopupSkip,
     ClickTopPopupSkipMax,
+    ClickTopPopupPagerRight,
+    ClickTopPopupLoginSkip,
     ClickDisasterResultNext
 }
 

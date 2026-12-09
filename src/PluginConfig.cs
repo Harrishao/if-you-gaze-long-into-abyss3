@@ -11,8 +11,12 @@ public static class PluginConfig
 
     public static ConfigEntry<bool> EnableIdleRewards { get; private set; } = null!;
     public static ConfigEntry<bool> EnableHomeGifts { get; private set; } = null!;
+    public static ConfigEntry<bool> EnableFreeGems { get; private set; } = null!;
     public static ConfigEntry<bool> EnableUnionRequest { get; private set; } = null!;
     public static ConfigEntry<bool> EnableDisaster { get; private set; } = null!;
+    public static ConfigEntry<bool> EnableMission { get; private set; } = null!;
+    public static ConfigEntry<bool> EnablePresentBox { get; private set; } = null!;
+    public static ConfigEntry<bool> EnableAutoDismissPopups { get; private set; } = null!;
 
     public static ConfigEntry<float> ActionCooldownSeconds { get; private set; } = null!;
     public static ConfigEntry<float> StepTimeoutSeconds { get; private set; } = null!;
@@ -55,6 +59,13 @@ public static class PluginConfig
             "是否自动领取主页小人日常礼物（不会碰带剧情的小人）"
         );
 
+        EnableFreeGems = config.Bind(
+            "Automation",
+            "EnableFreeGems",
+            true,
+            "是否自动领取商店每日/每周/每月免费钻石礼包（仅领取价格为0的免费项）"
+        );
+
         EnableUnionRequest = config.Bind(
             "Automation",
             "EnableUnionRequest",
@@ -67,6 +78,27 @@ public static class PluginConfig
             "EnableDisaster",
             true,
             "是否自动清理每日灾厄（不会碰大灾）"
+        );
+
+        EnableMission = config.Bind(
+            "Automation",
+            "EnableMission",
+            true,
+            "是否自动领取常规任务板奖励"
+        );
+
+        EnablePresentBox = config.Bind(
+            "Automation",
+            "EnablePresentBox",
+            true,
+            "是否自动领取礼物箱（有期限+无期限）奖励"
+        );
+
+        EnableAutoDismissPopups = config.Bind(
+            "Automation",
+            "EnableAutoDismissPopups",
+            true,
+            "是否常驻自动关闭登录奖励/公告横幅等首登弹窗（独立开关）"
         );
 
         ActionCooldownSeconds = config.Bind(

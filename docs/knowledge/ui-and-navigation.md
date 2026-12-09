@@ -30,8 +30,14 @@
 
 ## 3. 场景结构与常驻 `GlobalMenu` 导航
 
-### 3.1 常见场景名（`SceneManager`）
-- `Home`：主页场景（`Project.Home.TopScene`）
+### 3.1 常见场景名（`SceneManager`）与子场景
+- `LoginBonus`：首登奖励演出场景
+- `Home`：主页顶层场景（`Project.Home.TopScene`），内部包含多个同场景 `SubScene`：
+  - `Home/UICanvas/RootUI/Home`（`Project.Home.Top.SubScene`）：主页大厅
+  - `Home/UICanvas/RootUI/Mission`（`Project.Home.Mission.SubScene`）：常规任务板（**注意：`ActiveScenes` 仍为 `Home*`，离开任务板返回主页需优先点击顶栏 `Header.Back`**）
+- `Shop`：商店场景（`Project.Shop.TopScene`），内部包含子场景：
+  - `Project.Shop.ShopTop.SubScene`：商店总览页（含 `PaymentButton`）
+  - `Shop/UICanvas/RootUI/UIGroup/Scene_ShopPay`（`Project.Shop.PaymentShop.SubScene`）：付费/免费礼包商店页
 - `QuestSelect`：冒险/玩法总入口场景（`Project.QuestSelect.TopScene`）
 - `UnionRequest`：每日势力塔（势力委托）列表场景（`Project.UnionRequest.TopScene`）
 - `DisasterTop`：每日灾厄主场景（`Project.Disaster.TopScene`）
@@ -42,7 +48,8 @@
 - 顶栏控制器：`GlobalMenuViewController._headerViewController`（`Project.Outgame.GlobalHeaderViewController`），在 `HeaderDisplayMode = Default` 时激活左上方返回按钮 `GlobalMenuViewController.BackButton`（`_backButton`）。
 - 底栏控制器：`Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer`（挂载 `Project.Outgame.GlobalFooterViewController`）
 - **注意场景差异**：`GlobalMenu` 根节点在 `Home`、`QuestSelect`、`UnionRequest`、`DisasterTop` 中保持激活，但 `UnionRequest` 的 `GlobalMenuParameter.FooterDisplayMode` 为 `GlobalFooterUtility.DisplayMode.None (0)`，因此 **`GlobalMenu/RootUI/Footer` 会在 `UnionRequest` 场景被主动隐藏**，离开 `UnionRequest` 必须点击顶栏返回键 `GlobalHeaderViewController._backButton`（通过 `SceneHistory.Back()` 返回 `QuestSelect`），不可死等 `Footer`。
-- 已确认底栏关键入口：
+- 已确认顶栏/底栏关键入口：
+  - **顶栏宝石加号（快速直达免费礼包商店）**：`HeaderRoot/Header/Default/InfomationBar/Gold/Body/Button_AddGold`（对应 `GlobalHeaderViewController._resourceViews` 中 `ResourceType == Gold` 的 `AddButton`）
   - **挂机收益箱**：`Footer/BgL1/Button_RewardsBox`（父节点 `BgL1` 挂有 `Project.IdleExploration.IdleExplorationRewardsServiceView`）
   - **冒险（QuestSelect）**：`Footer/BgS2/Button_QuestSelect`（挂有 `Project.Outgame.GlobalFooterButton`）
   - **回主页 / 其它主模块**：`GlobalFooterViewController` 内部提供 `GetButton(TransitionSceneId)` 及主页、编队、酒馆、冒险、扭蛋、商店、探索等底栏按钮，可直接跨场景跳转，无需层层点击返回键。
@@ -76,3 +83,13 @@
 | `Popup_Comfirm_Skip_UnionRequest(Clone)` | `Project.UnionRequest.UnionRequestSkipConfirmPopup` | 次数拉满：`Box/Contents/SliderValueMaxMin/Button_Max` -> 确认：`Box/Contents/Popup_ButtonSet2/Button_Confirm`（`"決定"`） | 注意原版预制体拼写就是 **`Comfirm`**，务必按组件类型识别 |
 | `Popup_QuestDetail_Disaster(Clone)` | `Project.Disaster.DisasterQuestDetailPopup` | 扫荡：`_skipButton`（`Popup_ButtonSet3/Button_Skip`）；手打出击：`Popup_ButtonSet3/Button_Confirm`（`"出撃"`） | 灾厄关卡详情窗 |
 | `Popup_Confirm_SkipSimple(Clone)` | `Project.Outgame.SimpleSkipConfirmPopup` | 确认：`Box/Contents/Popup_ButtonSet2/Button_Confirm`（`"スキップ"`） | 灾厄单次扫荡确认窗 |
+| `Popup_Confirm_Purchase(Clone)` | `Project.Shop.PaymentShop.PaymentConfirmPopup` | 确认：`Box/Contents/Popup_ButtonSet2/Button_Confirm`；取消：`Button_Cancel` | 商店礼包购买确认窗（点击前必须强校验 `IsFree && Cost == 0`） |
+| `Popup_Confirm_Received(Clone)` | `Project.Outgame.ItemReceivedPopup` | 确认：`Box/Contents/Popup_ButtonSet/Button_Confirm`（`"OK"`） | 通用物品领取确认窗（使用 `Popup_ButtonSet` 而非 `ButtonSet2`） |
+| `Popup_PresentBox(Clone)` | `Project.PresentBox.PresentBoxPopup` | 一键领取：`PresentBoxPopupView._reciveButton`（原版拼写少一个 `e`）；关闭：`Button_Cancel` | 礼物箱弹窗（含 `Deadline=0`、`NonDeadline=1`、`ReceiveHistory=2` 三页签） |
+| （单条提示） | `Project.PresentBox.PresentBoxSingleNotePopup` | 关闭：`PresentBoxSingleNoteView._closeButton` | 礼物箱道具达上限无法领取时弹出 |
+| `Popup_LoginBonus(Clone)` | `Project.LoginAnnouncement.LoginBonusPopup` | 跳过：`_skipButton`；下一步/关闭：`_nextFullScreenTouchArea` | 首登签到弹窗（常叠加 `SimpleRewardPopup`） |
+| `Popup_ImageBanner(Clone)` | `Project.Outgame.ImageBannerPopup` | 关闭：`_closeButtonObject`（`Content/Button_Close`）；翻页：`_pagerView._rightButton` | 首页公告/活动横幅（非循环多页可能需先翻页才解锁关闭） |
+| `Popup_Confirm_Button2(Clone)` | `Project.ConfirmButtonTwoPopup` | **高危通用弹窗**：仅在文本匹配浏览器公告跳转时点 `Button_Cancel` | 禁止无条件全局自动关闭 |
+| `Popup_FullScreen_FriendPt(Clone)` | `Project.Outgame.FriendPointGetPopup` | 点击 `Box/Parent/FullScreenCloseButton` | 首页协助迎击友情点通知 |
+| （升级提示） | `Project.Home.Mission.PlayerLvUpPopup` | `PopupBase` 通用关闭/确认按钮 | 任务或日常领取玩家经验升级时触发 |
+| （首登其他） | `LoginLimitedDaysBonusRewardsPopup` / `ExpiresSoonLimitedItemPopup` / `SubscriptionUpdatePopup` / `ConvertItemPopup` | `ExpiresSoonLimitedItemPopup` 仅点取消（禁点使用）；其余点关闭 | `Home.TopScene` 进场流可能弹出的首登提示 |

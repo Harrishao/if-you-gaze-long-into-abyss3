@@ -396,7 +396,6 @@ public static class UiHoverDumper
 
         Transform serviceTransform = popupService.transform;
 
-        // Fallback: scan in reverse sibling order so the visually top-most active PopupBase wins when popups are stacked.
         for (int r = serviceTransform.childCount - 1; r >= 0 && topPopupTransform == null; r--)
         {
             Transform rootChild = serviceTransform.GetChild(r);
@@ -660,7 +659,6 @@ public static class UiHoverDumper
             return;
         }
 
-        // BFS captures sibling states (e.g. TextNormal / TextSelected / Lock) before deep descendants exhaust MaxSubtreeNodes.
         var queue = new Queue<(Transform Node, int Depth)>();
         queue.Enqueue((startNode, initialDepth));
 

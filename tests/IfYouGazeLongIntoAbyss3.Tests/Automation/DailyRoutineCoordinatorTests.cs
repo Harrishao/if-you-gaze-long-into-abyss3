@@ -9,8 +9,11 @@ public class DailyRoutineCoordinatorTests
     private static RunOptions SingleTask(
         bool idle = false,
         bool home = false,
+        bool freeGems = false,
         bool union = false,
         bool disaster = false,
+        bool mission = false,
+        bool presentBox = false,
         float cooldown = 0.65f,
         float stepTimeout = 20f,
         float battleTimeout = 360f,
@@ -18,8 +21,11 @@ public class DailyRoutineCoordinatorTests
         new(
             RunIdleRewards: idle,
             RunHomeGifts: home,
+            RunFreeGems: freeGems,
             RunUnionRequest: union,
             RunDisaster: disaster,
+            RunMission: mission,
+            RunPresentBox: presentBox,
             ActionCooldownSeconds: cooldown,
             StepTimeoutSeconds: stepTimeout,
             BattleTimeoutSeconds: battleTimeout,
@@ -533,8 +539,11 @@ public class DailyRoutineCoordinatorTests
         coordinator.Start(new RunOptions(
             RunIdleRewards: true,
             RunHomeGifts: true,
+            RunFreeGems: false,
             RunUnionRequest: true,
             RunDisaster: true,
+            RunMission: false,
+            RunPresentBox: false,
             ActionCooldownSeconds: 0.1f));
 
         Assert.Equal(TaskKind.IdleRewards, coordinator.CurrentTask);
@@ -1067,5 +1076,478 @@ public class DailyRoutineCoordinatorTests
             RawSceneName: "DisasterTop",
             HasGlobalFooter: true,
             TopPopup: TopPopupKind.SkipReward), 0.2f).Kind);
+    }
+
+    [Fact]
+    public void FreeGems_ClaimsDailyAndWeeklyAndSkipsClaimedMonthly_WithSingleSubmitLock()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(freeGems: true, cooldown: 0.1f));
+
+        // 1. On Home -> clicks Header.AddGold
+        Assert.Equal(AutomationActionKind.ClickHeaderAddGold, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasHeaderAddGoldButton: true), 0.2f).Kind);
+
+        // 2. PaymentShop on SubTab 0 (Daily) with 1 free item
+        var dailyTabs = new[]
+        {
+            new PaymentSubTabState(0, 1, IsSelected: true, IsActive: true, IsClickable: true, HasPurchasableFreeItem: true),
+            new PaymentSubTabState(1, 2, IsSelected: false, IsActive: true, IsClickable: true, HasPurchasableFreeItem: true),
+            new PaymentSubTabState(4, 5, IsSelected: false, IsActive: true, IsClickable: true, HasPurchasableFreeItem: false)
+        };
+        var dailyItems = new[]
+        {
+            new PaymentFreeItemCandidate(0, 1001, 1, IsFree: true, Cost: 0, IsRemainingStock: true, IsClickable: true),
+            new PaymentFreeItemCandidate(1, 1002, 1, IsFree: false, Cost: 12800, IsRemainingStock: true, IsClickable: true)
+        };
+
+        var clickDaily = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            PaymentShopLoaded: true,
+            PaymentShopCurrentSubCategory: 1,
+            PaymentSubTabs: dailyTabs,
+            PaymentFreeItems: dailyItems), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickPaymentFreeItem, clickDaily.Kind);
+        Assert.Equal(0, clickDaily.TargetIndex);
+
+        // 3. PaymentConfirm safe free -> Confirm once, then wait on pending submit
+        var safeConfirm = new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.PaymentConfirm,
+            TopPopupHasConfirmButton: true,
+            TopPopupPaymentIsSafeFree: true);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(safeConfirm, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(safeConfirm, 0.2f).Kind);
+
+        // 4. ItemReceived -> Confirm ("OK")
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.ItemReceived,
+            TopPopupHasConfirmButton: true), 0.2f).Kind);
+
+        // 5. Stacked PaymentConfirm exposed -> must Cancel, never re-confirm
+        Assert.Equal(AutomationActionKind.ClickTopPopupCancel, coordinator.Tick(safeConfirm, 0.2f).Kind);
+
+        // 6. Daily cleared -> switches to Weekly (TabIndex 1)
+        var dailyDoneTabs = new[]
+        {
+            new PaymentSubTabState(0, 1, IsSelected: true, IsActive: true, IsClickable: true, HasPurchasableFreeItem: false),
+            new PaymentSubTabState(1, 2, IsSelected: false, IsActive: true, IsClickable: true, HasPurchasableFreeItem: true),
+            new PaymentSubTabState(4, 5, IsSelected: false, IsActive: true, IsClickable: true, HasPurchasableFreeItem: false)
+        };
+        var switchWeekly = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            PaymentShopLoaded: true,
+            PaymentShopCurrentSubCategory: 1,
+            PaymentSubTabs: dailyDoneTabs,
+            PaymentFreeItems: Array.Empty<PaymentFreeItemCandidate>()), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickPaymentSubTab, switchWeekly.Kind);
+        Assert.Equal(1, switchWeekly.TargetIndex);
+
+        // 7. Claim Weekly free item
+        var weeklyTabs = new[]
+        {
+            new PaymentSubTabState(0, 1, IsSelected: false, IsActive: true, IsClickable: true, HasPurchasableFreeItem: false),
+            new PaymentSubTabState(1, 2, IsSelected: true, IsActive: true, IsClickable: true, HasPurchasableFreeItem: true),
+            new PaymentSubTabState(4, 5, IsSelected: false, IsActive: true, IsClickable: true, HasPurchasableFreeItem: false)
+        };
+        var weeklyItems = new[]
+        {
+            new PaymentFreeItemCandidate(0, 2001, 2, IsFree: true, Cost: 0, IsRemainingStock: true, IsClickable: true)
+        };
+        Assert.Equal(AutomationActionKind.ClickPaymentFreeItem, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            PaymentShopLoaded: true,
+            PaymentShopCurrentSubCategory: 2,
+            PaymentSubTabs: weeklyTabs,
+            PaymentFreeItems: weeklyItems), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(safeConfirm, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.ItemReceived,
+            TopPopupHasConfirmButton: true), 0.2f).Kind);
+
+        // 8. Weekly done, Monthly has no free items -> returns Home & completes
+        var allDoneTabs = new[]
+        {
+            new PaymentSubTabState(0, 1, IsSelected: false, IsActive: true, IsClickable: true, HasPurchasableFreeItem: false),
+            new PaymentSubTabState(1, 2, IsSelected: true, IsActive: true, IsClickable: true, HasPurchasableFreeItem: false),
+            new PaymentSubTabState(4, 5, IsSelected: false, IsActive: true, IsClickable: true, HasPurchasableFreeItem: false)
+        };
+        Assert.Equal(AutomationActionKind.ClickFooterHome, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            PaymentShopLoaded: true,
+            PaymentShopCurrentSubCategory: 2,
+            PaymentSubTabs: allDoneTabs,
+            PaymentFreeItems: Array.Empty<PaymentFreeItemCandidate>()), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true), 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.Contains(coordinator.SummaryNotes, n => n.Contains("已领取 2 项"));
+    }
+
+    [Fact]
+    public void FreeGems_SafetyGuardCancelsNonFreePaymentConfirm_AndHandlesShopTopFallback()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(freeGems: true, cooldown: 0.1f));
+
+        // If landed on ShopTop instead of PaymentShop directly -> clicks ShopTop payment entry
+        Assert.Equal(AutomationActionKind.ClickShopTopPaymentEntry, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.ShopTop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true), 0.2f).Kind);
+
+        var items = new[]
+        {
+            new PaymentFreeItemCandidate(0, 9999, 1, IsFree: true, Cost: 0, IsRemainingStock: true, IsClickable: true)
+        };
+        var tabs = new[]
+        {
+            new PaymentSubTabState(0, 1, IsSelected: true, IsActive: true, IsClickable: true, HasPurchasableFreeItem: true)
+        };
+        Assert.Equal(AutomationActionKind.ClickPaymentFreeItem, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            PaymentShopLoaded: true,
+            PaymentSubTabs: tabs,
+            PaymentFreeItems: items), 0.2f).Kind);
+
+        // Defense-in-depth: popup says NOT safe free -> MUST CANCEL and block item 9999
+        var unsafeConfirm = new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.PaymentConfirm,
+            TopPopupHasConfirmButton: true,
+            TopPopupPaymentIsSafeFree: false);
+        Assert.Equal(AutomationActionKind.ClickTopPopupCancel, coordinator.Tick(unsafeConfirm, 0.2f).Kind);
+
+        // Back on PaymentShop: item 9999 is blocked -> completes without clicking 9999 again
+        Assert.Equal(AutomationActionKind.ClickFooterHome, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            PaymentShopLoaded: true,
+            PaymentSubTabs: tabs,
+            PaymentFreeItems: items), 0.2f).Kind);
+        Assert.Contains(coordinator.SummaryNotes, n => n.Contains("非免费"));
+    }
+
+    [Fact]
+    public void Mission_SkipsWhenNoRedBadge_AndHandlesTwoWavesPlayerLvUpAndHeaderBackReturn()
+    {
+        // Case 1: HomeHasClearMission == false -> skips without entering HomeMission
+        var skipCoord = new DailyRoutineCoordinator();
+        skipCoord.Start(SingleTask(mission: true, cooldown: 0.1f));
+        Assert.Equal(AutomationActionKind.None, skipCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HomeHasClearMission: false,
+            HomeMissionButtonClickable: true), 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Completed, skipCoord.Status);
+        Assert.Contains(skipCoord.SummaryNotes, n => n.Contains("无红点"));
+
+        // Case 2: Wave 1 unlocks meta-mission Wave 2, triggers PlayerLvUp, exits via HeaderBack
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(mission: true, cooldown: 0.1f));
+
+        Assert.Equal(AutomationActionKind.ClickHomeMissionButton, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HomeHasClearMission: true,
+            HomeMissionButtonClickable: true), 0.2f).Kind);
+
+        // Wave 1: 3 unreceived
+        Assert.Equal(AutomationActionKind.ClickMissionBulkReceive, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            HomeMission: new HomeMissionState(IsLoaded: true, UnreceivedCount: 3, IsBulkReceiveClickable: true)), 0.2f).Kind);
+
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.ItemReceived,
+            TopPopupHasConfirmButton: true), 0.2f).Kind);
+
+        // PlayerLvUp arrives
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.PlayerLvUp), 0.2f).Kind);
+
+        // Wave 2: 1 meta-mission unreceived (< 3)
+        Assert.Equal(AutomationActionKind.ClickMissionBulkReceive, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            HomeMission: new HomeMissionState(IsLoaded: true, UnreceivedCount: 1, IsBulkReceiveClickable: true)), 0.2f).Kind);
+
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.ItemReceived,
+            TopPopupHasConfirmButton: true), 0.2f).Kind);
+
+        // No more unreceived -> waits brief 0.8s settle window for possible async PlayerLvUp, then returns via HeaderBack
+        var doneMissionState = new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            HomeMission: new HomeMissionState(IsLoaded: true, UnreceivedCount: 0, IsBulkReceiveClickable: false));
+
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(doneMissionState, 0.3f).Kind);
+        Assert.Equal(AutomationActionKind.ClickHeaderBack, coordinator.Tick(doneMissionState, 0.6f).Kind);
+
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true), 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.Contains(TaskKind.Mission, coordinator.CompletedTasks);
+    }
+
+    [Fact]
+    public void PresentBox_ClaimsBothDeadlineAndNonDeadlineTabs_AndHandlesOverflowSingleNoteSafely()
+    {
+        // Case 1: HomePresentCount == 0 -> skips
+        var skipCoord = new DailyRoutineCoordinator();
+        skipCoord.Start(SingleTask(presentBox: true, cooldown: 0.1f));
+        Assert.Equal(AutomationActionKind.None, skipCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HomePresentCount: 0,
+            HomePresentBoxButtonClickable: true), 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Completed, skipCoord.Status);
+        Assert.Contains(skipCoord.SummaryNotes, n => n.Contains("数量为0"));
+
+        // Case 2: Claim Deadline (0), then switch to NonDeadline (1) where SingleNote triggers -> abort tab 1 safely and close
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(presentBox: true, cooldown: 0.1f));
+
+        Assert.Equal(AutomationActionKind.ClickHomePresentBoxButton, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HomePresentCount: 6,
+            HomePresentBoxButtonClickable: true), 0.2f).Kind);
+
+        // Tab 0 (Deadline) has 6 items
+        Assert.Equal(AutomationActionKind.ClickPresentBoxBatchReceive, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.PresentBox,
+            PresentBox: new PresentBoxPopupState(0, IsBatchReceiveClickable: true, IsEmpty: false, DisplayedUnclaimedCount: 6, DeadlineTabClickable: false, NonDeadlineTabClickable: true)), 0.2f).Kind);
+
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.ItemReceived,
+            TopPopupHasConfirmButton: true), 0.2f).Kind);
+
+        // Tab 0 now empty -> switches to Tab 1 (NonDeadline)
+        var switchNonDeadline = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.PresentBox,
+            PresentBox: new PresentBoxPopupState(0, IsBatchReceiveClickable: false, IsEmpty: true, DisplayedUnclaimedCount: 0, DeadlineTabClickable: false, NonDeadlineTabClickable: true)), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickPresentBoxTab, switchNonDeadline.Kind);
+        Assert.Equal(1, switchNonDeadline.TargetIndex);
+
+        // Tab 1 (NonDeadline) has items -> batch receive
+        Assert.Equal(AutomationActionKind.ClickPresentBoxBatchReceive, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.PresentBox,
+            PresentBox: new PresentBoxPopupState(1, IsBatchReceiveClickable: true, IsEmpty: false, DisplayedUnclaimedCount: 2, DeadlineTabClickable: true, NonDeadlineTabClickable: false)), 0.2f).Kind);
+
+        // Overflow warning PresentBoxSingleNote arrives -> closes note and marks Tab 1 exhausted
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.PresentBoxSingleNote), 0.2f).Kind);
+
+        // Back on PresentBox Tab 1 -> both tabs exhausted -> cancels/closes PresentBox
+        Assert.Equal(AutomationActionKind.ClickTopPopupCancel, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.PresentBox,
+            PresentBox: new PresentBoxPopupState(1, IsBatchReceiveClickable: true, IsEmpty: false, DisplayedUnclaimedCount: 2, DeadlineTabClickable: true, NonDeadlineTabClickable: false)), 0.2f).Kind);
+
+        // PresentBox closed on Home -> Completed
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HomePresentCount: 2), 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.Contains(coordinator.SummaryNotes, n => n.Contains("上限"));
+    }
+
+    [Fact]
+    public void FullSequence_ExecutesAllSevenTasksInExpectedOrderAndReturnsHome()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(new RunOptions(ActionCooldownSeconds: 0.1f));
+
+        Assert.Equal(TaskKind.IdleRewards, coordinator.CurrentTask);
+
+        // 1. On Home: IdleRewards empty -> HomeGifts empty -> FreeGems clicks HeaderAddGold
+        var a1 = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasHeaderAddGoldButton: true,
+            IdleRewardsBox: IdleRewardsBoxState.Empty), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickHeaderAddGold, a1.Kind);
+        Assert.Equal(TaskKind.FreeGems, coordinator.CurrentTask);
+        Assert.Equal(new[] { TaskKind.IdleRewards, TaskKind.HomeGifts }, coordinator.CompletedTasks);
+
+        // 2. PaymentShop has no free items -> FreeGems completes -> UnionRequest clicks FooterQuestSelect
+        var a2 = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            PaymentShopLoaded: true,
+            PaymentSubTabs: new[] { new PaymentSubTabState(0, 1, true, true, true, false) },
+            PaymentFreeItems: Array.Empty<PaymentFreeItemCandidate>()), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, a2.Kind);
+        Assert.Equal(TaskKind.UnionRequest, coordinator.CurrentTask);
+
+        // 3. QuestSelect has 0 Union & 0 Disaster -> UnionRequest & Disaster skip -> Mission clicks FooterHome
+        var a3 = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true,
+            QuestSelectUnionRemaining: 0,
+            QuestSelectDisasterRemaining: 0), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, a3.Kind);
+        Assert.Equal(TaskKind.Mission, coordinator.CurrentTask);
+
+        // 4. Home has no Mission red badge & 0 presents -> Mission & PresentBox skip -> Completed!
+        var a4 = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HomeHasClearMission: false,
+            HomePresentCount: 0), 0.2f);
+        Assert.Equal(AutomationActionKind.None, a4.Kind);
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.Equal(
+            new[]
+            {
+                TaskKind.IdleRewards,
+                TaskKind.HomeGifts,
+                TaskKind.FreeGems,
+                TaskKind.UnionRequest,
+                TaskKind.Disaster,
+                TaskKind.Mission,
+                TaskKind.PresentBox
+            },
+            coordinator.CompletedTasks);
+    }
+
+    [Fact]
+    public void MissionAndPresentBox_NonDecreasingCountGuards_PreventInfiniteLoops_AndRollbackOnFailure()
+    {
+        // 1. Mission: rollback on failed ClickMissionBulkReceive, and exhausts if count never decreases after claim
+        var missionCoord = new DailyRoutineCoordinator();
+        missionCoord.Start(SingleTask(mission: true, cooldown: 0.1f));
+
+        var missionState = new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            HomeMission: new HomeMissionState(IsLoaded: true, UnreceivedCount: 2, IsBulkReceiveClickable: true));
+
+        var bulkAction = missionCoord.Tick(missionState, 0.2f);
+        Assert.Equal(AutomationActionKind.ClickMissionBulkReceive, bulkAction.Kind);
+        // Pending -> wait
+        Assert.Equal(AutomationActionKind.None, missionCoord.Tick(missionState, 0.2f).Kind);
+        // Failed -> rollback allows retry
+        missionCoord.NotifyActionExecutionFailed(bulkAction);
+        Assert.Equal(AutomationActionKind.ClickMissionBulkReceive, missionCoord.Tick(missionState, 0.2f).Kind);
+
+        // Claim succeeds -> ItemReceived -> Confirm
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, missionCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.ItemReceived,
+            TopPopupHasConfirmButton: true), 0.2f).Kind);
+
+        // Back on HomeMission, count still 2 (>= 2) -> waits settle window, then exits via HeaderBack
+        Assert.Equal(AutomationActionKind.None, missionCoord.Tick(missionState, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickHeaderBack, missionCoord.Tick(missionState, 0.9f).Kind);
+
+        // 2. PresentBox: rollback on failed ClickPresentBoxBatchReceive, and non-decreasing count exhausts Tab 0 -> moves to Tab 1
+        var presentCoord = new DailyRoutineCoordinator();
+        presentCoord.Start(SingleTask(presentBox: true, cooldown: 0.1f));
+
+        var tab0State = new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.PresentBox,
+            PresentBox: new PresentBoxPopupState(0, IsBatchReceiveClickable: true, IsEmpty: false, DisplayedUnclaimedCount: 5, DeadlineTabClickable: false, NonDeadlineTabClickable: true));
+
+        var batchAction = presentCoord.Tick(tab0State, 0.2f);
+        Assert.Equal(AutomationActionKind.ClickPresentBoxBatchReceive, batchAction.Kind);
+        Assert.Equal(AutomationActionKind.None, presentCoord.Tick(tab0State, 0.2f).Kind);
+        presentCoord.NotifyActionExecutionFailed(batchAction);
+        Assert.Equal(AutomationActionKind.ClickPresentBoxBatchReceive, presentCoord.Tick(tab0State, 0.2f).Kind);
+
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, presentCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.ItemReceived,
+            TopPopupHasConfirmButton: true), 0.2f).Kind);
+
+        // Count stayed at 5 -> exhausts Tab 0 and switches to Tab 1 (NonDeadline)
+        var switchTab1 = presentCoord.Tick(tab0State, 0.2f);
+        Assert.Equal(AutomationActionKind.ClickPresentBoxTab, switchTab1.Kind);
+        Assert.Equal(1, switchTab1.TargetIndex);
     }
 }

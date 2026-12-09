@@ -13,6 +13,11 @@
   - 主页小人每日礼物（`HomeCharacterController` 与剧情小人避让）
   - 每日势力塔全扫荡（`UnionRequest` 动态星期入口与独立次数）
   - 每日灾厄清剿（`Disaster` 首打解锁扫荡与大灾厄 `IsSpecialBoss` 避让）
+- [MVP2 扩展业务链路与安全规范](./mvp2-workflows.md)
+  - 每日免费钻（`PaymentShop` 三重 `IsFree && Cost == 0` 校验防误氪金）
+  - 常规任务板领奖（`Home.Mission` 子场景识别、二波任务与升级弹窗兜底）
+  - 礼物箱双页签领奖（`PresentBox` 有期限/无期限全清与上限防死循环）
+  - 独立常驻首登自动关弹窗（`PopupAutoDismissController` 白名单与安全红线）
 
 ---
 

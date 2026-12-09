@@ -115,8 +115,6 @@ public static class UiDumpFormatter
             }
         }
 
-        // Priority 1: Prefer explicit interactive controls (AppButton wraps RaycastReceiver/Parts/TextNormal up to 4-5 levels deep).
-        for (int i = 0; i <= effectiveLimit; i++)
         {
             if (HasExplicitInteractiveComponent(leafToRoot[i].Components))
             {
@@ -124,7 +122,6 @@ public static class UiDumpFormatter
             }
         }
 
-        // Priority 2: Fall back to custom game view/container components while skipping leaf visual/localization helpers.
         for (int i = 0; i <= effectiveLimit; i++)
         {
             if (HasCustomContainerComponent(leafToRoot[i].Components))

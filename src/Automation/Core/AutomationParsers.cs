@@ -43,4 +43,27 @@ public static class AutomationParsers
         max = parsedMax;
         return true;
     }
+
+    public static bool IsBrowserNewsConfirmText(string? bodyText)
+    {
+        if (string.IsNullOrWhiteSpace(bodyText))
+        {
+            return false;
+        }
+
+        bool isJapanesePrompt =
+            (bodyText.Contains("ウェブブラウザ", StringComparison.Ordinal) ||
+             bodyText.Contains("ブラウザ", StringComparison.Ordinal)) &&
+            bodyText.Contains("お知らせ", StringComparison.Ordinal);
+
+        bool isChinesePrompt =
+            bodyText.Contains("浏览器", StringComparison.Ordinal) &&
+            bodyText.Contains("公告", StringComparison.Ordinal);
+
+        return isJapanesePrompt || isChinesePrompt;
+    }
+
+    public static bool IsZeroCostText(string? raw) =>
+        !string.IsNullOrWhiteSpace(raw) &&
+        string.Equals(raw.Trim(), "0", StringComparison.Ordinal);
 }

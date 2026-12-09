@@ -1,0 +1,369 @@
+﻿领邮件和任务奖励
+
+========== [UI DUMP 2026-12-07 22:33:50] ==========
+Mouse: (1227, 323) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu
+RaycastHits (1):
+  #0 Home/UICanvas/RootUI/Home/ButtonGroup/Button_PresentBox/Ray
+    [ACTIVE] Depth=73, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+AncestorChain:
+  - Home/UICanvas/RootUI/Home/ButtonGroup/Button_PresentBox/Ray | [Absl.UI.RaycastReceiver]
+  - Home/UICanvas/RootUI/Home/ButtonGroup/Button_PresentBox | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Home/UICanvas/RootUI/Home | [UnityEngine.CanvasGroup, Project.Home.Top.SubScene, Project.Home.Top.SubViewController, Project.Tutorial.GachaHomePrologueTutorial, Project.Tutorial.HomePrologueTutorial, Project.Tutorial.IdleExplorationHomeFeatureTutorial, Project.Tutorial.HomeEndPrologueTutorial]
+  - Home/UICanvas/RootUI | [UnityEngine.Animator, UnityEngine.CanvasGroup]
+  - Home/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Home | [Project.Common.SimpleSceneAnimator, Project.Home.TopScene, Project.Home.TopViewController, Project.Home.ButtonView, Project.Home.ButtonViewController, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Home/UICanvas/RootUI/Home/ButtonGroup/Button_PresentBox]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Pict | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [TMPro.TextMeshProUGUI] | Text="礼物"
+  [ACTIVE] RootUI/Parts/Badge_ValueBig | [UnityEngine.UI.Image, Project.EasyHorizontalLayoutGroup]
+  [ACTIVE] RootUI/Parts/Badge_ValueBig/Text | [TMPro.TextMeshProUGUI] | Text="6"
+===================================================
+
+========== [UI DUMP 2026-12-07 22:33:56] ==========
+Mouse: (758, 215) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_PresentBox(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=280, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box
+    [ACTIVE] Depth=153, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=150, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS2/Button_QuestSelect/Ray
+    [ACTIVE] Depth=104, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+WorldHits (4):
+  #0 Home/CharacterController/HomeCharacter(Clone)
+    [ACTIVE] Kind=HomeCharaTap, Camera=MainCamera, Dist=459.92
+    [UnityEngine.AI.NavMeshAgent, Project.Home.AI.HomeCharacterSettings, Project.Home.AI.HomeCharacterView, UnityEngine.BoxCollider, UnityEngine.Rigidbody, Project.Outgame.CharaContainer, Project.Ingame.CharacterAnimationController, Project.Home.AI.HomeCharacterViewController, UniRx.Triggers.ObservableTriggerTrigger, UniRx.Triggers.ObservableUpdateTrigger, UniRx.Triggers.ObservableDestroyTrigger] | HomeChara(EventType=None, HasEvent=False, CharaId=1300029)
+  #1 Home/CharacterController/HomeCharacter(Clone)
+    [ACTIVE] Kind=HomeCharaTap, Camera=MainCamera, Dist=461.49
+    [UnityEngine.AI.NavMeshAgent, Project.Home.AI.HomeCharacterSettings, Project.Home.AI.HomeCharacterView, UnityEngine.BoxCollider, UnityEngine.Rigidbody, Project.Outgame.CharaContainer, Project.Ingame.CharacterAnimationController, Project.Home.AI.HomeCharacterViewController, UniRx.Triggers.ObservableTriggerTrigger, UniRx.Triggers.ObservableUpdateTrigger, UniRx.Triggers.ObservableDestroyTrigger] | HomeChara(EventType=None, HasEvent=False, CharaId=1100014)
+  #2 Home/CharacterController/HomeCharacter(Clone)/TapCollider
+    [ACTIVE] Kind=Physics3D, Camera=MainCamera, Dist=123.67
+    [UnityEngine.BoxCollider]
+  #3 Home/CharacterController/HomeCharacter(Clone)/TapCollider
+    [ACTIVE] Kind=Physics3D, Camera=MainCamera, Dist=125.17
+    [UnityEngine.BoxCollider]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.PresentBox.PresentBoxPopup, Project.PresentBox.PresentBoxPopupView, Project.PresentBox.PresentBoxScrollViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (15):
+    - Box/TextTitle: "プレゼントボックス"
+    - Box/Contents/TabH_Three/Tab_Deadline/Selected_Tab/Text: "期限あり"
+    - Box/Contents/FilterSortSet/Button_Sort/RootUI/Parts/Text: "入手順"
+    - Box/Contents/Anim/Content_Deadline/FooterContent/TextWarning/TextWarning: "受取期限が過ぎたプレゼントは自動的に消去されます。"
+    - Box/Contents/Anim/Content_Deadline/FooterContent/StockAmount/Text: "未受け取り数"
+    - Box/Contents/Anim/Content_Deadline/FooterContent/StockAmount/Text: "6/300"
+    - Box/Contents/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "閉じる"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "一括受け取り"
+    - Box/Contents/TabH_Three/Tab_Nondeadline/Button_Tab/RootUI/Parts/Text: "期限なし"
+    - Box/Contents/TabH_Three/Tab_ReceiveHistory/Button_Tab/RootUI/Parts/Text: "受取履歴"
+    - Box/Contents/Anim/Content_Deadline/ScrollerV/Container/CellView(Clone)/List_Present/RootUI/Head/TextDeadline: "あと19日"
+    - Box/Contents/Anim/Content_Deadline/ScrollerV/Container/CellView(Clone)/List_Present/RootUI/Head/Text: "ログインボーナスの報酬です。"
+    - Box/Contents/Anim/Content_Deadline/ScrollerV/Container/CellView(Clone)/List_Present/RootUI/ObtainDate/TextTime: "2026/12/07 15:32"
+    - Box/Contents/Anim/Content_Deadline/ScrollerV/Container/CellView(Clone)/List_Present/RootUI/ObtainDeadline/TextTime: "2026/12/27 15:32"
+    - Box/Contents/Anim/Content_Deadline/ScrollerV/Container/CellView(Clone)/List_Present/RootUI/Head/TextDeadline: "あと9日"
+  Buttons (16):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/FilterSortSet/Button_Sort | Button(interactable=True, raycast=True) | Text="入手順"
+    - [inactive] Box/Contents/FilterSortSet/Button_Sort_On | Button(interactable=True, raycast=True) | Text="入手順"
+    - [ACTIVE] Box/Contents/FilterSortSet/Button_Order | Button(interactable=True, raycast=True)
+    - [inactive] Box/Contents/FilterSortSet/Button_DisplaySwitching | Button(interactable=True, raycast=True) | Text="表示切替"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="閉じる"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="一括受け取り"
+    - [inactive] Box/Contents/TabH_Three/Tab_Deadline/Button_Tab | Button(interactable=True, raycast=False) | Text="期限あり"
+    - [ACTIVE] Box/Contents/TabH_Three/Tab_Nondeadline/Button_Tab | Button(interactable=True, raycast=True) | Text="期限なし"
+    - [ACTIVE] Box/Contents/TabH_Three/Tab_ReceiveHistory/Button_Tab | Button(interactable=True, raycast=True) | Text="受取履歴"
+    - [ACTIVE] Box/Contents/Anim/Content_Deadline/ScrollerV/Container/CellView(Clone)/List_Present/RootUI/Button_Recieve | Button(interactable=True, raycast=True) | Text="受け取り"
+    - [ACTIVE] Box/Contents/Anim/Content_Deadline/ScrollerV/Container/CellView(Clone)/List_Present/RootUI/Button_Recieve | Button(interactable=True, raycast=True) | Text="受け取り"
+    - [ACTIVE] Box/Contents/Anim/Content_Deadline/ScrollerV/Container/CellView(Clone)/List_Present/RootUI/Button_Recieve | Button(interactable=True, raycast=True) | Text="受け取り"
+    - [ACTIVE] Box/Contents/Anim/Content_Deadline/ScrollerV/Container/CellView(Clone)/List_Present/RootUI/Button_Recieve | Button(interactable=True, raycast=True) | Text="受け取り"
+    - [ACTIVE] Box/Contents/Anim/Content_Deadline/ScrollerV/Container/CellView(Clone)/List_Present/RootUI/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Anim/Content_Deadline/ScrollerV/Container/CellView(Clone)/List_Present/RootUI/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box/Contents | [UnityEngine.Animator]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.PresentBox.PresentBoxPopup, Project.PresentBox.PresentBoxPopupView, Project.PresentBox.PresentBoxScrollViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/InActive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="一括受け取り"
+===================================================
+
+========== [UI DUMP 2026-12-07 22:34:00] ==========
+Mouse: (646, 213) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_PresentBox(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Confirm_Received(Clone)
+RaycastHits (5):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents/Popup_ButtonSet/Button_Confirm/Ray
+    [ACTIVE] Depth=331, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box
+    [ACTIVE] Depth=282, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup, UnityEngine.UI.VerticalLayoutGroup, UnityEngine.UI.ContentSizeFitter]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=279, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box
+    [ACTIVE] Depth=151, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #4 Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS1/Button_Gacha/Ray
+    [ACTIVE] Depth=86, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.ItemReceivedScrollView, Project.Outgame.ItemReceivedPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (10):
+    - Box/TextTitle: "领取确认"
+    - Box/Contents/Comment/Text: "以下のプレゼントを受け取りました。"
+    - Box/Contents/Popup_ButtonSet/Button_Confirm/RootUI/Parts/Text: "OK"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Text: "体力恢复药(小)"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Value: "×1"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Text: "アビスジェム"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Value: "×500"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Value: "×2"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Text: "令人开心的礼物"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Value: "×50"
+  Buttons (6):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Popup_ButtonSet/Button_Confirm | Button(interactable=True, raycast=True) | Text="OK"
+    - [ACTIVE] Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=False, raycast=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents/Popup_ButtonSet/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents/Popup_ButtonSet/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents/Popup_ButtonSet | [UnityEngine.UI.LayoutElement]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents | [UnityEngine.UI.VerticalLayoutGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup, UnityEngine.UI.VerticalLayoutGroup, UnityEngine.UI.ContentSizeFitter]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.ItemReceivedScrollView, Project.Outgame.ItemReceivedPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents/Popup_ButtonSet/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="OK"
+===================================================
+
+========== [UI DUMP 2026-12-07 22:34:03] ==========
+Mouse: (552, 216) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_PresentBox(Clone)
+RaycastHits (5):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel/Ray
+    [ACTIVE] Depth=193, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box
+    [ACTIVE] Depth=153, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=150, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS1/Button_Gacha/Ray
+    [ACTIVE] Depth=86, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #4 Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS1/Button_Shop/Ray
+    [ACTIVE] Depth=71, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.PresentBox.PresentBoxPopup, Project.PresentBox.PresentBoxPopupView, Project.PresentBox.PresentBoxScrollViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (11):
+    - Box/TextTitle: "プレゼントボックス"
+    - Box/Contents/TabH_Three/Tab_Deadline/Selected_Tab/Text: "期限あり"
+    - Box/Contents/Anim/Content_Deadline/Empty/Text: "プレゼントがありません。"
+    - Box/Contents/FilterSortSet/Button_Sort/RootUI/Parts/Text: "入手順"
+    - Box/Contents/Anim/Content_Deadline/FooterContent/TextWarning/TextWarning: "受取期限が過ぎたプレゼントは自動的に消去されます。"
+    - Box/Contents/Anim/Content_Deadline/FooterContent/StockAmount/Text: "未受け取り数"
+    - Box/Contents/Anim/Content_Deadline/FooterContent/StockAmount/Text: "0/300"
+    - Box/Contents/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "閉じる"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "一括受け取り"
+    - Box/Contents/TabH_Three/Tab_Nondeadline/Button_Tab/RootUI/Parts/Text: "期限なし"
+    - Box/Contents/TabH_Three/Tab_ReceiveHistory/Button_Tab/RootUI/Parts/Text: "受取履歴"
+  Buttons (10):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/FilterSortSet/Button_Sort | Button(interactable=True, raycast=True) | Text="入手順"
+    - [inactive] Box/Contents/FilterSortSet/Button_Sort_On | Button(interactable=True, raycast=True) | Text="入手順"
+    - [ACTIVE] Box/Contents/FilterSortSet/Button_Order | Button(interactable=True, raycast=True)
+    - [inactive] Box/Contents/FilterSortSet/Button_DisplaySwitching | Button(interactable=True, raycast=True) | Text="表示切替"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="閉じる"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=False, raycast=True) | Text="一括受け取り"
+    - [inactive] Box/Contents/TabH_Three/Tab_Deadline/Button_Tab | Button(interactable=True, raycast=False) | Text="期限あり"
+    - [ACTIVE] Box/Contents/TabH_Three/Tab_Nondeadline/Button_Tab | Button(interactable=True, raycast=True) | Text="期限なし"
+    - [ACTIVE] Box/Contents/TabH_Three/Tab_ReceiveHistory/Button_Tab | Button(interactable=True, raycast=True) | Text="受取履歴"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box/Contents | [UnityEngine.Animator]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.PresentBox.PresentBoxPopup, Project.PresentBox.PresentBoxPopupView, Project.PresentBox.PresentBoxScrollViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_PresentBox(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="閉じる"
+===================================================
+
+========== [UI DUMP 2026-12-07 22:34:06] ==========
+Mouse: (1223, 415) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu
+RaycastHits (1):
+  #0 Home/UICanvas/RootUI/Home/ButtonGroup/Button_Mission/Ray
+    [ACTIVE] Depth=61, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+AncestorChain:
+  - Home/UICanvas/RootUI/Home/ButtonGroup/Button_Mission/Ray | [Absl.UI.RaycastReceiver]
+  - Home/UICanvas/RootUI/Home/ButtonGroup/Button_Mission | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Home/UICanvas/RootUI/Home | [UnityEngine.CanvasGroup, Project.Home.Top.SubScene, Project.Home.Top.SubViewController, Project.Tutorial.GachaHomePrologueTutorial, Project.Tutorial.HomePrologueTutorial, Project.Tutorial.IdleExplorationHomeFeatureTutorial, Project.Tutorial.HomeEndPrologueTutorial]
+  - Home/UICanvas/RootUI | [UnityEngine.Animator, UnityEngine.CanvasGroup]
+  - Home/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Home | [Project.Common.SimpleSceneAnimator, Project.Home.TopScene, Project.Home.TopViewController, Project.Home.ButtonView, Project.Home.ButtonViewController, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Home/UICanvas/RootUI/Home/ButtonGroup/Button_Mission]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Pict | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [TMPro.TextMeshProUGUI] | Text="任务"
+  [ACTIVE] RootUI/Parts/Badge_Mark | [UnityEngine.CanvasGroup]
+  [ACTIVE] RootUI/Parts/Text/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+  [ACTIVE] RootUI/Parts/Badge_Mark/Anim | [UnityEngine.Animator, UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect01 | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect02 | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect03 | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect04 | [UnityEngine.UI.Image]
+===================================================
+
+========== [UI DUMP 2026-12-07 22:34:09] ==========
+Mouse: (1136, 296) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu
+RaycastHits (2):
+  #0 Home/UICanvas/RootUI/Mission/Right/Anim/Button_BulkReceive/Ray
+    [ACTIVE] Depth=129, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Home/UICanvas/RootUI/Mission
+    [ACTIVE] Depth=0, Layer=0, Order=0
+    [UnityEngine.CanvasGroup, Project.Home.Mission.SubScene, Project.Home.Mission.SubViewController, Project.Home.Mission.MissionViewController, Absl.UI.RaycastReceiver, UniRx.Triggers.ObservableDestroyTrigger]
+AncestorChain:
+  - Home/UICanvas/RootUI/Mission/Right/Anim/Button_BulkReceive/Ray | [Absl.UI.RaycastReceiver]
+  - Home/UICanvas/RootUI/Mission/Right/Anim/Button_BulkReceive | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Home/UICanvas/RootUI/Mission/Right/Anim | [UnityEngine.CanvasGroup]
+  - Home/UICanvas/RootUI/Mission/Right | [UnityEngine.CanvasGroup, UnityEngine.Animator]
+  - Home/UICanvas/RootUI/Mission | [UnityEngine.CanvasGroup, Project.Home.Mission.SubScene, Project.Home.Mission.SubViewController, Project.Home.Mission.MissionViewController, Absl.UI.RaycastReceiver, UniRx.Triggers.ObservableDestroyTrigger]
+  - Home/UICanvas/RootUI | [UnityEngine.Animator, UnityEngine.CanvasGroup]
+  - Home/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Home | [Project.Common.SimpleSceneAnimator, Project.Home.TopScene, Project.Home.TopViewController, Project.Home.ButtonView, Project.Home.ButtonViewController, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Home/UICanvas/RootUI/Mission/Right/Anim/Button_BulkReceive]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="一括受け取り"
+===================================================
+
+========== [UI DUMP 2026-12-07 22:34:13] ==========
+Mouse: (649, 206) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Confirm_Received(Clone)
+RaycastHits (5):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents/Popup_ButtonSet/Button_Confirm/Ray
+    [ACTIVE] Depth=188, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box
+    [ACTIVE] Depth=140, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup, UnityEngine.UI.VerticalLayoutGroup, UnityEngine.UI.ContentSizeFitter]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=137, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS1/Button_Gacha/Ray
+    [ACTIVE] Depth=86, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #4 Home/UICanvas/RootUI/Mission
+    [ACTIVE] Depth=0, Layer=0, Order=0
+    [UnityEngine.CanvasGroup, Project.Home.Mission.SubScene, Project.Home.Mission.SubViewController, Project.Home.Mission.MissionViewController, Absl.UI.RaycastReceiver, UniRx.Triggers.ObservableDestroyTrigger]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.ItemReceivedScrollView, Project.Outgame.ItemReceivedPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (8):
+    - Box/TextTitle: "领取确认"
+    - Box/Contents/Comment/Text: "以下のアイテムを受け取りました。"
+    - Box/Contents/Popup_ButtonSet/Button_Confirm/RootUI/Parts/Text: "OK"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Text: "银素材"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Value: "×5"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Text: "プレイヤー経験値"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Value: "×20"
+    - Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/NameGroup/Text: "令人开心的礼物"
+  Buttons (6):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Popup_ButtonSet/Button_Confirm | Button(interactable=True, raycast=True) | Text="OK"
+    - [ACTIVE] Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/ListScroll/ScrollerV/Container/CellView(Clone)/List_Present_Simple/RootUI/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=False, raycast=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents/Popup_ButtonSet/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents/Popup_ButtonSet/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents/Popup_ButtonSet | [UnityEngine.UI.LayoutElement]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents | [UnityEngine.UI.VerticalLayoutGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup, UnityEngine.UI.VerticalLayoutGroup, UnityEngine.UI.ContentSizeFitter]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.ItemReceivedScrollView, Project.Outgame.ItemReceivedPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Received(Clone)/Box/Contents/Popup_ButtonSet/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="OK"
+===================================================
+
