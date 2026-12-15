@@ -42,6 +42,11 @@
 - `UnionRequest`：每日势力塔（势力委托）列表场景（`Project.UnionRequest.TopScene`）
 - `DisasterTop`：每日灾厄主场景（`Project.Disaster.TopScene`）
 - `DisasterResult`：灾厄手打结算场景（`Project.BattleResult.DisasterResult.TopScene`）
+- `IdleExploration`：探索队场景（`Project.IdleExploration.TopScene`），内部包含子场景：
+  - `IdleExploration/UICanvas/RootUI/UIGroup/Top`（`Project.IdleExploration.Top.SubScene`）：探索主页
+  - `IdleExploration/UICanvas/RootUI/UIGroup/EncounterQuest`（`Project.IdleExploration.EncounterQuestList.SubScene`）：遭遇关卡列表页
+- `Exploration`（`Project.Ingame.Exploration.ExplorationScene`）：探索/遭遇关卡自动战斗场景
+- `ExplorationResult`（`Project.BattleResult.ExplorationResult.TopScene`）：探索/遭遇关卡结算场景（挂载 `OthersBattleResultViewController`）
 
 ### 3.2 常驻全局导航（`GlobalMenu` / `Header` / `Footer`）
 - 根节点路径：`Engine/View/Canvas/Front/GlobalMenu`（挂载 `Project.Outgame.GlobalMenuViewController`）
@@ -82,7 +87,11 @@
 | `Popup_UnionRequestDetail(Clone)` | `Project.UnionRequest.UnionRequestDetailPopup` | 扫荡入口：`Box/Contents/Popup_ButtonSet2/Button_SkipMode`（`"周回"`） | 势力塔关卡详情窗 |
 | `Popup_Comfirm_Skip_UnionRequest(Clone)` | `Project.UnionRequest.UnionRequestSkipConfirmPopup` | 次数拉满：`Box/Contents/SliderValueMaxMin/Button_Max` -> 确认：`Box/Contents/Popup_ButtonSet2/Button_Confirm`（`"決定"`） | 注意原版预制体拼写就是 **`Comfirm`**，务必按组件类型识别 |
 | `Popup_QuestDetail_Disaster(Clone)` | `Project.Disaster.DisasterQuestDetailPopup` | 扫荡：`_skipButton`（`Popup_ButtonSet3/Button_Skip`）；手打出击：`Popup_ButtonSet3/Button_Confirm`（`"出撃"`） | 灾厄关卡详情窗 |
-| `Popup_Confirm_SkipSimple(Clone)` | `Project.Outgame.SimpleSkipConfirmPopup` | 确认：`Box/Contents/Popup_ButtonSet2/Button_Confirm`（`"スキップ"`） | 灾厄单次扫荡确认窗 |
+| `Popup_QuestDetail_Exploration(Clone)` | `Project.MainStory.ExplorationQuestDetail.ExplorationQuestDetailPopup` | 扫荡：`_skipButton`（`Popup_ButtonSet3/Button_Skip`）；手打出击：`Popup_ButtonSet3/Button_Confirm`（`"出撃"`） | 探索遭遇关卡详情窗（不可扫荡时扫荡键隐藏） |
+| `Popup_Confirm_SkipSimple(Clone)` | `Project.Outgame.SimpleSkipConfirmPopup` | 确认：`Box/Contents/Popup_ButtonSet2/Button_Confirm`（`"スキップ"`） | 灾厄 / 探索遭遇单次扫荡确认窗 |
+| （消耗点数确认） | `Project.Outgame.UsePurchasePointPopup` | **高危安全拦截**：禁止确认，仅点取消 | 挑战次数耗尽尝试挑战时弹出（避免误花宝石恢复次数） |
+| （装备分解结算/上限确认） | `Project.Equipment.MileageResultPopup` / `MileageLevelUpPopup` / `ConfirmMaxEquipmentPopup` / `ConfirmAutoDisassemblyPopup` | 结果/升级弹窗点关闭（禁点 `_history`）；上限/分解确认弹窗仅点取消 | 装备满仓自动分解时弹出；关闭后可重试 1 次出击/扫荡，若未进战/未结算再次出现则熔断 |
+| （探索进场/过期提示） | `ExplorationLvUpPopup` / `ExplorationLvPopup` / `ExplorationAreaClearPopup` / `EncounterEventDetailPopup` / `EncounterBonusQuestPopup` / 探索内 `TextPopup` | 关闭（`ExplorationAreaClearPopup._closeButton` 或通用关闭） | 探索主页自动弹窗、关卡过期或清空提示 |
 | `Popup_Confirm_Purchase(Clone)` | `Project.Shop.PaymentShop.PaymentConfirmPopup` | 确认：`Box/Contents/Popup_ButtonSet2/Button_Confirm`；取消：`Button_Cancel` | 商店礼包购买确认窗（点击前必须强校验 `IsFree && Cost == 0`） |
 | `Popup_Confirm_Received(Clone)` | `Project.Outgame.ItemReceivedPopup` | 确认：`Box/Contents/Popup_ButtonSet/Button_Confirm`（`"OK"`） | 通用物品领取确认窗（使用 `Popup_ButtonSet` 而非 `ButtonSet2`） |
 | `Popup_PresentBox(Clone)` | `Project.PresentBox.PresentBoxPopup` | 一键领取：`PresentBoxPopupView._reciveButton`（原版拼写少一个 `e`）；关闭：`Button_Cancel` | 礼物箱弹窗（含 `Deadline=0`、`NonDeadline=1`、`ReceiveHistory=2` 三页签） |

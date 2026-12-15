@@ -118,6 +118,10 @@
       <HintPath>$(GameDir)\BepInEx\interop\Absl.UI.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="EnhancedScroller_asmdef">
+      <HintPath>$(GameDir)\BepInEx\interop\EnhancedScroller_asmdef.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <!-- Auto deploy to game plugins directory -->

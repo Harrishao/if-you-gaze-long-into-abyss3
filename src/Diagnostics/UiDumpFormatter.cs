@@ -114,14 +114,13 @@ public static class UiDumpFormatter
                 break;
             }
         }
-
+        for (int i = 0; i <= effectiveLimit; i++)
         {
             if (HasExplicitInteractiveComponent(leafToRoot[i].Components))
             {
                 return i;
             }
         }
-
         for (int i = 0; i <= effectiveLimit; i++)
         {
             if (HasCustomContainerComponent(leafToRoot[i].Components))

@@ -10,6 +10,7 @@ public enum TaskKind
     FreeGems,
     UnionRequest,
     Disaster,
+    EncounterQuest,
     Mission,
     PresentBox
 }
@@ -35,7 +36,11 @@ public enum GameSceneKind
     UnionRequest,
     DisasterTop,
     DisasterBattle,
-    DisasterResult
+    DisasterResult,
+    IdleExplorationTop,
+    IdleExplorationEncounterList,
+    ExplorationBattle,
+    ExplorationResult
 }
 
 public enum TopPopupKind
@@ -61,8 +66,15 @@ public enum TopPopupKind
     UnionRequestDetail,
     UnionRequestSkipConfirm,
     DisasterDetail,
+    ExplorationQuestDetail,
     SimpleSkipConfirm,
     ConfirmNoteButton2,
+    UsePurchasePoint,
+    EncounterNoticeText,
+    ExplorationInfoNotice,
+    EquipmentDisassemblyResult,
+    EquipmentMileageLevelUp,
+    EquipmentDisassemblyConfirm,
     Unknown
 }
 
@@ -73,12 +85,27 @@ public enum IdleRewardsBoxState
     Claimable
 }
 
+public enum EncounterQuestCategory
+{
+    Default = 0,
+    Campaign = 1,
+    CampaignBonus = 2
+}
+
+public enum BattleOutcomeKind
+{
+    Unknown = 0,
+    Win = 1,
+    Lose = 2
+}
+
 public sealed record RunOptions(
     bool RunIdleRewards = true,
     bool RunHomeGifts = true,
     bool RunFreeGems = true,
     bool RunUnionRequest = true,
     bool RunDisaster = true,
+    bool RunEncounterQuest = true,
     bool RunMission = true,
     bool RunPresentBox = true,
     float ActionCooldownSeconds = 0.65f,
@@ -158,6 +185,40 @@ public sealed record HomeMissionState(
     int UnreceivedCount,
     bool IsBulkReceiveClickable);
 
+public sealed record EncounterRewardEntry(
+    int ContentTypeCode,
+    int ItemTypeCode,
+    int Amount);
+
+public sealed record EncounterQuestItemState(
+    int Index,
+    long TEncounterQuestId,
+    long MEncounterQuestId,
+    EncounterQuestCategory Category,
+    bool IsExpReward,
+    int PrimaryRewardAmount,
+    int TotalRewardAmount,
+    bool CanSkip,
+    bool IsTimeOver,
+    bool IsChallengeButtonClickable);
+
+public sealed record IdleExplorationTopState(
+    bool IsLoaded,
+    int EncounterCount,
+    int? RemainingChallengeCount,
+    bool IsEncounterListButtonClickable);
+
+public sealed record EncounterQuestListState(
+    bool IsLoaded,
+    int RemainingChallengeCount,
+    int MaxChallengeCount,
+    IReadOnlyList<EncounterQuestItemState> Quests);
+
+public sealed record ExplorationResultState(
+    bool IsLoaded,
+    BattleOutcomeKind Outcome,
+    bool IsNextButtonClickable);
+
 public sealed record GameScreenState(
     GameSceneKind Scene = GameSceneKind.Unknown,
     string RawSceneName = "",
@@ -193,7 +254,10 @@ public sealed record GameScreenState(
     IReadOnlyList<PaymentSubTabState>? PaymentSubTabs = null,
     IReadOnlyList<PaymentFreeItemCandidate>? PaymentFreeItems = null,
     PresentBoxPopupState? PresentBox = null,
-    HomeMissionState? HomeMission = null)
+    HomeMissionState? HomeMission = null,
+    IdleExplorationTopState? IdleExplorationTop = null,
+    EncounterQuestListState? EncounterQuestList = null,
+    ExplorationResultState? ExplorationResult = null)
 {
     public IReadOnlyList<HomeGiftCandidate> SafeHomeGiftCandidates =>
         HomeGiftCandidates ?? Array.Empty<HomeGiftCandidate>();
@@ -239,7 +303,12 @@ public enum AutomationActionKind
     ClickTopPopupSkipMax,
     ClickTopPopupPagerRight,
     ClickTopPopupLoginSkip,
-    ClickDisasterResultNext
+    ClickDisasterResultNext,
+    ClickFooterExploration,
+    ClickIdleExplorationEncounterEntry,
+    ScrollEncounterQuestIntoView,
+    ClickEncounterQuestChallenge,
+    ClickExplorationResultNext
 }
 
 public sealed record AutomationAction(

@@ -14,6 +14,7 @@ public static class PluginConfig
     public static ConfigEntry<bool> EnableFreeGems { get; private set; } = null!;
     public static ConfigEntry<bool> EnableUnionRequest { get; private set; } = null!;
     public static ConfigEntry<bool> EnableDisaster { get; private set; } = null!;
+    public static ConfigEntry<bool> EnableEncounterQuest { get; private set; } = null!;
     public static ConfigEntry<bool> EnableMission { get; private set; } = null!;
     public static ConfigEntry<bool> EnablePresentBox { get; private set; } = null!;
     public static ConfigEntry<bool> EnableAutoDismissPopups { get; private set; } = null!;
@@ -78,6 +79,13 @@ public static class PluginConfig
             "EnableDisaster",
             true,
             "是否自动清理每日灾厄（不会碰大灾）"
+        );
+
+        EnableEncounterQuest = config.Bind(
+            "Automation",
+            "EnableEncounterQuest",
+            true,
+            "是否自动清理探索遭遇关卡（优先活动/SP与经验道具，不可扫荡则自动出击）"
         );
 
         EnableMission = config.Bind(

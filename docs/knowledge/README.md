@@ -18,6 +18,10 @@
   - 常规任务板领奖（`Home.Mission` 子场景识别、二波任务与升级弹窗兜底）
   - 礼物箱双页签领奖（`PresentBox` 有期限/无期限全清与上限防死循环）
   - 独立常驻首登自动关弹窗（`PopupAutoDismissController` 白名单与安全红线）
+- [探索遭遇关卡业务链路与规范](./encounter-quest-workflow.md)
+  - `IdleExploration` 双子场景与 `EnhancedScroller` 虚拟化列表读取/定位
+  - 奖励资源强类型识别（`ItemType.ExplorationInstantClaimCharacterExp = 62`）与选关优先级
+  - 扫荡与不可扫荡回退手打兜底、战败熔断及 `UsePurchasePointPopup` 禁氪防线
 
 ---
 

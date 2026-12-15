@@ -1,12 +1,17 @@
 using System;
+using EnhancedUI.EnhancedScroller;
 using IfYouGazeLongIntoAbyss3.Automation.Core;
 using Project;
+using Project.BattleResult;
+using Project.Common.Scroller;
 using Project.Disaster;
 using Project.Disaster.Top;
 using Project.Home;
 using Project.Home.AI;
 using Project.Home.Mission;
+using Project.IdleExploration;
 using Project.LoginAnnouncement;
+using Project.MainStory.ExplorationQuestDetail;
 using Project.Outgame;
 using Project.Outgame.UIParts;
 using Project.PresentBox;
@@ -53,6 +58,11 @@ public static class GameActionExecutor
                 AutomationActionKind.ClickTopPopupPagerRight => ClickTopPopupPagerRight(),
                 AutomationActionKind.ClickTopPopupLoginSkip => ClickTopPopupLoginSkip(),
                 AutomationActionKind.ClickDisasterResultNext => ClickDisasterResultNext(),
+                AutomationActionKind.ClickFooterExploration => ClickFooterExploration(),
+                AutomationActionKind.ClickIdleExplorationEncounterEntry => ClickIdleExplorationEncounterEntry(),
+                AutomationActionKind.ScrollEncounterQuestIntoView => ScrollEncounterQuestIntoView(action.TargetIndex),
+                AutomationActionKind.ClickEncounterQuestChallenge => ClickEncounterQuestChallenge(action.TargetIndex),
+                AutomationActionKind.ClickExplorationResultNext => ClickExplorationResultNext(),
                 _ => false
             };
         }
@@ -500,7 +510,17 @@ public static class GameActionExecutor
             return true;
         }
 
-        bool isExpiresSoon = popup.TryCast<ExpiresSoonLimitedItemPopup>() != null;
+        var areaClear = popup.TryCast<ExplorationAreaClearPopup>();
+        if (areaClear != null &&
+            TryClickAppButton(areaClear._closeButton, "ExplorationAreaClearPopup.Close"))
+        {
+            return true;
+        }
+
+        bool isUnsafeConfirmFallback = popup.TryCast<ExpiresSoonLimitedItemPopup>() != null ||
+                                       popup.TryCast<UsePurchasePointPopup>() != null ||
+                                       popup.TryCast<Project.Equipment.ConfirmMaxEquipmentPopup>() != null ||
+                                       popup.TryCast<Project.Equipment.ConfirmAutoDisassemblyPopup>() != null;
 
         var closeAppBtn = GameStateObserver.FindChildAppButton(popup.transform, "Box/Parent/FullScreenCloseButton");
         if (TryClickAppButton(closeAppBtn, "Popup.FullScreenCloseButton"))
@@ -533,7 +553,7 @@ public static class GameActionExecutor
             return true;
         }
 
-        if (!isExpiresSoon)
+        if (!isUnsafeConfirmFallback)
         {
             AppButton? confirmFallback = GameStateObserver.ResolvePopupConfirmButton(popup);
             if (TryClickAppButton(confirmFallback, "Popup.ConfirmCloseFallback"))
@@ -554,6 +574,19 @@ public static class GameActionExecutor
             if (payConfirm != null && !GameStateObserver.IsPaymentConfirmPopupSafeFree(payConfirm))
             {
                 Plugin.Log.LogWarning("[Automation] Refused to confirm PaymentConfirmPopup because IsFree/Cost==0 guard failed.");
+                return false;
+            }
+
+            if (popup.TryCast<UsePurchasePointPopup>() != null)
+            {
+                Plugin.Log.LogWarning("[Automation] Refused to confirm UsePurchasePointPopup to avoid spending currency.");
+                return false;
+            }
+
+            if (popup.TryCast<Project.Equipment.ConfirmMaxEquipmentPopup>() != null ||
+                popup.TryCast<Project.Equipment.ConfirmAutoDisassemblyPopup>() != null)
+            {
+                Plugin.Log.LogWarning("[Automation] Refused to confirm equipment disassembly/max confirmation popup.");
                 return false;
             }
         }
@@ -627,6 +660,12 @@ public static class GameActionExecutor
             return TryClickAppButton(disasterDetail._skipButton, "DisasterQuestDetailPopup.Skip");
         }
 
+        var explorationDetail = popup.TryCast<ExplorationQuestDetailPopup>();
+        if (explorationDetail != null)
+        {
+            return TryClickAppButton(explorationDetail._skipButton, "ExplorationQuestDetailPopup.Skip");
+        }
+
         return false;
     }
 
@@ -647,6 +686,138 @@ public static class GameActionExecutor
         var nextGo = GameObject.Find(GameStateObserver.DisasterResultNextButtonPath);
         AppButton? nextBtn = nextGo != null ? nextGo.GetComponent<AppButton>() : null;
         return TryClickAppButton(nextBtn, "DisasterResult.Next");
+    }
+
+    private static bool ClickFooterExploration()
+    {
+        var footer = GameStateObserver.FindGlobalFooter(out bool isActive);
+        if (!isActive || footer == null)
+        {
+            return false;
+        }
+
+        FeatureLockableGlobalFooterButton? expBtn = footer._explorationButton;
+        AppButton? btn = expBtn != null && expBtn._featureLockableButton != null
+            ? expBtn._featureLockableButton._normalButton
+            : null;
+        if (btn == null)
+        {
+            var fallbackGo = GameObject.Find("Engine/View/Canvas/Front/GlobalMenu/RootUI/Footer/BgS2/Exploration/Button_Exploration");
+            btn = fallbackGo != null ? fallbackGo.GetComponent<AppButton>() : null;
+        }
+
+        return TryClickAppButton(btn, "Footer.Exploration");
+    }
+
+    private static bool ClickIdleExplorationEncounterEntry()
+    {
+        var ctrl = GameStateObserver.FindInScene<Project.IdleExploration.Top.SubViewController>("IdleExploration");
+        AppButton? btn = ctrl != null ? ctrl._encounterQuestButton : null;
+        if (btn == null)
+        {
+            var fallbackGo = GameObject.Find("IdleExploration/UICanvas/RootUI/UIGroup/Top/Right/Button_EncountQuest");
+            btn = fallbackGo != null ? fallbackGo.GetComponent<AppButton>() : null;
+        }
+
+        return TryClickAppButton(btn, "IdleExploration.EncounterEntry");
+    }
+
+    private static bool ScrollEncounterQuestIntoView(int index)
+    {
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var ctrl = GameStateObserver.FindInScene<Project.IdleExploration.EncounterQuestList.SubViewController>("IdleExploration");
+        EncounterQuestListViewService? listService = ctrl != null ? ctrl._encounterQuestListViewService : null;
+        SimpleScrollerView? simpleScroller = listService != null ? listService._simpleScrollerView : null;
+        EnhancedScroller? enhancedScroller = simpleScroller != null ? simpleScroller._enhancedScroller : null;
+        if (simpleScroller == null || enhancedScroller == null)
+        {
+            return false;
+        }
+
+        int cellContentCount = simpleScroller._simpleCellView != null
+            ? Math.Max(1, simpleScroller._simpleCellView.ContentCount)
+            : 1;
+        int cellDataIndex = index / cellContentCount;
+
+        enhancedScroller.JumpToDataIndex(
+            cellDataIndex,
+            0.5f,
+            0.5f,
+            true,
+            EnhancedScroller.TweenType.immediate,
+            0f,
+            null,
+            EnhancedScroller.LoopJumpDirectionEnum.Closest,
+            true);
+        Plugin.Log.LogInfo($"[Automation] Scrolled EncounterQuest list to item #{index} (cell={cellDataIndex})");
+        return true;
+    }
+
+    private static bool ClickEncounterQuestChallenge(int index)
+    {
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var ctrl = GameStateObserver.FindInScene<Project.IdleExploration.EncounterQuestList.SubViewController>("IdleExploration");
+        if (ctrl == null || ctrl._encounterSupplyData == null || ctrl._encounterSupplyData.Amount <= 0)
+        {
+            Plugin.Log.LogWarning($"[Automation] Refused to click EncounterQuest #{index} because remaining challenge count is 0 or unavailable.");
+            return false;
+        }
+
+        if (ctrl._encounterQuestModels != null && index < ctrl._encounterQuestModels.Count)
+        {
+            EncounterQuestModel? model = ctrl._encounterQuestModels[index];
+            if (model != null && EncounterQuestTimeLimitUtility.IsEncounterQuestTimeOver(model.EndAt, withDepartMargin: true))
+            {
+                Plugin.Log.LogWarning($"[Automation] Refused to click EncounterQuest #{index} because quest is expired.");
+                return false;
+            }
+        }
+
+        var contentViews = ctrl._encounterQuestListViewService != null
+            ? ctrl._encounterQuestListViewService.ContentViewList
+            : null;
+        if (contentViews == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < contentViews.Count; i++)
+        {
+            ScrollContentView<EncounterQuestContentView>? item = contentViews[i];
+            if (item == null || item.Index != index)
+            {
+                continue;
+            }
+
+            EncounterQuestContentView? content = item.Content;
+            if (content == null || content.gameObject == null || !content.gameObject.activeInHierarchy)
+            {
+                continue;
+            }
+
+            return TryClickAppButton(content._challengeButton, $"EncounterQuest.Challenge[{index}]");
+        }
+
+        return false;
+    }
+
+    private static bool ClickExplorationResultNext()
+    {
+        Scene activeScene = SceneManager.GetActiveScene();
+        string rawSceneName = activeScene.IsValid() && !string.IsNullOrEmpty(activeScene.name)
+            ? activeScene.name
+            : string.Empty;
+
+        OthersBattleResultViewController? vc = GameStateObserver.FindExplorationResultController(rawSceneName);
+        return vc != null && TryClickAppButton(vc._nextButton, "ExplorationResult.Next");
     }
 
     private static bool TryClickAppButton(AppButton? button, string label)

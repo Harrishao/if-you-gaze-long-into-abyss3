@@ -47,6 +47,14 @@ public sealed class DailyRoutineCoordinator
     private bool _disasterBattleTransitionPending;
     private bool _disasterExhausted;
     private int _activeDisasterSlotIndex = -1;
+    private bool _encounterSweptSinceOpen;
+    private bool _encounterSkipSubmitPending;
+    private bool _encounterBattleTransitionPending;
+    private bool _encounterResultCounted;
+    private bool _encounterExhausted;
+    private int _encounterCompletedCount;
+    private bool _disassemblyCycleActive;
+    private int _disassemblyRetryCount;
     private bool _missionReceiveSubmitPending;
     private bool _missionClaimedAny;
     private bool _missionExhausted;
@@ -119,6 +127,11 @@ public sealed class DailyRoutineCoordinator
             _pendingTasks.Enqueue(TaskKind.Disaster);
         }
 
+        if (options.RunEncounterQuest)
+        {
+            _pendingTasks.Enqueue(TaskKind.EncounterQuest);
+        }
+
         if (options.RunMission)
         {
             _pendingTasks.Enqueue(TaskKind.Mission);
@@ -165,9 +178,20 @@ public sealed class DailyRoutineCoordinator
             _disasterBattleTransitionPending = false;
             _unionSkipSubmitPending = false;
             _disasterSkipSubmitPending = false;
+            _encounterSkipSubmitPending = false;
+            _encounterBattleTransitionPending = false;
             _freeGemPurchaseSubmitPending = false;
             _missionReceiveSubmitPending = false;
             _presentReceiveSubmitPending = false;
+        }
+        else if (action.Kind == AutomationActionKind.ClickExplorationResultNext)
+        {
+            if (_encounterResultCounted && _encounterCompletedCount > 0)
+            {
+                _encounterCompletedCount--;
+            }
+
+            _encounterResultCounted = false;
         }
         else if (action.Kind == AutomationActionKind.ClickMissionBulkReceive)
         {
@@ -219,7 +243,7 @@ public sealed class DailyRoutineCoordinator
             _stuckTimer += dt;
         }
 
-        float activeTimeout = state.Scene == GameSceneKind.DisasterBattle
+        float activeTimeout = state.Scene is GameSceneKind.DisasterBattle or GameSceneKind.ExplorationBattle
             ? _options.BattleTimeoutSeconds
             : _options.StepTimeoutSeconds;
 
@@ -331,6 +355,7 @@ public sealed class DailyRoutineCoordinator
             TaskKind.FreeGems => StepFreeGems(state),
             TaskKind.UnionRequest => StepUnionRequest(state),
             TaskKind.Disaster => StepDisaster(state),
+            TaskKind.EncounterQuest => StepEncounterQuest(state),
             TaskKind.Mission => StepMission(state),
             TaskKind.PresentBox => StepPresentBox(state),
             _ => AutomationAction.Wait("未知任务")
@@ -339,12 +364,32 @@ public sealed class DailyRoutineCoordinator
 
     private AutomationAction StepReturnHomeAtEnd(GameScreenState state)
     {
+        if (state.TopPopup == TopPopupKind.UsePurchasePoint)
+        {
+            return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "取消未预期的付费确认弹窗");
+        }
+
+        if (state.TopPopup == TopPopupKind.EquipmentDisassemblyConfirm)
+        {
+            return state.TopPopupHasCancelButton
+                ? new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "取消装备上限/分解确认弹窗")
+                : AutomationAction.Wait("等待装备确认弹窗取消按钮就绪...");
+        }
+
+        if (state.TopPopup is TopPopupKind.EquipmentDisassemblyResult or TopPopupKind.EquipmentMileageLevelUp)
+        {
+            return state.TopPopupCloseButtonClickable
+                ? new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "关闭装备分解结果弹窗")
+                : AutomationAction.Wait("等待装备分解弹窗关闭按钮就绪...");
+        }
+
         if (state.TopPopup == TopPopupKind.ItemReceived)
         {
             return new AutomationAction(AutomationActionKind.ClickTopPopupConfirm, Description: "关闭结算奖励确认弹窗");
         }
 
-        if (IsRewardPopup(state.TopPopup))
+        if (IsRewardPopup(state.TopPopup) ||
+            state.TopPopup is TopPopupKind.ExplorationInfoNotice or TopPopupKind.EncounterNoticeText)
         {
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "关闭结算奖励弹窗");
         }
@@ -615,9 +660,16 @@ public sealed class DailyRoutineCoordinator
     {
         if (state.TopPopup == TopPopupKind.ClearReward)
         {
+            _disassemblyCycleActive = false;
+            _disassemblyRetryCount = 0;
             _unionSkipSubmitPending = false;
             _unionSweptSinceOpen = true;
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "每日势力塔: 关闭扫荡奖励弹窗");
+        }
+
+        if (TryHandleEquipmentDisassemblyPopup(state, "每日势力塔", out AutomationAction disassemblyAction))
+        {
+            return disassemblyAction;
         }
 
         if (state.TopPopup == TopPopupKind.UnionRequestSkipConfirm)
@@ -741,6 +793,8 @@ public sealed class DailyRoutineCoordinator
     {
         if (state.Scene == GameSceneKind.DisasterBattle)
         {
+            _disassemblyCycleActive = false;
+            _disassemblyRetryCount = 0;
             _disasterSkipSubmitPending = false;
             _expectingDisasterBattleConfirm = false;
             _disasterBattleTransitionPending = false;
@@ -758,9 +812,16 @@ public sealed class DailyRoutineCoordinator
 
         if (state.TopPopup == TopPopupKind.SkipReward)
         {
+            _disassemblyCycleActive = false;
+            _disassemblyRetryCount = 0;
             _disasterSkipSubmitPending = false;
             _disasterSweptSinceOpen = true;
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "每日灾厄: 关闭扫荡奖励弹窗");
+        }
+
+        if (TryHandleEquipmentDisassemblyPopup(state, "每日灾厄", out AutomationAction disassemblyAction))
+        {
+            return disassemblyAction;
         }
 
         if (state.TopPopup == TopPopupKind.SimpleSkipConfirm)
@@ -901,6 +962,271 @@ public sealed class DailyRoutineCoordinator
             footerDescription: "每日灾厄: 前往冒险入口",
             backDescription: "每日灾厄: 点击返回离开当前页",
             waitDescription: "每日灾厄: 等待导航栏...");
+    }
+
+    private AutomationAction StepEncounterQuest(GameScreenState state)
+    {
+        if (state.TopPopup == TopPopupKind.UsePurchasePoint)
+        {
+            if (!_encounterExhausted)
+            {
+                _summaryNotes.Add("探索遭遇: 检测到付费恢复次数弹窗，已主动取消避让");
+            }
+
+            _encounterExhausted = true;
+            _encounterSkipSubmitPending = false;
+            _encounterBattleTransitionPending = false;
+            return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "探索遭遇: 禁止花钻恢复次数，取消弹窗");
+        }
+
+        if (state.Scene == GameSceneKind.ExplorationBattle)
+        {
+            _disassemblyCycleActive = false;
+            _disassemblyRetryCount = 0;
+            _encounterSkipSubmitPending = false;
+            _encounterBattleTransitionPending = false;
+            _encounterResultCounted = false;
+
+            if (state.TopPopup != TopPopupKind.None)
+            {
+                Halt($"探索遭遇战斗期间出现意外弹窗: {state.TopPopup}");
+                return AutomationAction.Wait(StatusMessage);
+            }
+
+            StatusMessage = "探索遭遇: 战斗中，等待自动战斗结束...";
+            return AutomationAction.Wait(StatusMessage);
+        }
+
+        if (state.Scene == GameSceneKind.ExplorationResult)
+        {
+            _encounterSkipSubmitPending = false;
+            _encounterBattleTransitionPending = false;
+
+            if (state.TopPopup is TopPopupKind.ClearReward
+                or TopPopupKind.PlayerLvUp
+                or TopPopupKind.SimpleReward
+                or TopPopupKind.ExplorationInfoNotice
+                or TopPopupKind.EncounterNoticeText)
+            {
+                return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "探索遭遇: 关闭结算提示弹窗");
+            }
+
+            if (state.TopPopup != TopPopupKind.None)
+            {
+                Halt($"探索遭遇结算期间出现意外弹窗: {state.TopPopup}");
+                return AutomationAction.Wait(StatusMessage);
+            }
+
+            if (state.ExplorationResult == null ||
+                !state.ExplorationResult.IsLoaded ||
+                state.ExplorationResult.Outcome == BattleOutcomeKind.Unknown)
+            {
+                return AutomationAction.Wait("探索遭遇: 等待战斗结算加载...");
+            }
+
+            if (state.ExplorationResult.Outcome == BattleOutcomeKind.Lose)
+            {
+                Halt("探索遭遇: 出击战斗失败，已中止流程");
+                return AutomationAction.Wait(StatusMessage);
+            }
+
+            if (state.ExplorationResult.Outcome == BattleOutcomeKind.Win)
+            {
+                if (state.ExplorationResult.IsNextButtonClickable)
+                {
+                    if (!_encounterResultCounted)
+                    {
+                        _encounterResultCounted = true;
+                        _encounterCompletedCount++;
+                    }
+
+                    return new AutomationAction(AutomationActionKind.ClickExplorationResultNext, Description: "探索遭遇: 战斗胜利，点击下一步");
+                }
+
+                return AutomationAction.Wait("探索遭遇: 等待结算演出完成...");
+            }
+        }
+
+        if (state.TopPopup == TopPopupKind.SkipReward)
+        {
+            _disassemblyCycleActive = false;
+            _disassemblyRetryCount = 0;
+            _encounterSkipSubmitPending = false;
+            if (!_encounterSweptSinceOpen)
+            {
+                _encounterSweptSinceOpen = true;
+                _encounterCompletedCount++;
+            }
+
+            return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "探索遭遇: 关闭扫荡奖励弹窗");
+        }
+
+        if (TryHandleEquipmentDisassemblyPopup(state, "探索遭遇", out AutomationAction disassemblyAction))
+        {
+            return disassemblyAction;
+        }
+
+        if (state.TopPopup == TopPopupKind.SimpleSkipConfirm)
+        {
+            if (_encounterSweptSinceOpen)
+            {
+                _encounterSkipSubmitPending = false;
+                return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "探索遭遇: 扫荡完成，关闭确认弹窗");
+            }
+
+            if (_encounterSkipSubmitPending)
+            {
+                return AutomationAction.Wait("探索遭遇: 已提交扫荡，等待结算弹窗...");
+            }
+
+            _encounterSkipSubmitPending = true;
+            return new AutomationAction(AutomationActionKind.ClickTopPopupConfirm, Description: "探索遭遇: 确认扫荡");
+        }
+
+        if (state.TopPopup == TopPopupKind.ExplorationQuestDetail)
+        {
+            _encounterSkipSubmitPending = false;
+            if (_encounterBattleTransitionPending)
+            {
+                StatusMessage = "探索遭遇: 正在进入战斗...";
+                return AutomationAction.Wait(StatusMessage);
+            }
+
+            if (_encounterSweptSinceOpen)
+            {
+                _encounterSweptSinceOpen = false;
+                return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "探索遭遇: 关闭详情返回遭遇列表");
+            }
+
+            if (state.TopPopupSkipButtonReady)
+            {
+                return new AutomationAction(AutomationActionKind.ClickTopPopupSkip, Description: "探索遭遇: 点击扫荡");
+            }
+
+            if (state.TopPopupHasConfirmButton)
+            {
+                _encounterBattleTransitionPending = true;
+                return new AutomationAction(AutomationActionKind.ClickTopPopupConfirm, Description: "探索遭遇: 不可扫荡，点击出击");
+            }
+
+            _encounterExhausted = true;
+            return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "探索遭遇: 无法出击或扫荡，关闭弹窗");
+        }
+
+        if (state.TopPopup is TopPopupKind.ExplorationInfoNotice
+            or TopPopupKind.EncounterNoticeText
+            or TopPopupKind.ClearReward
+            or TopPopupKind.PlayerLvUp
+            or TopPopupKind.SimpleReward)
+        {
+            return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "探索遭遇: 关闭提示/奖励弹窗");
+        }
+
+        if (state.TopPopup != TopPopupKind.None)
+        {
+            Halt($"探索遭遇期间出现意外弹窗: {state.TopPopup}");
+            return AutomationAction.Wait(StatusMessage);
+        }
+
+        _encounterSweptSinceOpen = false;
+        _encounterSkipSubmitPending = false;
+        _encounterBattleTransitionPending = false;
+        _encounterResultCounted = false;
+
+        if (_encounterExhausted)
+        {
+            CompleteCurrentTask(
+                _encounterCompletedCount > 0
+                    ? $"探索遭遇: 已结束(完成{_encounterCompletedCount}次)"
+                    : "探索遭遇: 挑战次数不足(已跳过)",
+                state);
+            return DispatchCurrentPhase(state);
+        }
+
+        if (state.Scene == GameSceneKind.IdleExplorationEncounterList)
+        {
+            if (state.EncounterQuestList == null || !state.EncounterQuestList.IsLoaded)
+            {
+                return AutomationAction.Wait("探索遭遇: 等待遭遇关卡列表加载...");
+            }
+
+            if (state.EncounterQuestList.RemainingChallengeCount <= 0)
+            {
+                CompleteCurrentTask(
+                    _encounterCompletedCount > 0
+                        ? $"探索遭遇: 已完成{_encounterCompletedCount}次(次数已耗尽)"
+                        : "探索遭遇: 今日挑战次数为0(已跳过)",
+                    state);
+                return DispatchCurrentPhase(state);
+            }
+
+            EncounterQuestItemState? best = EncounterQuestSelector.SelectBestCandidate(state.EncounterQuestList.Quests);
+            if (best == null)
+            {
+                CompleteCurrentTask(
+                    _encounterCompletedCount > 0
+                        ? $"探索遭遇: 已完成{_encounterCompletedCount}次(无可用关卡)"
+                        : "探索遭遇: 当前无可用遭遇关卡(已跳过)",
+                    state);
+                return DispatchCurrentPhase(state);
+            }
+
+            if (!best.IsChallengeButtonClickable)
+            {
+                return new AutomationAction(
+                    AutomationActionKind.ScrollEncounterQuestIntoView,
+                    TargetIndex: best.Index,
+                    Description: $"探索遭遇: 滚动定位关卡 #{best.Index}");
+            }
+
+            return new AutomationAction(
+                AutomationActionKind.ClickEncounterQuestChallenge,
+                TargetIndex: best.Index,
+                Description: $"探索遭遇: 挑战关卡 #{best.Index}");
+        }
+
+        if (state.Scene == GameSceneKind.IdleExplorationTop)
+        {
+            if (state.IdleExplorationTop == null || !state.IdleExplorationTop.IsLoaded)
+            {
+                return AutomationAction.Wait("探索遭遇: 等待探索界面加载...");
+            }
+
+            if (state.IdleExplorationTop.RemainingChallengeCount.HasValue &&
+                state.IdleExplorationTop.RemainingChallengeCount.Value <= 0)
+            {
+                CompleteCurrentTask(
+                    _encounterCompletedCount > 0
+                        ? $"探索遭遇: 已完成{_encounterCompletedCount}次(次数已耗尽)"
+                        : "探索遭遇: 今日挑战次数为0(已跳过)",
+                    state);
+                return DispatchCurrentPhase(state);
+            }
+
+            if (state.IdleExplorationTop.EncounterCount <= 0)
+            {
+                CompleteCurrentTask(
+                    _encounterCompletedCount > 0
+                        ? $"探索遭遇: 已完成{_encounterCompletedCount}次(关卡已清空)"
+                        : "探索遭遇: 当前无遭遇关卡(已跳过)",
+                    state);
+                return DispatchCurrentPhase(state);
+            }
+
+            if (state.IdleExplorationTop.IsEncounterListButtonClickable)
+            {
+                return new AutomationAction(AutomationActionKind.ClickIdleExplorationEncounterEntry, Description: "探索遭遇: 打开遭遇关卡列表");
+            }
+
+            return AutomationAction.Wait("探索遭遇: 等待遭遇列表入口就绪...");
+        }
+
+        return NavigateViaFooterOrHeaderBack(
+            state,
+            AutomationActionKind.ClickFooterExploration,
+            footerDescription: "探索遭遇: 前往探索队",
+            backDescription: "探索遭遇: 点击返回离开当前页",
+            waitDescription: "探索遭遇: 等待导航栏...");
     }
 
     private AutomationAction StepMission(GameScreenState state)
@@ -1205,6 +1531,8 @@ public sealed class DailyRoutineCoordinator
         }
 
         _summaryNotes.Add(note);
+        _disassemblyCycleActive = false;
+        _disassemblyRetryCount = 0;
         _stuckTimer = 0f;
         _sameActionStreak = 0;
         _lastFingerprint = null;
@@ -1222,6 +1550,60 @@ public sealed class DailyRoutineCoordinator
                 ? "日常清理已完成"
                 : "日常完成，正在返回主页";
         }
+    }
+
+    private bool TryHandleEquipmentDisassemblyPopup(
+        GameScreenState state,
+        string taskLabel,
+        out AutomationAction action)
+    {
+        if (state.TopPopup == TopPopupKind.EquipmentMileageLevelUp)
+        {
+            action = state.TopPopupCloseButtonClickable
+                ? new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: $"{taskLabel}: 关闭装备里程碑升级弹窗")
+                : AutomationAction.Wait($"{taskLabel}: 等待装备里程碑升级弹窗就绪...");
+            return true;
+        }
+
+        if (state.TopPopup is TopPopupKind.EquipmentDisassemblyResult or TopPopupKind.EquipmentDisassemblyConfirm)
+        {
+            if (_disassemblyRetryCount >= 1 && !_disassemblyCycleActive)
+            {
+                Halt($"{taskLabel}: 装备分解弹窗再次出现，已安全中止任务");
+                action = AutomationAction.Wait(StatusMessage);
+                return true;
+            }
+
+            _disassemblyCycleActive = true;
+            _encounterBattleTransitionPending = false;
+            _encounterSkipSubmitPending = false;
+            _disasterBattleTransitionPending = false;
+            _disasterSkipSubmitPending = false;
+            _expectingDisasterBattleConfirm = false;
+            _unionSkipSubmitPending = false;
+
+            if (state.TopPopup == TopPopupKind.EquipmentDisassemblyConfirm)
+            {
+                action = state.TopPopupHasCancelButton
+                    ? new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: $"{taskLabel}: 取消装备上限/分解确认弹窗")
+                    : AutomationAction.Wait($"{taskLabel}: 等待装备确认弹窗取消按钮就绪...");
+                return true;
+            }
+
+            action = state.TopPopupCloseButtonClickable
+                ? new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: $"{taskLabel}: 关闭装备分解结果弹窗")
+                : AutomationAction.Wait($"{taskLabel}: 等待装备分解结算动画完成...");
+            return true;
+        }
+
+        if (_disassemblyCycleActive)
+        {
+            _disassemblyCycleActive = false;
+            _disassemblyRetryCount++;
+        }
+
+        action = default!;
+        return false;
     }
 
     private void Halt(string reason)
@@ -1268,6 +1650,14 @@ public sealed class DailyRoutineCoordinator
         _disasterBattleTransitionPending = false;
         _disasterExhausted = false;
         _activeDisasterSlotIndex = -1;
+        _encounterSweptSinceOpen = false;
+        _encounterSkipSubmitPending = false;
+        _encounterBattleTransitionPending = false;
+        _encounterResultCounted = false;
+        _encounterExhausted = false;
+        _encounterCompletedCount = 0;
+        _disassemblyCycleActive = false;
+        _disassemblyRetryCount = 0;
         _missionReceiveSubmitPending = false;
         _missionClaimedAny = false;
         _missionExhausted = false;
@@ -1354,9 +1744,11 @@ public sealed class DailyRoutineCoordinator
             }
         }
 
+        EncounterQuestItemState? bestEncounter = EncounterQuestSelector.SelectBestCandidate(state.EncounterQuestList?.Quests);
+
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{_currentTask}|{_returningHomeAtEnd}|{state.Scene}|{state.HasGlobalFooter}|{state.HasGlobalBackButton}|{state.HasHeaderAddGoldButton}|{state.TopPopup}|{state.TopPopupTypeName}|{state.TopPopupIsClosing}|{state.TopPopupHasConfirmButton}|{state.TopPopupHasCancelButton}|{state.TopPopupCloseButtonClickable}|{state.TopPopupDisasterIsSpecialBoss}|{state.TopPopupPaymentIsSafeFree}|{state.IdleRewardsBox}|{safeHomeGiftCount}|{state.HomeHasClearMission}|{state.HomePresentCount}|{state.HomeMissionButtonClickable}|{state.HomePresentBoxButtonClickable}|{state.QuestSelectUnionRemaining}|{state.QuestSelectDisasterRemaining}|{towers.Count}|{unionRemainingSum}|{unionReadyCount}|{safeDisasterSlotCount}|{state.PaymentShopLoaded}|{state.PaymentShopCurrentSubCategory}|{selectedSubTabIndex}|{safeFreeGemItemCount}|{unvisitedFreeSubTabCount}|{_freeGemClaimedCount}|{_freeGemPurchaseSubmitPending}|{_freeGemPurchaseJustCompleted}|{state.HomeMission?.IsLoaded}|{state.HomeMission?.UnreceivedCount}|{state.HomeMission?.IsBulkReceiveClickable}|{_missionReceiveSubmitPending}|{_missionClaimedAny}|{_missionExhausted}|{_missionPostReceiveSettleRemaining > 0f}|{state.PresentBox?.CurrentTabIndex}|{state.PresentBox?.IsBatchReceiveClickable}|{state.PresentBox?.IsEmpty}|{state.PresentBox?.DisplayedUnclaimedCount}|{state.PresentBox?.DeadlineTabClickable}|{state.PresentBox?.NonDeadlineTabClickable}|{_presentReceiveSubmitPending}|{_presentBoxDoneClosing}|{_presentClaimedAny}|{_exhaustedPresentTabs.Count}|{state.TopPopupSkipButtonReady}|{state.TopPopupSkipMaxReady}|{state.IsInputBlocked}|{state.DisasterTopHasPlayingAnimation}|{_unionSweptSinceOpen}|{_unionSkipSubmitPending}|{_disasterSweptSinceOpen}|{_disasterSkipSubmitPending}|{_disasterBattleTransitionPending}");
+            $"{_currentTask}|{_returningHomeAtEnd}|{state.Scene}|{state.HasGlobalFooter}|{state.HasGlobalBackButton}|{state.HasHeaderAddGoldButton}|{state.TopPopup}|{state.TopPopupTypeName}|{state.TopPopupIsClosing}|{state.TopPopupHasConfirmButton}|{state.TopPopupHasCancelButton}|{state.TopPopupCloseButtonClickable}|{state.TopPopupDisasterIsSpecialBoss}|{state.TopPopupPaymentIsSafeFree}|{state.IdleRewardsBox}|{safeHomeGiftCount}|{state.HomeHasClearMission}|{state.HomePresentCount}|{state.HomeMissionButtonClickable}|{state.HomePresentBoxButtonClickable}|{state.QuestSelectUnionRemaining}|{state.QuestSelectDisasterRemaining}|{towers.Count}|{unionRemainingSum}|{unionReadyCount}|{safeDisasterSlotCount}|{state.PaymentShopLoaded}|{state.PaymentShopCurrentSubCategory}|{selectedSubTabIndex}|{safeFreeGemItemCount}|{unvisitedFreeSubTabCount}|{_freeGemClaimedCount}|{_freeGemPurchaseSubmitPending}|{_freeGemPurchaseJustCompleted}|{state.HomeMission?.IsLoaded}|{state.HomeMission?.UnreceivedCount}|{state.HomeMission?.IsBulkReceiveClickable}|{_missionReceiveSubmitPending}|{_missionClaimedAny}|{_missionExhausted}|{_missionPostReceiveSettleRemaining > 0f}|{state.PresentBox?.CurrentTabIndex}|{state.PresentBox?.IsBatchReceiveClickable}|{state.PresentBox?.IsEmpty}|{state.PresentBox?.DisplayedUnclaimedCount}|{state.PresentBox?.DeadlineTabClickable}|{state.PresentBox?.NonDeadlineTabClickable}|{_presentReceiveSubmitPending}|{_presentBoxDoneClosing}|{_presentClaimedAny}|{_exhaustedPresentTabs.Count}|{state.TopPopupSkipButtonReady}|{state.TopPopupSkipMaxReady}|{state.IsInputBlocked}|{state.DisasterTopHasPlayingAnimation}|{_unionSweptSinceOpen}|{_unionSkipSubmitPending}|{_disasterSweptSinceOpen}|{_disasterSkipSubmitPending}|{_disasterBattleTransitionPending}|{state.IdleExplorationTop?.IsLoaded}|{state.IdleExplorationTop?.EncounterCount}|{state.IdleExplorationTop?.RemainingChallengeCount}|{state.IdleExplorationTop?.IsEncounterListButtonClickable}|{state.EncounterQuestList?.IsLoaded}|{state.EncounterQuestList?.RemainingChallengeCount}|{state.EncounterQuestList?.Quests.Count}|{bestEncounter?.Index}|{bestEncounter?.TEncounterQuestId}|{bestEncounter?.IsChallengeButtonClickable}|{state.ExplorationResult?.IsLoaded}|{state.ExplorationResult?.Outcome}|{state.ExplorationResult?.IsNextButtonClickable}|{_encounterSweptSinceOpen}|{_encounterSkipSubmitPending}|{_encounterBattleTransitionPending}|{_encounterResultCounted}|{_encounterCompletedCount}|{_encounterExhausted}|{_disassemblyCycleActive}|{_disassemblyRetryCount}");
     }
 
     private static bool IsRewardPopup(TopPopupKind kind) =>
@@ -1373,6 +1765,7 @@ public sealed class DailyRoutineCoordinator
         TaskKind.FreeGems => "每日免费钻",
         TaskKind.UnionRequest => "每日势力塔",
         TaskKind.Disaster => "每日灾厄",
+        TaskKind.EncounterQuest => "探索遭遇",
         TaskKind.Mission => "任务奖励",
         TaskKind.PresentBox => "邮箱奖励",
         _ => kind.ToString()

@@ -185,7 +185,7 @@ public class Behaviour : MonoBehaviour
         bool hasSummary = !string.IsNullOrEmpty(summaryText);
         const float statusHeight = 76f;
         const float summaryHeight = 66f;
-        float panelH = 350f + statusHeight + (hasSummary ? 4f + summaryHeight : 0f) + 12f;
+        float panelH = 380f + statusHeight + (hasSummary ? 4f + summaryHeight : 0f) + 12f;
 
         GUI.Box(new Rect(panelX - 1f, panelY - 1f, panelW + 2f, panelH + 2f), GUIContent.none, _panelBorderStyle!);
         GUI.Box(new Rect(panelX, panelY, panelW, panelH), GUIContent.none, _panelBoxStyle!);
@@ -216,6 +216,8 @@ public class Behaviour : MonoBehaviour
         DrawTaskToggle(x, y, innerW, "势力塔", PluginConfig.EnableUnionRequest);
         y += 30f;
         DrawTaskToggle(x, y, innerW, "灾厄", PluginConfig.EnableDisaster);
+        y += 30f;
+        DrawTaskToggle(x, y, innerW, "探索遭遇", PluginConfig.EnableEncounterQuest);
         y += 30f;
         DrawTaskToggle(x, y, innerW, "任务奖励", PluginConfig.EnableMission);
         y += 30f;
@@ -321,6 +323,7 @@ public class Behaviour : MonoBehaviour
             RunFreeGems: PluginConfig.EnableFreeGems.Value,
             RunUnionRequest: PluginConfig.EnableUnionRequest.Value,
             RunDisaster: PluginConfig.EnableDisaster.Value,
+            RunEncounterQuest: PluginConfig.EnableEncounterQuest.Value,
             RunMission: PluginConfig.EnableMission.Value,
             RunPresentBox: PluginConfig.EnablePresentBox.Value,
             ActionCooldownSeconds: Mathf.Max(0.55f, PluginConfig.ActionCooldownSeconds.Value),

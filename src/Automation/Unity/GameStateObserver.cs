@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using IfYouGazeLongIntoAbyss3.Automation.Core;
 using Project;
+using Project.BattleResult;
 using Project.Common;
+using Project.Common.Scroller;
 using Project.Disaster;
 using Project.Disaster.Top;
 using Project.Gacha;
@@ -10,8 +12,13 @@ using Project.Home;
 using Project.Home.AI;
 using Project.Home.Mission;
 using Project.IdleExploration;
+using Project.Ingame;
 using Project.Ingame.Disaster;
+using Project.Ingame.Exploration;
 using Project.LoginAnnouncement;
+using Project.MainStory.ExplorationQuestDetail;
+using Project.Master;
+using Project.Master.NoaMessagePack;
 using Project.Outgame;
 using Project.Outgame.Mission;
 using Project.Outgame.SkipConfirm;
@@ -20,6 +27,7 @@ using Project.PresentBox;
 using Project.QuestSelect.Top;
 using Project.Shop.PaymentShop;
 using Project.UnionRequest;
+using Project.User;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -60,7 +68,7 @@ public static class GameStateObserver
             closeButtonClickable,
             pagerRightClickable,
             skipClickable,
-            presentBoxState) = InspectTopPopup(topPopup);
+            presentBoxState) = InspectTopPopup(topPopup, sceneKind);
 
         IReadOnlyList<HomeGiftCandidate> homeGifts = sceneKind == GameSceneKind.Home
             ? CollectHomeGiftCandidates()
@@ -114,6 +122,18 @@ public static class GameStateObserver
             ? CollectHomeMissionState()
             : null;
 
+        IdleExplorationTopState? idleExplorationTopState = sceneKind == GameSceneKind.IdleExplorationTop
+            ? CollectIdleExplorationTopState()
+            : null;
+
+        EncounterQuestListState? encounterQuestListState = sceneKind == GameSceneKind.IdleExplorationEncounterList
+            ? CollectEncounterQuestListState()
+            : null;
+
+        ExplorationResultState? explorationResultState = sceneKind == GameSceneKind.ExplorationResult
+            ? CollectExplorationResultState(rawSceneName)
+            : null;
+
         return new GameScreenState(
             Scene: sceneKind,
             RawSceneName: rawSceneName,
@@ -149,7 +169,10 @@ public static class GameStateObserver
             PaymentSubTabs: paymentSubTabs,
             PaymentFreeItems: paymentFreeItems,
             PresentBox: presentBoxState,
-            HomeMission: homeMissionState);
+            HomeMission: homeMissionState,
+            IdleExplorationTop: idleExplorationTopState,
+            EncounterQuestList: encounterQuestListState,
+            ExplorationResult: explorationResultState);
     }
 
     internal static bool IsButtonClickable(AppButton? button)
@@ -548,9 +571,26 @@ public static class GameStateObserver
 
         string disasterBattleSceneName = DisasterScene.SceneName ?? string.Empty;
         if (string.Equals(rawName, disasterBattleSceneName, StringComparison.Ordinal) ||
-            FindDisasterBattleSceneComponent() != null)
+            FindSceneRootComponent<DisasterScene>() != null)
         {
             return (GameSceneKind.DisasterBattle, string.IsNullOrEmpty(rawName) ? disasterBattleSceneName : rawName);
+        }
+
+        string explorationBattleSceneName = ExplorationScene.SceneName ?? string.Empty;
+        if ((!string.IsNullOrEmpty(explorationBattleSceneName) &&
+             string.Equals(rawName, explorationBattleSceneName, StringComparison.Ordinal)) ||
+            FindSceneRootComponent<ExplorationScene>() != null)
+        {
+            return (GameSceneKind.ExplorationBattle, string.IsNullOrEmpty(rawName) ? explorationBattleSceneName : rawName);
+        }
+
+        string explorationResultSceneName = Project.BattleResult.ExplorationResult.TopScene.SceneName ?? string.Empty;
+        if ((!string.IsNullOrEmpty(explorationResultSceneName) &&
+             string.Equals(rawName, explorationResultSceneName, StringComparison.Ordinal)) ||
+            string.Equals(rawName, "ExplorationResult", StringComparison.Ordinal) ||
+            FindSceneRootComponent<Project.BattleResult.ExplorationResult.TopScene>() != null)
+        {
+            return (GameSceneKind.ExplorationResult, string.IsNullOrEmpty(rawName) ? explorationResultSceneName : rawName);
         }
 
         GameSceneKind kind = rawName switch
@@ -562,10 +602,26 @@ public static class GameStateObserver
             "UnionRequest" => GameSceneKind.UnionRequest,
             "DisasterTop" => GameSceneKind.DisasterTop,
             "DisasterResult" => GameSceneKind.DisasterResult,
+            "IdleExploration" => DetectIdleExplorationSubScene(),
             _ => GameSceneKind.Unknown
         };
 
         return (kind, rawName);
+    }
+
+    private static GameSceneKind DetectIdleExplorationSubScene()
+    {
+        if (FindInScene<Project.IdleExploration.EncounterQuestList.SubScene>("IdleExploration") != null)
+        {
+            return GameSceneKind.IdleExplorationEncounterList;
+        }
+
+        if (FindInScene<Project.IdleExploration.Top.SubScene>("IdleExploration") != null)
+        {
+            return GameSceneKind.IdleExplorationTop;
+        }
+
+        return GameSceneKind.Unknown;
     }
 
     private static GameSceneKind DetectHomeSubScene()
@@ -598,7 +654,7 @@ public static class GameStateObserver
         return GameSceneKind.Unknown;
     }
 
-    private static DisasterScene? FindDisasterBattleSceneComponent()
+    private static T? FindSceneRootComponent<T>() where T : Component
     {
         int sceneCount = SceneManager.sceneCount;
         for (int s = 0; s < sceneCount; s++)
@@ -623,10 +679,10 @@ public static class GameStateObserver
                     continue;
                 }
 
-                var ds = rootGo.GetComponent<DisasterScene>();
-                if (ds != null)
+                var comp = rootGo.GetComponent<T>();
+                if (comp != null)
                 {
-                    return ds;
+                    return comp;
                 }
             }
         }
@@ -706,7 +762,7 @@ public static class GameStateObserver
         bool CloseButtonClickable,
         bool PagerRightClickable,
         bool SkipClickable,
-        PresentBoxPopupState? PresentBoxState) InspectTopPopup(PopupBase? popup)
+        PresentBoxPopupState? PresentBoxState) InspectTopPopup(PopupBase? popup, GameSceneKind sceneKind)
     {
         if (popup == null)
         {
@@ -853,6 +909,59 @@ public static class GameStateObserver
             return (TopPopupKind.DisasterDetail, typeName, hasConfirm, hasCancel, skipReady, false, isSpBoss, false, false, false, false, null);
         }
 
+        if (popup.TryCast<UsePurchasePointPopup>() != null)
+        {
+            return (TopPopupKind.UsePurchasePoint, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
+        }
+
+        if (popup.TryCast<Project.Equipment.MileageResultPopup>() != null)
+        {
+            bool closeClickable = IsGenericPopupClosable(popup, hasConfirm, hasCancel);
+            return (TopPopupKind.EquipmentDisassemblyResult, typeName, hasConfirm, hasCancel, false, false, false, false, closeClickable, false, false, null);
+        }
+
+        if (popup.TryCast<Project.Equipment.MileageLevelUpPopup>() != null)
+        {
+            bool closeClickable = IsGenericPopupClosable(popup, hasConfirm, hasCancel);
+            return (TopPopupKind.EquipmentMileageLevelUp, typeName, hasConfirm, hasCancel, false, false, false, false, closeClickable, false, false, null);
+        }
+
+        if (popup.TryCast<Project.Equipment.ConfirmMaxEquipmentPopup>() != null ||
+            popup.TryCast<Project.Equipment.ConfirmAutoDisassemblyPopup>() != null)
+        {
+            return (TopPopupKind.EquipmentDisassemblyConfirm, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
+        }
+
+        var explorationDetail = popup.TryCast<ExplorationQuestDetailPopup>();
+        if (explorationDetail != null)
+        {
+            bool skipReady = IsButtonClickable(explorationDetail._skipButton);
+            return (TopPopupKind.ExplorationQuestDetail, typeName, hasConfirm, hasCancel, skipReady, false, false, false, false, false, false, null);
+        }
+
+        if (popup.TryCast<ExplorationLvUpPopup>() != null ||
+            popup.TryCast<ExplorationLvPopup>() != null ||
+            popup.TryCast<EncounterEventDetailPopup>() != null ||
+            popup.TryCast<EncounterBonusQuestPopup>() != null)
+        {
+            return (TopPopupKind.ExplorationInfoNotice, typeName, hasConfirm, hasCancel, false, false, false, false, hasCancel || hasConfirm, false, false, null);
+        }
+
+        var areaClear = popup.TryCast<ExplorationAreaClearPopup>();
+        if (areaClear != null)
+        {
+            bool areaCloseClickable = IsButtonClickable(areaClear._closeButton) || hasCancel || hasConfirm;
+            return (TopPopupKind.ExplorationInfoNotice, typeName, hasConfirm, hasCancel, false, false, false, false, areaCloseClickable, false, false, null);
+        }
+
+        if (popup.TryCast<TextPopup>() != null &&
+            sceneKind is GameSceneKind.IdleExplorationTop
+                or GameSceneKind.IdleExplorationEncounterList
+                or GameSceneKind.ExplorationResult)
+        {
+            return (TopPopupKind.EncounterNoticeText, typeName, hasConfirm, hasCancel, false, false, false, false, hasCancel || hasConfirm, false, false, null);
+        }
+
         if (popup.TryCast<SimpleSkipConfirmPopup>() != null)
         {
             return (TopPopupKind.SimpleSkipConfirm, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
@@ -864,6 +973,33 @@ public static class GameStateObserver
         }
 
         return (TopPopupKind.Unknown, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
+    }
+
+    private static bool IsGenericPopupClosable(PopupBase popup, bool hasConfirm, bool hasCancel)
+    {
+        if (hasCancel || hasConfirm)
+        {
+            return true;
+        }
+
+        if (IsButtonClickable(FindChildAppButton(popup.transform, "Box/Parent/FullScreenCloseButton")) ||
+            IsButtonClickable(FindChildAppButton(popup.transform, "Box/Popup_Close")))
+        {
+            return true;
+        }
+
+        var buttonGroup = popup.GetComponent<PopupBaseButtonGroup>();
+        if (buttonGroup != null)
+        {
+            if ((buttonGroup._closeButton != null && IsButtonClickable(buttonGroup._closeButton._button)) ||
+                (buttonGroup._cancelButton != null && IsButtonClickable(buttonGroup._cancelButton._button)) ||
+                (buttonGroup._outerAreaButton != null && IsButtonClickable(buttonGroup._outerAreaButton._button)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static PresentBoxPopupState? ReadPresentBoxState(PresentBoxPopup popup)
@@ -1440,5 +1576,237 @@ public static class GameStateObserver
             IsLoaded: true,
             UnreceivedCount: unreceivedCount,
             IsBulkReceiveClickable: bulkClickable);
+    }
+
+    internal static OthersBattleResultViewController? FindExplorationResultController(string rawSceneName)
+    {
+        var topScene = FindSceneRootComponent<Project.BattleResult.ExplorationResult.TopScene>();
+        if (topScene != null &&
+            topScene._battleResultTopSubViewController != null &&
+            topScene._battleResultTopSubViewController._currentBattleResultViewController != null)
+        {
+            var current = topScene._battleResultTopSubViewController._currentBattleResultViewController.TryCast<OthersBattleResultViewController>();
+            if (current != null && current.gameObject != null && current.gameObject.activeInHierarchy)
+            {
+                return current;
+            }
+        }
+
+        if (!string.IsNullOrEmpty(rawSceneName))
+        {
+            var byRaw = FindInScene<OthersBattleResultViewController>(rawSceneName);
+            if (byRaw != null)
+            {
+                return byRaw;
+            }
+        }
+
+        string? sceneConst = Project.BattleResult.ExplorationResult.TopScene.SceneName;
+        if (!string.IsNullOrEmpty(sceneConst) && !string.Equals(sceneConst, rawSceneName, StringComparison.Ordinal))
+        {
+            var byConst = FindInScene<OthersBattleResultViewController>(sceneConst);
+            if (byConst != null)
+            {
+                return byConst;
+            }
+        }
+
+        return FindInScene<OthersBattleResultViewController>("ExplorationResult");
+    }
+
+    private static IdleExplorationTopState CollectIdleExplorationTopState()
+    {
+        var ctrl = FindInScene<Project.IdleExploration.Top.SubViewController>("IdleExploration");
+        if (ctrl == null || ctrl._model == null)
+        {
+            return new IdleExplorationTopState(
+                IsLoaded: false,
+                EncounterCount: 0,
+                RemainingChallengeCount: null,
+                IsEncounterListButtonClickable: false);
+        }
+
+        int? remainingCount = null;
+        if (ctrl._userData != null)
+        {
+            try
+            {
+                TimedParameterData? supply = EncounterUtility.GetEncounterChallengeSupply(ctrl._userData);
+                if (supply != null)
+                {
+                    remainingCount = supply.Amount;
+                }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"[Automation] Failed to read EncounterChallengeSupply on IdleExplorationTop: {ex.Message}");
+            }
+        }
+
+        return new IdleExplorationTopState(
+            IsLoaded: true,
+            EncounterCount: ctrl._model.EncounterCount,
+            RemainingChallengeCount: remainingCount,
+            IsEncounterListButtonClickable: IsButtonClickable(ctrl._encounterQuestButton));
+    }
+
+    private static EncounterQuestListState CollectEncounterQuestListState()
+    {
+        var ctrl = FindInScene<Project.IdleExploration.EncounterQuestList.SubViewController>("IdleExploration");
+        if (ctrl == null || ctrl._encounterQuestModels == null || ctrl._encounterSupplyData == null)
+        {
+            return new EncounterQuestListState(
+                IsLoaded: false,
+                RemainingChallengeCount: 0,
+                MaxChallengeCount: 0,
+                Quests: Array.Empty<EncounterQuestItemState>());
+        }
+
+        var models = ctrl._encounterQuestModels;
+        var activeViewsByIndex = new Dictionary<int, EncounterQuestContentView>();
+        var contentViews = ctrl._encounterQuestListViewService != null
+            ? ctrl._encounterQuestListViewService.ContentViewList
+            : null;
+        if (contentViews != null)
+        {
+            for (int i = 0; i < contentViews.Count; i++)
+            {
+                ScrollContentView<EncounterQuestContentView>? item = contentViews[i];
+                if (item == null || item.Index < 0 || item.Content == null)
+                {
+                    continue;
+                }
+
+                EncounterQuestContentView content = item.Content;
+                if (content.gameObject != null && content.gameObject.activeInHierarchy)
+                {
+                    activeViewsByIndex[item.Index] = content;
+                }
+            }
+        }
+
+        if (models.Count > 0 && activeViewsByIndex.Count == 0)
+        {
+            return new EncounterQuestListState(
+                IsLoaded: false,
+                RemainingChallengeCount: ctrl._encounterSupplyData.Amount,
+                MaxChallengeCount: ctrl._encounterSupplyData.Capacity,
+                Quests: Array.Empty<EncounterQuestItemState>());
+        }
+
+        var items = new List<EncounterQuestItemState>(models.Count);
+        for (int i = 0; i < models.Count; i++)
+        {
+            EncounterQuestModel? model = models[i];
+            if (model == null)
+            {
+                continue;
+            }
+
+            EncounterQuestCategory category = model.EncountType switch
+            {
+                EncountType.CampaignBonus => EncounterQuestCategory.CampaignBonus,
+                EncountType.Campaign => EncounterQuestCategory.Campaign,
+                _ => EncounterQuestCategory.Default
+            };
+
+            var rewardEntries = new List<EncounterRewardEntry>();
+            var rewards = model.EncounterQuestRewards;
+            if (rewards != null)
+            {
+                for (int r = 0; r < rewards.Length; r++)
+                {
+                    MEncounterQuestRewards? reward = rewards[r];
+                    if (reward == null)
+                    {
+                        continue;
+                    }
+
+                    int itemTypeCode = -1;
+                    try
+                    {
+                        itemTypeCode = (int)Project.Common.IItemModel.FetchItemType(
+                            (Project.Master.ContentType)reward.content_type,
+                            reward.content_id);
+                    }
+                    catch
+                    {
+                        itemTypeCode = -1;
+                    }
+
+                    rewardEntries.Add(new EncounterRewardEntry(
+                        ContentTypeCode: reward.content_type,
+                        ItemTypeCode: itemTypeCode,
+                        Amount: reward.amount));
+                }
+            }
+
+            var (isExpReward, primaryAmount, totalAmount) = EncounterQuestSelector.EvaluateRewards(rewardEntries);
+
+            bool isTimeOver = false;
+            try
+            {
+                isTimeOver = EncounterQuestTimeLimitUtility.IsEncounterQuestTimeOver(model.EndAt, withDepartMargin: true);
+            }
+            catch
+            {
+                isTimeOver = false;
+            }
+
+            bool isClickable = activeViewsByIndex.TryGetValue(i, out EncounterQuestContentView? activeView) &&
+                               IsButtonClickable(activeView._challengeButton);
+
+            items.Add(new EncounterQuestItemState(
+                Index: i,
+                TEncounterQuestId: model.TEncounterQuestId,
+                MEncounterQuestId: model.MEncounterQuestId,
+                Category: category,
+                IsExpReward: isExpReward,
+                PrimaryRewardAmount: primaryAmount,
+                TotalRewardAmount: totalAmount,
+                CanSkip: model.CanSkip,
+                IsTimeOver: isTimeOver,
+                IsChallengeButtonClickable: isClickable));
+        }
+
+        return new EncounterQuestListState(
+            IsLoaded: true,
+            RemainingChallengeCount: ctrl._encounterSupplyData.Amount,
+            MaxChallengeCount: ctrl._encounterSupplyData.Capacity,
+            Quests: items);
+    }
+
+    private static ExplorationResultState CollectExplorationResultState(string rawSceneName)
+    {
+        OthersBattleResultViewController? vc = FindExplorationResultController(rawSceneName);
+        if (vc == null || vc._model == null)
+        {
+            return new ExplorationResultState(
+                IsLoaded: false,
+                Outcome: BattleOutcomeKind.Unknown,
+                IsNextButtonClickable: false);
+        }
+
+        BattleResultType resultType = vc._model.ResultType;
+        BattleOutcomeKind outcome;
+        try
+        {
+            BattleResultClearStatusViewController.Status clearStatus = BattleResultViewControllerBase.ResolveCommonBattleClearStatus(resultType);
+            outcome = clearStatus == BattleResultClearStatusViewController.Status.Clear ||
+                      clearStatus == BattleResultClearStatusViewController.Status.Finish
+                ? BattleOutcomeKind.Win
+                : BattleOutcomeKind.Lose;
+        }
+        catch
+        {
+            outcome = resultType is BattleResultType.Win or BattleResultType.DefeatWin or BattleResultType.QuestFinish
+                ? BattleOutcomeKind.Win
+                : BattleOutcomeKind.Lose;
+        }
+
+        return new ExplorationResultState(
+            IsLoaded: true,
+            Outcome: outcome,
+            IsNextButtonClickable: IsButtonClickable(vc._nextButton));
     }
 }

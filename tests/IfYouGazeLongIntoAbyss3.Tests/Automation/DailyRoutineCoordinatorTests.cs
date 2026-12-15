@@ -12,6 +12,7 @@ public class DailyRoutineCoordinatorTests
         bool freeGems = false,
         bool union = false,
         bool disaster = false,
+        bool encounterQuest = false,
         bool mission = false,
         bool presentBox = false,
         float cooldown = 0.65f,
@@ -24,6 +25,7 @@ public class DailyRoutineCoordinatorTests
             RunFreeGems: freeGems,
             RunUnionRequest: union,
             RunDisaster: disaster,
+            RunEncounterQuest: encounterQuest,
             RunMission: mission,
             RunPresentBox: presentBox,
             ActionCooldownSeconds: cooldown,
@@ -542,6 +544,7 @@ public class DailyRoutineCoordinatorTests
             RunFreeGems: false,
             RunUnionRequest: true,
             RunDisaster: true,
+            RunEncounterQuest: false,
             RunMission: false,
             RunPresentBox: false,
             ActionCooldownSeconds: 0.1f));
@@ -1424,7 +1427,7 @@ public class DailyRoutineCoordinatorTests
     }
 
     [Fact]
-    public void FullSequence_ExecutesAllSevenTasksInExpectedOrderAndReturnsHome()
+    public void FullSequence_ExecutesAllEightTasksInExpectedOrderAndReturnsHome()
     {
         var coordinator = new DailyRoutineCoordinator();
         coordinator.Start(new RunOptions(ActionCooldownSeconds: 0.1f));
@@ -1453,24 +1456,33 @@ public class DailyRoutineCoordinatorTests
         Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, a2.Kind);
         Assert.Equal(TaskKind.UnionRequest, coordinator.CurrentTask);
 
-        // 3. QuestSelect has 0 Union & 0 Disaster -> UnionRequest & Disaster skip -> Mission clicks FooterHome
+        // 3. QuestSelect has 0 Union & 0 Disaster -> UnionRequest & Disaster skip -> EncounterQuest clicks FooterExploration
         var a3 = coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.QuestSelect,
             RawSceneName: "QuestSelect",
             HasGlobalFooter: true,
             QuestSelectUnionRemaining: 0,
             QuestSelectDisasterRemaining: 0), 0.2f);
-        Assert.Equal(AutomationActionKind.ClickFooterHome, a3.Kind);
+        Assert.Equal(AutomationActionKind.ClickFooterExploration, a3.Kind);
+        Assert.Equal(TaskKind.EncounterQuest, coordinator.CurrentTask);
+
+        // 4. IdleExplorationTop has 0 encounter quests -> EncounterQuest skips -> Mission clicks FooterHome
+        var a4 = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationTop,
+            RawSceneName: "IdleExploration",
+            HasGlobalFooter: true,
+            IdleExplorationTop: new IdleExplorationTopState(IsLoaded: true, EncounterCount: 0, RemainingChallengeCount: 6, IsEncounterListButtonClickable: false)), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, a4.Kind);
         Assert.Equal(TaskKind.Mission, coordinator.CurrentTask);
 
-        // 4. Home has no Mission red badge & 0 presents -> Mission & PresentBox skip -> Completed!
-        var a4 = coordinator.Tick(new GameScreenState(
+        // 5. Home has no Mission red badge & 0 presents -> Mission & PresentBox skip -> Completed!
+        var a5 = coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.Home,
             RawSceneName: "Home",
             HasGlobalFooter: true,
             HomeHasClearMission: false,
             HomePresentCount: 0), 0.2f);
-        Assert.Equal(AutomationActionKind.None, a4.Kind);
+        Assert.Equal(AutomationActionKind.None, a5.Kind);
         Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
         Assert.Equal(
             new[]
@@ -1480,6 +1492,7 @@ public class DailyRoutineCoordinatorTests
                 TaskKind.FreeGems,
                 TaskKind.UnionRequest,
                 TaskKind.Disaster,
+                TaskKind.EncounterQuest,
                 TaskKind.Mission,
                 TaskKind.PresentBox
             },
@@ -1549,5 +1562,362 @@ public class DailyRoutineCoordinatorTests
         var switchTab1 = presentCoord.Tick(tab0State, 0.2f);
         Assert.Equal(AutomationActionKind.ClickPresentBoxTab, switchTab1.Kind);
         Assert.Equal(1, switchTab1.TargetIndex);
+    }
+
+    [Fact]
+    public void EncounterQuest_SweepFlow_ScrollsSelectsBestAndHandlesStackedPopupsWithoutDoubleSubmit()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+
+        // 1. From Home -> FooterExploration
+        var a1 = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterExploration, a1.Kind);
+
+        // 2. IdleExplorationTop has encounters & remaining count -> enters list
+        var a2 = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationTop,
+            RawSceneName: "IdleExploration",
+            HasGlobalFooter: true,
+            IdleExplorationTop: new IdleExplorationTopState(IsLoaded: true, EncounterCount: 3, RemainingChallengeCount: 2, IsEncounterListButtonClickable: true)), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickIdleExplorationEncounterEntry, a2.Kind);
+
+        // 3. List has best quest #2 offscreen -> scrolls first
+        var offscreenQuests = new[]
+        {
+            new EncounterQuestItemState(0, 10, 20, EncounterQuestCategory.Default, IsExpReward: false, PrimaryRewardAmount: 3, TotalRewardAmount: 3, CanSkip: true, IsTimeOver: false, IsChallengeButtonClickable: true),
+            new EncounterQuestItemState(1, 11, 21, EncounterQuestCategory.Default, IsExpReward: true, PrimaryRewardAmount: 2, TotalRewardAmount: 2, CanSkip: true, IsTimeOver: false, IsChallengeButtonClickable: true),
+            new EncounterQuestItemState(2, 12, 22, EncounterQuestCategory.Default, IsExpReward: true, PrimaryRewardAmount: 3, TotalRewardAmount: 3, CanSkip: true, IsTimeOver: false, IsChallengeButtonClickable: false)
+        };
+        var scrollAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            HasGlobalFooter: true,
+            EncounterQuestList: new EncounterQuestListState(IsLoaded: true, RemainingChallengeCount: 2, MaxChallengeCount: 6, Quests: offscreenQuests)), 0.2f);
+        Assert.Equal(AutomationActionKind.ScrollEncounterQuestIntoView, scrollAction.Kind);
+        Assert.Equal(2, scrollAction.TargetIndex);
+
+        // 4. Now #2 is clickable -> clicks Challenge #2
+        var visibleQuests = new[]
+        {
+            offscreenQuests[0],
+            offscreenQuests[1],
+            offscreenQuests[2] with { IsChallengeButtonClickable = true }
+        };
+        var challengeAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            HasGlobalFooter: true,
+            EncounterQuestList: new EncounterQuestListState(IsLoaded: true, RemainingChallengeCount: 2, MaxChallengeCount: 6, Quests: visibleQuests)), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickEncounterQuestChallenge, challengeAction.Kind);
+        Assert.Equal(2, challengeAction.TargetIndex);
+
+        // 5. ExplorationQuestDetail -> clicks Skip
+        var detailState = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.ExplorationQuestDetail,
+            TopPopupSkipButtonReady: true,
+            TopPopupHasConfirmButton: true,
+            TopPopupHasCancelButton: true);
+        Assert.Equal(AutomationActionKind.ClickTopPopupSkip, coordinator.Tick(detailState, 0.2f).Kind);
+
+        // 6. SimpleSkipConfirm -> clicks Confirm once, then waits for response (submit lock)
+        var skipConfirmState = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.SimpleSkipConfirm,
+            TopPopupHasConfirmButton: true,
+            TopPopupHasCancelButton: true);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(skipConfirmState, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(skipConfirmState, 0.2f).Kind);
+
+        // 7. SkipReward -> clicks Close twice (animation skip + dismiss)
+        var skipRewardState = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.SkipReward);
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(skipRewardState, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(skipRewardState, 0.2f).Kind);
+
+        // 8. Stacked SimpleSkipConfirm & ExplorationQuestDetail -> both cancelled cleanly without re-skipping
+        Assert.Equal(AutomationActionKind.ClickTopPopupCancel, coordinator.Tick(skipConfirmState, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupCancel, coordinator.Tick(detailState, 0.2f).Kind);
+
+        // 9. RemainingChallengeCount == 0 -> finishes EncounterQuest and returns Home
+        var exhaustedList = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            HasGlobalFooter: true,
+            EncounterQuestList: new EncounterQuestListState(IsLoaded: true, RemainingChallengeCount: 0, MaxChallengeCount: 6, Quests: visibleQuests)), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, exhaustedList.Kind);
+        Assert.Contains(TaskKind.EncounterQuest, coordinator.CompletedTasks);
+        Assert.Contains(coordinator.SummaryNotes, n => n.Contains("完成1次"));
+    }
+
+    [Fact]
+    public void EncounterQuest_WhenCannotSkip_FallsBackToManualBattle_WinContinuesAndLoseHalts()
+    {
+        // 1. Win path: uses BattleTimeoutSeconds and returns via Next button
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(encounterQuest: true, cooldown: 0.1f, stepTimeout: 5f, battleTimeout: 300f));
+
+        var detailNoSkip = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.ExplorationQuestDetail,
+            TopPopupSkipButtonReady: false,
+            TopPopupHasConfirmButton: true,
+            TopPopupHasCancelButton: true);
+
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(detailNoSkip, 0.2f).Kind);
+        // While transitioning into battle, does not re-click Confirm
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(detailNoSkip, 0.2f).Kind);
+
+        // In ExplorationBattle for 60s (> stepTimeout 5s, < battleTimeout 300s) -> stays Running
+        var battleState = new GameScreenState(
+            Scene: GameSceneKind.ExplorationBattle,
+            RawSceneName: "Exploration");
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(battleState, 60f).Kind);
+        Assert.Equal(AutomationRunStatus.Running, coordinator.Status);
+
+        // ExplorationResult Win with Next button not yet clickable -> waits
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.ExplorationResult,
+            RawSceneName: "ExplorationResult",
+            ExplorationResult: new ExplorationResultState(IsLoaded: true, Outcome: BattleOutcomeKind.Win, IsNextButtonClickable: false)), 0.2f).Kind);
+
+        // ExplorationResult Win with Next clickable -> clicks Next
+        var nextAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.ExplorationResult,
+            RawSceneName: "ExplorationResult",
+            ExplorationResult: new ExplorationResultState(IsLoaded: true, Outcome: BattleOutcomeKind.Win, IsNextButtonClickable: true)), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickExplorationResultNext, nextAction.Kind);
+
+        // Back to IdleExplorationTop with 0 encounters -> completes and heads Home
+        var afterResult = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationTop,
+            RawSceneName: "IdleExploration",
+            HasGlobalFooter: true,
+            IdleExplorationTop: new IdleExplorationTopState(IsLoaded: true, EncounterCount: 0, RemainingChallengeCount: 5, IsEncounterListButtonClickable: false)), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, afterResult.Kind);
+        Assert.Contains(coordinator.SummaryNotes, n => n.Contains("完成1次"));
+
+        // 2. Lose path: halts immediately without clicking Next
+        var loseCoord = new DailyRoutineCoordinator();
+        loseCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        var loseAction = loseCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.ExplorationResult,
+            RawSceneName: "ExplorationResult",
+            ExplorationResult: new ExplorationResultState(IsLoaded: true, Outcome: BattleOutcomeKind.Lose, IsNextButtonClickable: true)), 0.2f);
+        Assert.Equal(AutomationActionKind.None, loseAction.Kind);
+        Assert.Equal(AutomationRunStatus.Halted, loseCoord.Status);
+        Assert.Contains("失败", loseCoord.StatusMessage);
+    }
+
+    [Fact]
+    public void EncounterQuest_TopZeroChecks_NoticePopups_UsePurchaseGuard_AndRollbackOnFailure()
+    {
+        // 1. IdleExplorationTop RemainingChallengeCount == 0 skips immediately
+        var skipCoord = new DailyRoutineCoordinator();
+        skipCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        var skipAction = skipCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationTop,
+            RawSceneName: "IdleExploration",
+            HasGlobalFooter: true,
+            IdleExplorationTop: new IdleExplorationTopState(IsLoaded: true, EncounterCount: 12, RemainingChallengeCount: 0, IsEncounterListButtonClickable: true)), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, skipAction.Kind);
+        Assert.Contains(TaskKind.EncounterQuest, skipCoord.CompletedTasks);
+
+        // 2. Entry notice popups and text popups close cleanly without halting
+        var noticeCoord = new DailyRoutineCoordinator();
+        noticeCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, noticeCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationTop,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.ExplorationInfoNotice), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, noticeCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.EncounterNoticeText), 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Running, noticeCoord.Status);
+
+        // 3. UsePurchasePointPopup is strictly cancelled and finishes task safely
+        var purchaseGuardCoord = new DailyRoutineCoordinator();
+        purchaseGuardCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        var cancelPurchase = purchaseGuardCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.UsePurchasePoint,
+            TopPopupHasConfirmButton: true,
+            TopPopupHasCancelButton: true), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickTopPopupCancel, cancelPurchase.Kind);
+
+        var finishAfterGuard = purchaseGuardCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            HasGlobalFooter: true,
+            EncounterQuestList: new EncounterQuestListState(IsLoaded: true, RemainingChallengeCount: 1, MaxChallengeCount: 6, Quests: Array.Empty<EncounterQuestItemState>())), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, finishAfterGuard.Kind);
+        Assert.Contains(TaskKind.EncounterQuest, purchaseGuardCoord.CompletedTasks);
+        Assert.Contains(purchaseGuardCoord.SummaryNotes, n => n.Contains("付费恢复次数"));
+
+        // 4. NotifyActionExecutionFailed rolls back SimpleSkipConfirm submit lock and ResultNext count
+        var rollbackCoord = new DailyRoutineCoordinator();
+        rollbackCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        var skipConfirmState = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.SimpleSkipConfirm,
+            TopPopupHasConfirmButton: true);
+        var confirmAct = rollbackCoord.Tick(skipConfirmState, 0.2f);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, confirmAct.Kind);
+        Assert.Equal(AutomationActionKind.None, rollbackCoord.Tick(skipConfirmState, 0.2f).Kind);
+        rollbackCoord.NotifyActionExecutionFailed(confirmAct);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, rollbackCoord.Tick(skipConfirmState, 0.2f).Kind);
+
+        var resultWinState = new GameScreenState(
+            Scene: GameSceneKind.ExplorationResult,
+            RawSceneName: "ExplorationResult",
+            ExplorationResult: new ExplorationResultState(IsLoaded: true, Outcome: BattleOutcomeKind.Win, IsNextButtonClickable: true));
+        var nextAct = rollbackCoord.Tick(resultWinState, 0.2f);
+        Assert.Equal(AutomationActionKind.ClickExplorationResultNext, nextAct.Kind);
+        rollbackCoord.NotifyActionExecutionFailed(nextAct);
+        Assert.Equal(AutomationActionKind.ClickExplorationResultNext, rollbackCoord.Tick(resultWinState, 0.2f).Kind);
+    }
+
+    [Fact]
+    public void EncounterQuest_EquipmentDisassemblyResult_ClosesAndRetriesAttack_ResetsAfterBattle_AndHaltsIfAppearsAgain()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        coordinator.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+
+        var detailNoSkip = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.ExplorationQuestDetail,
+            TopPopupSkipButtonReady: false,
+            TopPopupHasConfirmButton: true,
+            TopPopupHasCancelButton: true);
+
+        // 1. Click Confirm -> pending battle transition
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(detailNoSkip, 0.2f).Kind);
+
+        // 2. MileageResultPopup appears (first animating, then close clickable) -> closes
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.EquipmentDisassemblyResult,
+            TopPopupCloseButtonClickable: false), 0.2f).Kind);
+
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.EquipmentDisassemblyResult,
+            TopPopupCloseButtonClickable: true), 0.2f).Kind);
+
+        // 3. MileageLevelUpPopup follows in same cycle -> closes without counting as retry
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.EquipmentMileageLevelUp,
+            TopPopupCloseButtonClickable: true), 0.2f).Kind);
+
+        // 4. Back on ExplorationQuestDetail -> lock cleared, retries ClickTopPopupConfirm
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(detailNoSkip, 0.2f).Kind);
+
+        // 5. Enters battle -> retry counter resets
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.ExplorationBattle,
+            RawSceneName: "Exploration"), 0.2f).Kind);
+
+        // 6. Next quest also triggers disassembly once -> allowed after battle reset!
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(detailNoSkip, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.EquipmentDisassemblyResult,
+            TopPopupCloseButtonClickable: true), 0.2f).Kind);
+
+        // 7. Retries Confirm again, but disassembly appears AGAIN without entering battle -> Halts!
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(detailNoSkip, 0.2f).Kind);
+        var haltAction = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.EquipmentDisassemblyResult,
+            TopPopupCloseButtonClickable: true), 0.2f);
+        Assert.Equal(AutomationActionKind.None, haltAction.Kind);
+        Assert.Equal(AutomationRunStatus.Halted, coordinator.Status);
+        Assert.Contains("再次出现", coordinator.StatusMessage);
+    }
+
+    [Fact]
+    public void EquipmentDisassemblyConfirm_NeverConfirms_CancelsOnceAndHaltsOnRepeat_AndWorksInDisaster()
+    {
+        // 1. ConfirmMaxEquipmentPopup / ConfirmAutoDisassemblyPopup cancels once on EncounterQuest, halts on repeat
+        var encCoord = new DailyRoutineCoordinator();
+        encCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+
+        var detailNoSkip = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.ExplorationQuestDetail,
+            TopPopupSkipButtonReady: false,
+            TopPopupHasConfirmButton: true);
+
+        var disConfirmState = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.EquipmentDisassemblyConfirm,
+            TopPopupHasConfirmButton: true,
+            TopPopupHasCancelButton: true);
+
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, encCoord.Tick(detailNoSkip, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupCancel, encCoord.Tick(disConfirmState, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, encCoord.Tick(detailNoSkip, 0.2f).Kind);
+
+        Assert.Equal(AutomationActionKind.None, encCoord.Tick(disConfirmState, 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Halted, encCoord.Status);
+        Assert.Contains("再次出现", encCoord.StatusMessage);
+
+        // 2. Same protection works in Disaster (both retry and halt on second popup, plus reset after SkipReward)
+        var disCoord = new DailyRoutineCoordinator();
+        disCoord.Start(SingleTask(disaster: true, cooldown: 0.1f));
+
+        var disasterDetail = new GameScreenState(
+            Scene: GameSceneKind.DisasterTop,
+            RawSceneName: "DisasterTop",
+            TopPopup: TopPopupKind.DisasterDetail,
+            TopPopupSkipButtonReady: true,
+            TopPopupHasConfirmButton: true,
+            TopPopupHasCancelButton: true);
+
+        var skipConfirm = new GameScreenState(
+            Scene: GameSceneKind.DisasterTop,
+            RawSceneName: "DisasterTop",
+            TopPopup: TopPopupKind.SimpleSkipConfirm,
+            TopPopupHasConfirmButton: true,
+            TopPopupHasCancelButton: true);
+
+        Assert.Equal(AutomationActionKind.ClickTopPopupSkip, disCoord.Tick(disasterDetail, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, disCoord.Tick(skipConfirm, 0.2f).Kind);
+
+        // First disassembly popup closes and clears skip submit lock
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, disCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.DisasterTop,
+            RawSceneName: "DisasterTop",
+            TopPopup: TopPopupKind.EquipmentDisassemblyResult,
+            TopPopupCloseButtonClickable: true), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, disCoord.Tick(skipConfirm, 0.2f).Kind);
+
+        // SkipReward resets retry counter
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, disCoord.Tick(new GameScreenState(
+            Scene: GameSceneKind.DisasterTop,
+            RawSceneName: "DisasterTop",
+            TopPopup: TopPopupKind.SkipReward), 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Running, disCoord.Status);
     }
 }
