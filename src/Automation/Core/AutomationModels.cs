@@ -3,6 +3,12 @@ using System.Collections.Generic;
 
 namespace IfYouGazeLongIntoAbyss3.Automation.Core;
 
+public enum TaskFlowKind
+{
+    DailyRoutine,
+    RewardClaim
+}
+
 public enum TaskKind
 {
     IdleRewards,

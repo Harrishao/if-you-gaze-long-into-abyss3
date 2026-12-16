@@ -19,6 +19,7 @@ public sealed class DailyRoutineCoordinator
     private readonly HashSet<int> _exhaustedPresentTabs = new();
 
     private RunOptions _options = new();
+    private TaskFlowKind? _currentFlow;
     private TaskKind? _currentTask;
     private bool _returningHomeAtEnd;
 
@@ -71,13 +72,23 @@ public sealed class DailyRoutineCoordinator
     private int _presentTab1Attempts;
 
     public AutomationRunStatus Status { get; private set; } = AutomationRunStatus.Idle;
+    public TaskFlowKind? CurrentFlow => Status == AutomationRunStatus.Running ? _currentFlow : null;
+    public TaskFlowKind? LastFlow => _currentFlow;
     public TaskKind? CurrentTask => _currentTask;
     public string StatusMessage { get; private set; } = "就绪";
     public IReadOnlyList<TaskKind> CompletedTasks => _completedTasks;
     public IReadOnlyList<string> SummaryNotes => _summaryNotes;
 
-    public void Start(RunOptions options)
+    public bool CanStartFlow(TaskFlowKind flow) =>
+        Enum.IsDefined(typeof(TaskFlowKind), flow) && Status != AutomationRunStatus.Running;
+
+    public bool TryStart(TaskFlowKind flow, RunOptions options)
     {
+        if (!Enum.IsDefined(typeof(TaskFlowKind), flow))
+        {
+            throw new ArgumentOutOfRangeException(nameof(flow), "Unknown task flow kind.");
+        }
+
         ArgumentNullException.ThrowIfNull(options);
         if (options.ActionCooldownSeconds < 0f)
         {
@@ -99,59 +110,78 @@ public sealed class DailyRoutineCoordinator
             throw new ArgumentOutOfRangeException(nameof(options), "MaxConsecutiveSameAction must be positive.");
         }
 
+        if (Status == AutomationRunStatus.Running)
+        {
+            return false;
+        }
+
         _options = options;
         ResetRuntimeState();
-
-        if (options.RunIdleRewards)
-        {
-            _pendingTasks.Enqueue(TaskKind.IdleRewards);
-        }
-
-        if (options.RunHomeGifts)
-        {
-            _pendingTasks.Enqueue(TaskKind.HomeGifts);
-        }
-
-        if (options.RunFreeGems)
-        {
-            _pendingTasks.Enqueue(TaskKind.FreeGems);
-        }
-
-        if (options.RunUnionRequest)
-        {
-            _pendingTasks.Enqueue(TaskKind.UnionRequest);
-        }
-
-        if (options.RunDisaster)
-        {
-            _pendingTasks.Enqueue(TaskKind.Disaster);
-        }
-
-        if (options.RunEncounterQuest)
-        {
-            _pendingTasks.Enqueue(TaskKind.EncounterQuest);
-        }
-
-        if (options.RunMission)
-        {
-            _pendingTasks.Enqueue(TaskKind.Mission);
-        }
-
-        if (options.RunPresentBox)
-        {
-            _pendingTasks.Enqueue(TaskKind.PresentBox);
-        }
+        _currentFlow = flow;
+        EnqueueFlowTasks(flow, options);
 
         if (_pendingTasks.Count == 0)
         {
             Status = AutomationRunStatus.Completed;
             StatusMessage = "未勾选任何任务";
-            return;
+            return true;
         }
 
         _currentTask = _pendingTasks.Dequeue();
         Status = AutomationRunStatus.Running;
-        StatusMessage = $"开始执行: {FormatTaskName(_currentTask.Value)}";
+        StatusMessage = $"开始执行({FormatFlowName(flow)}): {FormatTaskName(_currentTask.Value)}";
+        return true;
+    }
+
+    private void EnqueueFlowTasks(TaskFlowKind flow, RunOptions options)
+    {
+        if (flow == TaskFlowKind.DailyRoutine)
+        {
+            if (options.RunIdleRewards)
+            {
+                _pendingTasks.Enqueue(TaskKind.IdleRewards);
+            }
+
+            if (options.RunHomeGifts)
+            {
+                _pendingTasks.Enqueue(TaskKind.HomeGifts);
+            }
+
+            if (options.RunFreeGems)
+            {
+                _pendingTasks.Enqueue(TaskKind.FreeGems);
+            }
+
+            if (options.RunUnionRequest)
+            {
+                _pendingTasks.Enqueue(TaskKind.UnionRequest);
+            }
+
+            if (options.RunDisaster)
+            {
+                _pendingTasks.Enqueue(TaskKind.Disaster);
+            }
+
+            if (options.RunEncounterQuest)
+            {
+                _pendingTasks.Enqueue(TaskKind.EncounterQuest);
+            }
+
+            return;
+        }
+
+        if (flow == TaskFlowKind.RewardClaim)
+        {
+            if (options.RunMission)
+            {
+                _pendingTasks.Enqueue(TaskKind.Mission);
+            }
+
+            if (options.RunPresentBox)
+            {
+                _pendingTasks.Enqueue(TaskKind.PresentBox);
+            }
+        }
     }
 
     public void Stop(string? reason = null)
@@ -403,15 +433,16 @@ public sealed class DailyRoutineCoordinator
         if (state.Scene == GameSceneKind.Home)
         {
             Status = AutomationRunStatus.Completed;
-            StatusMessage = "日常清理已完成";
+            StatusMessage = $"{GetFlowDonePrefix()}已完成";
             return AutomationAction.Wait(StatusMessage);
         }
 
+        string returnPrefix = GetFlowReturnPrefix();
         return NavigateViaFooterOrHeaderBack(
             state,
             AutomationActionKind.ClickFooterHome,
-            footerDescription: "日常完成，返回主页",
-            backDescription: "日常完成，点击返回离开当前页",
+            footerDescription: $"{returnPrefix}，返回主页",
+            backDescription: $"{returnPrefix}，点击返回离开当前页",
             waitDescription: "等待导航栏以返回主页...");
     }
 
@@ -1547,8 +1578,8 @@ public sealed class DailyRoutineCoordinator
             _currentTask = null;
             _returningHomeAtEnd = true;
             StatusMessage = state.Scene == GameSceneKind.Home
-                ? "日常清理已完成"
-                : "日常完成，正在返回主页";
+                ? $"{GetFlowDonePrefix()}已完成"
+                : $"{GetFlowReturnPrefix()}，正在返回主页";
         }
     }
 
@@ -1624,6 +1655,7 @@ public sealed class DailyRoutineCoordinator
         _visitedFreeGemSubTabIndices.Clear();
         _exhaustedPresentTabs.Clear();
 
+        _currentFlow = null;
         _currentTask = null;
         _returningHomeAtEnd = false;
         _cooldownRemaining = 0f;
@@ -1748,7 +1780,7 @@ public sealed class DailyRoutineCoordinator
 
         return string.Create(
             CultureInfo.InvariantCulture,
-            $"{_currentTask}|{_returningHomeAtEnd}|{state.Scene}|{state.HasGlobalFooter}|{state.HasGlobalBackButton}|{state.HasHeaderAddGoldButton}|{state.TopPopup}|{state.TopPopupTypeName}|{state.TopPopupIsClosing}|{state.TopPopupHasConfirmButton}|{state.TopPopupHasCancelButton}|{state.TopPopupCloseButtonClickable}|{state.TopPopupDisasterIsSpecialBoss}|{state.TopPopupPaymentIsSafeFree}|{state.IdleRewardsBox}|{safeHomeGiftCount}|{state.HomeHasClearMission}|{state.HomePresentCount}|{state.HomeMissionButtonClickable}|{state.HomePresentBoxButtonClickable}|{state.QuestSelectUnionRemaining}|{state.QuestSelectDisasterRemaining}|{towers.Count}|{unionRemainingSum}|{unionReadyCount}|{safeDisasterSlotCount}|{state.PaymentShopLoaded}|{state.PaymentShopCurrentSubCategory}|{selectedSubTabIndex}|{safeFreeGemItemCount}|{unvisitedFreeSubTabCount}|{_freeGemClaimedCount}|{_freeGemPurchaseSubmitPending}|{_freeGemPurchaseJustCompleted}|{state.HomeMission?.IsLoaded}|{state.HomeMission?.UnreceivedCount}|{state.HomeMission?.IsBulkReceiveClickable}|{_missionReceiveSubmitPending}|{_missionClaimedAny}|{_missionExhausted}|{_missionPostReceiveSettleRemaining > 0f}|{state.PresentBox?.CurrentTabIndex}|{state.PresentBox?.IsBatchReceiveClickable}|{state.PresentBox?.IsEmpty}|{state.PresentBox?.DisplayedUnclaimedCount}|{state.PresentBox?.DeadlineTabClickable}|{state.PresentBox?.NonDeadlineTabClickable}|{_presentReceiveSubmitPending}|{_presentBoxDoneClosing}|{_presentClaimedAny}|{_exhaustedPresentTabs.Count}|{state.TopPopupSkipButtonReady}|{state.TopPopupSkipMaxReady}|{state.IsInputBlocked}|{state.DisasterTopHasPlayingAnimation}|{_unionSweptSinceOpen}|{_unionSkipSubmitPending}|{_disasterSweptSinceOpen}|{_disasterSkipSubmitPending}|{_disasterBattleTransitionPending}|{state.IdleExplorationTop?.IsLoaded}|{state.IdleExplorationTop?.EncounterCount}|{state.IdleExplorationTop?.RemainingChallengeCount}|{state.IdleExplorationTop?.IsEncounterListButtonClickable}|{state.EncounterQuestList?.IsLoaded}|{state.EncounterQuestList?.RemainingChallengeCount}|{state.EncounterQuestList?.Quests.Count}|{bestEncounter?.Index}|{bestEncounter?.TEncounterQuestId}|{bestEncounter?.IsChallengeButtonClickable}|{state.ExplorationResult?.IsLoaded}|{state.ExplorationResult?.Outcome}|{state.ExplorationResult?.IsNextButtonClickable}|{_encounterSweptSinceOpen}|{_encounterSkipSubmitPending}|{_encounterBattleTransitionPending}|{_encounterResultCounted}|{_encounterCompletedCount}|{_encounterExhausted}|{_disassemblyCycleActive}|{_disassemblyRetryCount}");
+            $"{_currentFlow}|{_currentTask}|{_returningHomeAtEnd}|{state.Scene}|{state.HasGlobalFooter}|{state.HasGlobalBackButton}|{state.HasHeaderAddGoldButton}|{state.TopPopup}|{state.TopPopupTypeName}|{state.TopPopupIsClosing}|{state.TopPopupHasConfirmButton}|{state.TopPopupHasCancelButton}|{state.TopPopupCloseButtonClickable}|{state.TopPopupDisasterIsSpecialBoss}|{state.TopPopupPaymentIsSafeFree}|{state.IdleRewardsBox}|{safeHomeGiftCount}|{state.HomeHasClearMission}|{state.HomePresentCount}|{state.HomeMissionButtonClickable}|{state.HomePresentBoxButtonClickable}|{state.QuestSelectUnionRemaining}|{state.QuestSelectDisasterRemaining}|{towers.Count}|{unionRemainingSum}|{unionReadyCount}|{safeDisasterSlotCount}|{state.PaymentShopLoaded}|{state.PaymentShopCurrentSubCategory}|{selectedSubTabIndex}|{safeFreeGemItemCount}|{unvisitedFreeSubTabCount}|{_freeGemClaimedCount}|{_freeGemPurchaseSubmitPending}|{_freeGemPurchaseJustCompleted}|{state.HomeMission?.IsLoaded}|{state.HomeMission?.UnreceivedCount}|{state.HomeMission?.IsBulkReceiveClickable}|{_missionReceiveSubmitPending}|{_missionClaimedAny}|{_missionExhausted}|{_missionPostReceiveSettleRemaining > 0f}|{state.PresentBox?.CurrentTabIndex}|{state.PresentBox?.IsBatchReceiveClickable}|{state.PresentBox?.IsEmpty}|{state.PresentBox?.DisplayedUnclaimedCount}|{state.PresentBox?.DeadlineTabClickable}|{state.PresentBox?.NonDeadlineTabClickable}|{_presentReceiveSubmitPending}|{_presentBoxDoneClosing}|{_presentClaimedAny}|{_exhaustedPresentTabs.Count}|{state.TopPopupSkipButtonReady}|{state.TopPopupSkipMaxReady}|{state.IsInputBlocked}|{state.DisasterTopHasPlayingAnimation}|{_unionSweptSinceOpen}|{_unionSkipSubmitPending}|{_disasterSweptSinceOpen}|{_disasterSkipSubmitPending}|{_disasterBattleTransitionPending}|{state.IdleExplorationTop?.IsLoaded}|{state.IdleExplorationTop?.EncounterCount}|{state.IdleExplorationTop?.RemainingChallengeCount}|{state.IdleExplorationTop?.IsEncounterListButtonClickable}|{state.EncounterQuestList?.IsLoaded}|{state.EncounterQuestList?.RemainingChallengeCount}|{state.EncounterQuestList?.Quests.Count}|{bestEncounter?.Index}|{bestEncounter?.TEncounterQuestId}|{bestEncounter?.IsChallengeButtonClickable}|{state.ExplorationResult?.IsLoaded}|{state.ExplorationResult?.Outcome}|{state.ExplorationResult?.IsNextButtonClickable}|{_encounterSweptSinceOpen}|{_encounterSkipSubmitPending}|{_encounterBattleTransitionPending}|{_encounterResultCounted}|{_encounterCompletedCount}|{_encounterExhausted}|{_disassemblyCycleActive}|{_disassemblyRetryCount}");
     }
 
     private static bool IsRewardPopup(TopPopupKind kind) =>
@@ -1757,6 +1789,19 @@ public sealed class DailyRoutineCoordinator
             or TopPopupKind.ClearReward
             or TopPopupKind.SkipReward
             or TopPopupKind.PlayerLvUp;
+
+    private string GetFlowDonePrefix() =>
+        _currentFlow == TaskFlowKind.RewardClaim ? "奖励领取" : "日常清理";
+
+    private string GetFlowReturnPrefix() =>
+        _currentFlow == TaskFlowKind.RewardClaim ? "奖励领取完成" : "日常完成";
+
+    public static string FormatFlowName(TaskFlowKind flow) => flow switch
+    {
+        TaskFlowKind.DailyRoutine => "做日常",
+        TaskFlowKind.RewardClaim => "领奖励",
+        _ => flow.ToString()
+    };
 
     public static string FormatTaskName(TaskKind kind) => kind switch
     {

@@ -15,6 +15,7 @@ public class Behaviour : MonoBehaviour
     private readonly PopupAutoDismissController _popupAutoDismiss = new();
 
     private bool _isPanelVisible = true;
+    private bool _isPanelCollapsed;
     private float _toastTimer;
     private string _toastText = string.Empty;
     private bool _toastStatus;
@@ -24,18 +25,23 @@ public class Behaviour : MonoBehaviour
     private GUIStyle? _panelBorderStyle;
     private GUIStyle? _panelBoxStyle;
     private GUIStyle? _panelHeaderStyle;
+    private GUIStyle? _sectionHeaderStyle;
     private GUIStyle? _panelTextStyle;
-    private GUIStyle? _hideButtonStyle;
+    private GUIStyle? _collapseButtonStyle;
     private GUIStyle? _toggleRowOffStyle;
     private GUIStyle? _toggleRowOnStyle;
     private GUIStyle? _toggleTextOffStyle;
     private GUIStyle? _toggleTextOnStyle;
     private GUIStyle? _panelPrimaryButtonStyle;
+    private GUIStyle? _panelRewardButtonStyle;
     private GUIStyle? _panelStopButtonStyle;
+    private GUIStyle? _panelDisabledButtonStyle;
 
     private Texture2D? _dividerTexture;
     private Texture2D? _checkboxUncheckedTexture;
     private Texture2D? _checkboxCheckedTexture;
+    private Texture2D? _arrowExpandedTexture;
+    private Texture2D? _arrowCollapsedTexture;
     private readonly List<Texture2D> _ownedTextures = new();
 
     // IL2CPP 构造函数
@@ -62,19 +68,24 @@ public class Behaviour : MonoBehaviour
         _dividerTexture = null;
         _checkboxUncheckedTexture = null;
         _checkboxCheckedTexture = null;
+        _arrowExpandedTexture = null;
+        _arrowCollapsedTexture = null;
         _toastBoxStyle = null;
         _toastTextStyle = null;
         _panelBorderStyle = null;
         _panelBoxStyle = null;
         _panelHeaderStyle = null;
+        _sectionHeaderStyle = null;
         _panelTextStyle = null;
-        _hideButtonStyle = null;
+        _collapseButtonStyle = null;
         _toggleRowOffStyle = null;
         _toggleRowOnStyle = null;
         _toggleTextOffStyle = null;
         _toggleTextOnStyle = null;
         _panelPrimaryButtonStyle = null;
+        _panelRewardButtonStyle = null;
         _panelStopButtonStyle = null;
+        _panelDisabledButtonStyle = null;
     }
 
     private void Update()
@@ -180,12 +191,26 @@ public class Behaviour : MonoBehaviour
         const float panelW = 304f;
         const float pad = 12f;
         const float innerW = panelW - pad * 2f;
+        const float headerHeight = 24f;
+        const float collapsedPanelH = 12f + headerHeight + 12f;
+        const float sectionTitleHeight = 16f;
+        const float toggleRowStep = 28f;
+        const float buttonHeight = 32f;
+        const float statusHeight = 82f;
+        const float summaryHeight = 66f;
 
         string summaryText = BuildSummaryDisplay();
         bool hasSummary = !string.IsNullOrEmpty(summaryText);
-        const float statusHeight = 76f;
-        const float summaryHeight = 66f;
-        float panelH = 380f + statusHeight + (hasSummary ? 4f + summaryHeight : 0f) + 12f;
+        float bodyHeight =
+            30f + 8f +
+            sectionTitleHeight + 2f + 6f * toggleRowStep + 2f + buttonHeight + 6f + 8f +
+            sectionTitleHeight + 2f + 2f * toggleRowStep + 2f + buttonHeight + 6f + 8f +
+            30f + 8f +
+            statusHeight +
+            (hasSummary ? 4f + summaryHeight : 0f);
+        float panelH = _isPanelCollapsed
+            ? collapsedPanelH
+            : 12f + bodyHeight + 12f;
 
         GUI.Box(new Rect(panelX - 1f, panelY - 1f, panelW + 2f, panelH + 2f), GUIContent.none, _panelBorderStyle!);
         GUI.Box(new Rect(panelX, panelY, panelW, panelH), GUIContent.none, _panelBoxStyle!);
@@ -193,55 +218,85 @@ public class Behaviour : MonoBehaviour
         float x = panelX + pad;
         float y = panelY + 12f;
 
+        const float arrowBtnW = 23f;
+        const float arrowBtnH = 23f;
+        string headerTitle = _isPanelCollapsed && _coordinator.Status == AutomationRunStatus.Running
+            ? $"当你凝视深渊时... [{(_coordinator.CurrentFlow == TaskFlowKind.RewardClaim ? "领奖中" : "日常中")}]"
+            : "当你凝视深渊时...";
+
         GUI.Label(
-            new Rect(x, y, innerW - 68f, 24f),
-            new GUIContent("当你凝视深渊时..."),
+            new Rect(x, y, innerW - arrowBtnW - 6f, headerHeight),
+            new GUIContent(headerTitle),
             _panelHeaderStyle!);
 
-        if (GUI.Button(new Rect(x + innerW - 62f, y + 1f, 62f, 22f), new GUIContent("隐藏"), _hideButtonStyle!))
+        var arrowBtnRect = new Rect(x + innerW - arrowBtnW, y, arrowBtnW, arrowBtnH);
+        if (GUI.Button(arrowBtnRect, GUIContent.none, _collapseButtonStyle!))
         {
-            _isPanelVisible = false;
+            _isPanelCollapsed = !_isPanelCollapsed;
+        }
+
+        const float arrowIconSize = 15f;
+        var arrowIconRect = new Rect(
+            arrowBtnRect.x + (arrowBtnRect.width - arrowIconSize) * 0.5f,
+            arrowBtnRect.y + (arrowBtnRect.height - arrowIconSize) * 0.5f,
+            arrowIconSize,
+            arrowIconSize);
+        GUI.DrawTexture(arrowIconRect, _isPanelCollapsed ? _arrowCollapsedTexture! : _arrowExpandedTexture!);
+
+        if (_isPanelCollapsed)
+        {
+            return;
         }
 
         y += 30f;
         GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
         y += 8f;
+
+        GUI.Label(new Rect(x, y, innerW, sectionTitleHeight), new GUIContent("日常任务流"), _sectionHeaderStyle!);
+        y += sectionTitleHeight + 2f;
 
         DrawTaskToggle(x, y, innerW, "挂机箱", PluginConfig.EnableIdleRewards);
-        y += 30f;
+        y += toggleRowStep;
         DrawTaskToggle(x, y, innerW, "送礼小人", PluginConfig.EnableHomeGifts);
-        y += 30f;
+        y += toggleRowStep;
         DrawTaskToggle(x, y, innerW, "每日免费钻", PluginConfig.EnableFreeGems);
-        y += 30f;
+        y += toggleRowStep;
         DrawTaskToggle(x, y, innerW, "势力塔", PluginConfig.EnableUnionRequest);
-        y += 30f;
+        y += toggleRowStep;
         DrawTaskToggle(x, y, innerW, "灾厄", PluginConfig.EnableDisaster);
-        y += 30f;
+        y += toggleRowStep;
         DrawTaskToggle(x, y, innerW, "探索遭遇", PluginConfig.EnableEncounterQuest);
-        y += 30f;
-        DrawTaskToggle(x, y, innerW, "任务奖励", PluginConfig.EnableMission);
-        y += 30f;
-        DrawTaskToggle(x, y, innerW, "邮箱奖励", PluginConfig.EnablePresentBox);
-        y += 34f;
+        y += toggleRowStep + 2f;
 
-        bool isRunning = _coordinator.Status == AutomationRunStatus.Running;
-        string primaryLabel = isRunning ? "停止运行" : "开始运行";
-        GUIStyle primaryStyle = isRunning ? _panelStopButtonStyle! : _panelPrimaryButtonStyle!;
-
-        if (GUI.Button(new Rect(x, y, innerW, 34f), new GUIContent(primaryLabel), primaryStyle))
-        {
-            ToggleRoutineExecution();
-        }
-
-        y += 40f;
-        GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
-        y += 6f;
-
-        DrawTaskToggle(x, y, innerW, "自动关弹窗（常驻）", PluginConfig.EnableAutoDismissPopups);
-        y += 32f;
+        DrawFlowButton(x, y, innerW, buttonHeight, TaskFlowKind.DailyRoutine);
+        y += buttonHeight + 6f;
 
         GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
         y += 8f;
+
+        GUI.Label(new Rect(x, y, innerW, sectionTitleHeight), new GUIContent("领奖励任务流"), _sectionHeaderStyle!);
+        y += sectionTitleHeight + 2f;
+
+        DrawTaskToggle(x, y, innerW, "任务奖励", PluginConfig.EnableMission);
+        y += toggleRowStep;
+        DrawTaskToggle(x, y, innerW, "邮箱奖励", PluginConfig.EnablePresentBox);
+        y += toggleRowStep + 2f;
+
+        DrawFlowButton(x, y, innerW, buttonHeight, TaskFlowKind.RewardClaim);
+        y += buttonHeight + 6f;
+
+        GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
+        y += 8f;
+
+        DrawTaskToggle(x, y, innerW, "自动关弹窗（常驻）", PluginConfig.EnableAutoDismissPopups);
+        y += 30f;
+
+        GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
+        y += 8f;
+
+        string flowLabel = _coordinator.LastFlow.HasValue
+            ? DailyRoutineCoordinator.FormatFlowName(_coordinator.LastFlow.Value)
+            : "-";
 
         string taskLabel = _coordinator.CurrentTask.HasValue
             ? DailyRoutineCoordinator.FormatTaskName(_coordinator.CurrentTask.Value)
@@ -252,7 +307,7 @@ public class Behaviour : MonoBehaviour
             : "弹窗助手: 已关闭";
 
         string statusBlock =
-            $"状态: {FormatRunStatus(_coordinator.Status)} | 当前: {taskLabel}\n" +
+            $"流程: {flowLabel} | 状态: {FormatRunStatus(_coordinator.Status)} | 当前: {taskLabel}\n" +
             $"说明: {_coordinator.StatusMessage}\n" +
             autoDismissLine;
 
@@ -266,10 +321,48 @@ public class Behaviour : MonoBehaviour
     }
 
     [HideFromIl2Cpp]
+    private void DrawFlowButton(float x, float y, float width, float height, TaskFlowKind flow)
+    {
+        bool isAnyRunning = _coordinator.Status == AutomationRunStatus.Running;
+        bool isThisFlowRunning = isAnyRunning && _coordinator.CurrentFlow == flow;
+        bool isBlockedByOtherFlow = isAnyRunning && _coordinator.CurrentFlow != flow;
+
+        string label;
+        GUIStyle style;
+        if (isThisFlowRunning)
+        {
+            label = flow == TaskFlowKind.RewardClaim ? "停止运行" : "停止运行";
+            style = _panelStopButtonStyle!;
+        }
+        else if (isBlockedByOtherFlow)
+        {
+            label = flow == TaskFlowKind.RewardClaim
+                ? "开始领奖励 (清日常运行中)"
+                : "开始清日常 (领奖励运行中)";
+            style = _panelDisabledButtonStyle!;
+        }
+        else
+        {
+            label = flow == TaskFlowKind.RewardClaim ? "开始运行" : "开始运行";
+            style = flow == TaskFlowKind.RewardClaim ? _panelRewardButtonStyle! : _panelPrimaryButtonStyle!;
+        }
+
+        bool prevEnabled = GUI.enabled;
+        GUI.enabled = !isBlockedByOtherFlow;
+        bool clicked = GUI.Button(new Rect(x, y, width, height), new GUIContent(label), style);
+        GUI.enabled = prevEnabled;
+
+        if (clicked && !isBlockedByOtherFlow)
+        {
+            HandleFlowButtonClicked(flow);
+        }
+    }
+
+    [HideFromIl2Cpp]
     private void DrawTaskToggle(float x, float y, float width, string title, ConfigEntry<bool> entry)
     {
         bool isChecked = entry.Value;
-        var rowRect = new Rect(x, y, width, 26f);
+        var rowRect = new Rect(x, y, width, 25f);
         GUIStyle rowStyle = isChecked ? _toggleRowOnStyle! : _toggleRowOffStyle!;
 
         if (GUI.Button(rowRect, GUIContent.none, rowStyle))
@@ -307,13 +400,26 @@ public class Behaviour : MonoBehaviour
     }
 
     [HideFromIl2Cpp]
-    private void ToggleRoutineExecution()
+    private void HandleFlowButtonClicked(TaskFlowKind flow)
     {
+        string flowName = DailyRoutineCoordinator.FormatFlowName(flow);
+
         if (_coordinator.Status == AutomationRunStatus.Running)
         {
-            _coordinator.Stop("已手动停止");
-            Plugin.Log.LogInfo("[Automation] Routine stopped by user.");
-            ShowToast("已停止自动清日常", false);
+            if (_coordinator.CurrentFlow == flow)
+            {
+                _coordinator.Stop("已手动停止");
+                Plugin.Log.LogInfo($"[Automation] {flowName} stopped by user.");
+                ShowToast($"已停止{flowName}", false);
+            }
+            else
+            {
+                string activeName = _coordinator.CurrentFlow.HasValue
+                    ? DailyRoutineCoordinator.FormatFlowName(_coordinator.CurrentFlow.Value)
+                    : "其他任务流";
+                ShowToast($"{activeName}运行中，已阻塞{flowName}", false);
+            }
+
             return;
         }
 
@@ -330,8 +436,13 @@ public class Behaviour : MonoBehaviour
             StepTimeoutSeconds: Mathf.Max(5f, PluginConfig.StepTimeoutSeconds.Value),
             BattleTimeoutSeconds: Mathf.Max(30f, PluginConfig.BattleTimeoutSeconds.Value));
 
-        _coordinator.Start(options);
-        Plugin.Log.LogInfo($"[Automation] Routine started: Status={_coordinator.Status}, Msg={_coordinator.StatusMessage}");
+        if (!_coordinator.TryStart(flow, options))
+        {
+            ShowToast("当前有任务流正在运行，无法启动", false);
+            return;
+        }
+
+        Plugin.Log.LogInfo($"[Automation] Flow {flow} started: Status={_coordinator.Status}, Msg={_coordinator.StatusMessage}");
 
         if (_coordinator.Status == AutomationRunStatus.Completed)
         {
@@ -339,7 +450,7 @@ public class Behaviour : MonoBehaviour
         }
         else
         {
-            ShowToast("开始自动收菜", true);
+            ShowToast(flow == TaskFlowKind.RewardClaim ? "开始一键领奖励" : "开始自动做日常", true);
         }
     }
 
@@ -347,14 +458,18 @@ public class Behaviour : MonoBehaviour
     private void OnRoutineFinished(AutomationRunStatus finalStatus)
     {
         string notes = string.Join(" | ", _coordinator.SummaryNotes);
+        string flowName = _coordinator.LastFlow.HasValue
+            ? DailyRoutineCoordinator.FormatFlowName(_coordinator.LastFlow.Value)
+            : "自动化任务";
+
         if (finalStatus == AutomationRunStatus.Completed)
         {
-            Plugin.Log.LogInfo($"[Automation] Completed: {_coordinator.StatusMessage}. Notes: {notes}");
-            ShowToast("自动收菜已完成", true);
+            Plugin.Log.LogInfo($"[Automation] {flowName} completed: {_coordinator.StatusMessage}. Notes: {notes}");
+            ShowToast($"{flowName}已完成", true);
         }
         else if (finalStatus == AutomationRunStatus.Halted)
         {
-            Plugin.Log.LogWarning($"[Automation] Halted: {_coordinator.StatusMessage}. Notes: {notes}");
+            Plugin.Log.LogWarning($"[Automation] {flowName} halted: {_coordinator.StatusMessage}. Notes: {notes}");
             ShowToast($"已安全暂停: {_coordinator.StatusMessage}", false);
         }
     }
@@ -444,6 +559,17 @@ public class Behaviour : MonoBehaviour
             };
         }
 
+        if (_sectionHeaderStyle == null)
+        {
+            _sectionHeaderStyle = new GUIStyle
+            {
+                alignment = TextAnchor.MiddleLeft,
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                normal = { textColor = new Color(0.64f, 0.74f, 0.86f, 1f) }
+            };
+        }
+
         if (_panelTextStyle == null)
         {
             _panelTextStyle = new GUIStyle
@@ -455,7 +581,7 @@ public class Behaviour : MonoBehaviour
             };
         }
 
-        _hideButtonStyle ??= CreateButtonStyle(
+        _collapseButtonStyle ??= CreateButtonStyle(
             normalBg: new Color(0.18f, 0.22f, 0.28f, 0.92f),
             hoverBg: new Color(0.24f, 0.30f, 0.38f, 0.98f),
             activeBg: new Color(0.14f, 0.17f, 0.22f, 1f),
@@ -464,6 +590,18 @@ public class Behaviour : MonoBehaviour
             activeText: new Color(0.82f, 0.86f, 0.90f, 1f),
             fontSize: 12,
             fontStyle: FontStyle.Normal);
+
+        if (_arrowExpandedTexture == null)
+        {
+            _arrowExpandedTexture = CreateArrowTexture(expanded: true);
+            _ownedTextures.Add(_arrowExpandedTexture);
+        }
+
+        if (_arrowCollapsedTexture == null)
+        {
+            _arrowCollapsedTexture = CreateArrowTexture(expanded: false);
+            _ownedTextures.Add(_arrowCollapsedTexture);
+        }
 
         if (_toggleRowOffStyle == null || _toggleRowOnStyle == null)
         {
@@ -519,6 +657,16 @@ public class Behaviour : MonoBehaviour
             fontSize: 13,
             fontStyle: FontStyle.Bold);
 
+        _panelRewardButtonStyle ??= CreateButtonStyle(
+            normalBg: new Color(0.17f, 0.40f, 0.66f, 0.95f),
+            hoverBg: new Color(0.22f, 0.49f, 0.78f, 0.98f),
+            activeBg: new Color(0.13f, 0.32f, 0.54f, 1f),
+            normalText: Color.white,
+            hoverText: Color.white,
+            activeText: new Color(0.88f, 0.93f, 0.98f, 1f),
+            fontSize: 13,
+            fontStyle: FontStyle.Bold);
+
         _panelStopButtonStyle ??= CreateButtonStyle(
             normalBg: new Color(0.62f, 0.20f, 0.20f, 0.95f),
             hoverBg: new Color(0.72f, 0.24f, 0.24f, 0.98f),
@@ -528,6 +676,16 @@ public class Behaviour : MonoBehaviour
             activeText: new Color(0.95f, 0.88f, 0.88f, 1f),
             fontSize: 13,
             fontStyle: FontStyle.Bold);
+
+        _panelDisabledButtonStyle ??= CreateButtonStyle(
+            normalBg: new Color(0.14f, 0.17f, 0.21f, 0.72f),
+            hoverBg: new Color(0.14f, 0.17f, 0.21f, 0.72f),
+            activeBg: new Color(0.14f, 0.17f, 0.21f, 0.72f),
+            normalText: new Color(0.50f, 0.56f, 0.63f, 1f),
+            hoverText: new Color(0.50f, 0.56f, 0.63f, 1f),
+            activeText: new Color(0.50f, 0.56f, 0.63f, 1f),
+            fontSize: 12,
+            fontStyle: FontStyle.Normal);
     }
 
     [HideFromIl2Cpp]
@@ -554,6 +712,35 @@ public class Behaviour : MonoBehaviour
     {
         Texture2D tex = CreateSolidTexture(color);
         _ownedTextures.Add(tex);
+        return tex;
+    }
+
+    [HideFromIl2Cpp]
+    private static Texture2D CreateArrowTexture(bool expanded)
+    {
+        const int size = 15;
+        var tex = new Texture2D(size, size)
+        {
+            hideFlags = HideFlags.HideAndDontSave,
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        var transparent = new Color(0f, 0f, 0f, 0f);
+        var arrowColor = new Color(0.90f, 0.94f, 0.98f, 1f);
+
+        for (int py = 0; py < size; py++)
+        {
+            for (int px = 0; px < size; px++)
+            {
+                bool filled = expanded
+                    ? py >= 5 && py <= 9 && px >= 3 + (9 - py) && px <= 11 - (9 - py)
+                    : px >= 5 && px <= 9 && py >= 3 + (px - 5) && py <= 11 - (px - 5);
+                tex.SetPixel(px, py, filled ? arrowColor : transparent);
+            }
+        }
+
+        tex.Apply();
         return tex;
     }
 

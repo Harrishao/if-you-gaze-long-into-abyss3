@@ -33,15 +33,36 @@ public class DailyRoutineCoordinatorTests
             BattleTimeoutSeconds: battleTimeout,
             MaxConsecutiveSameAction: maxSameAction);
 
+    private static bool StartDaily(
+        DailyRoutineCoordinator coordinator,
+        RunOptions options) =>
+        coordinator.TryStart(TaskFlowKind.DailyRoutine, options);
+
+    private static bool StartRewards(
+        DailyRoutineCoordinator coordinator,
+        RunOptions options) =>
+        coordinator.TryStart(TaskFlowKind.RewardClaim, options);
+
     [Fact]
     public void Start_WithNoEnabledTasks_CompletesImmediately()
     {
-        var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask());
+        var dailyCoord = new DailyRoutineCoordinator();
+        Assert.True(dailyCoord.TryStart(TaskFlowKind.DailyRoutine, SingleTask(mission: true, presentBox: true)));
 
-        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
-        Assert.Equal("未勾选任何任务", coordinator.StatusMessage);
-        Assert.Null(coordinator.CurrentTask);
+        Assert.Equal(AutomationRunStatus.Completed, dailyCoord.Status);
+        Assert.Equal("未勾选任何任务", dailyCoord.StatusMessage);
+        Assert.Null(dailyCoord.CurrentTask);
+        Assert.Null(dailyCoord.CurrentFlow);
+        Assert.True(dailyCoord.CanStartFlow(TaskFlowKind.DailyRoutine));
+        Assert.True(dailyCoord.CanStartFlow(TaskFlowKind.RewardClaim));
+
+        var rewardCoord = new DailyRoutineCoordinator();
+        Assert.True(rewardCoord.TryStart(TaskFlowKind.RewardClaim, SingleTask(idle: true, home: true, freeGems: true, union: true, disaster: true, encounterQuest: true)));
+
+        Assert.Equal(AutomationRunStatus.Completed, rewardCoord.Status);
+        Assert.Equal("未勾选任何任务", rewardCoord.StatusMessage);
+        Assert.Null(rewardCoord.CurrentTask);
+        Assert.Null(rewardCoord.CurrentFlow);
     }
 
     [Fact]
@@ -49,18 +70,19 @@ public class DailyRoutineCoordinatorTests
     {
         var coordinator = new DailyRoutineCoordinator();
 
-        Assert.Throws<ArgumentNullException>(() => coordinator.Start(null!));
-        Assert.Throws<ArgumentOutOfRangeException>(() => coordinator.Start(SingleTask(idle: true, cooldown: -0.1f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => coordinator.Start(SingleTask(idle: true, stepTimeout: 0f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => coordinator.Start(SingleTask(idle: true, battleTimeout: 0f)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => coordinator.Start(SingleTask(idle: true, maxSameAction: 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => coordinator.TryStart((TaskFlowKind)999, SingleTask(idle: true)));
+        Assert.Throws<ArgumentNullException>(() => coordinator.TryStart(TaskFlowKind.DailyRoutine, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => coordinator.TryStart(TaskFlowKind.DailyRoutine, SingleTask(idle: true, cooldown: -0.1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => coordinator.TryStart(TaskFlowKind.DailyRoutine, SingleTask(idle: true, stepTimeout: 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => coordinator.TryStart(TaskFlowKind.DailyRoutine, SingleTask(idle: true, battleTimeout: 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => coordinator.TryStart(TaskFlowKind.DailyRoutine, SingleTask(idle: true, maxSameAction: 0)));
     }
 
     [Fact]
     public void Tick_RespectsActionCooldownBetweenEmittedActions()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(idle: true, cooldown: 0.65f));
+        Assert.True(StartDaily(coordinator, SingleTask(idle: true, cooldown: 0.65f)));
 
         var homeState = new GameScreenState(
             Scene: GameSceneKind.Home,
@@ -82,7 +104,7 @@ public class DailyRoutineCoordinatorTests
     public void Tick_WhenInputBlocked_SuppressesActionsAndHaltsAfterStepTimeout()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(idle: true, cooldown: 0.5f, stepTimeout: 5f));
+        Assert.True(StartDaily(coordinator, SingleTask(idle: true, cooldown: 0.5f, stepTimeout: 5f)));
 
         var blockedState = new GameScreenState(
             Scene: GameSceneKind.Home,
@@ -105,7 +127,7 @@ public class DailyRoutineCoordinatorTests
     public void Tick_WhenUnknownPopupDetected_HaltsImmediatelyWithPopupTypeName()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(idle: true));
+        Assert.True(StartDaily(coordinator, SingleTask(idle: true)));
 
         var unknownPopupState = new GameScreenState(
             Scene: GameSceneKind.Home,
@@ -125,7 +147,7 @@ public class DailyRoutineCoordinatorTests
     public void Tick_WhenSameActionExceedsMaxStreakWithoutStateChange_HaltsSafely()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(idle: true, cooldown: 0.1f, stepTimeout: 100f, maxSameAction: 2));
+        Assert.True(StartDaily(coordinator, SingleTask(idle: true, cooldown: 0.1f, stepTimeout: 100f, maxSameAction: 2)));
 
         var stuckHome = new GameScreenState(
             Scene: GameSceneKind.Home,
@@ -146,7 +168,7 @@ public class DailyRoutineCoordinatorTests
     public void IdleRewards_SkipsEmptyBoxAndReturnsToHomeCompletion()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(idle: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(idle: true, cooldown: 0.1f)));
 
         // Starts on QuestSelect, navigates back to Home first
         var questSelect = new GameScreenState(
@@ -172,7 +194,7 @@ public class DailyRoutineCoordinatorTests
     public void IdleRewards_ClaimsAndClosesTwoStepRewardPopup()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(idle: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(idle: true, cooldown: 0.1f)));
 
         var claimable = new GameScreenState(
             Scene: GameSceneKind.Home,
@@ -205,7 +227,7 @@ public class DailyRoutineCoordinatorTests
     public void HomeGifts_TriggersOnlyDailyNormalAndDailyLove_IgnoresLimitedEventAndVisitorDelegate()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(home: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(home: true, cooldown: 0.1f)));
 
         var candidates = new[]
         {
@@ -256,7 +278,7 @@ public class DailyRoutineCoordinatorTests
     public void UnionRequest_SweepsAllOpenTowersAndSkipsClosedOrUnskippableOnes()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(union: true, cooldown: 0.1f)));
 
         // Start on Home -> click QuestSelect
         Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, coordinator.Tick(
@@ -347,7 +369,7 @@ public class DailyRoutineCoordinatorTests
     public void UnionRequest_SkipsWhenQuestSelectShowsZeroRemaining()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(union: true, cooldown: 0.1f)));
 
         var action = coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.QuestSelect,
@@ -363,7 +385,7 @@ public class DailyRoutineCoordinatorTests
     public void Disaster_NeverTouchesSpecialBoss_HandlesFirstClearBattleThenSweepsRemaining()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(disaster: true, cooldown: 0.1f, stepTimeout: 10f, battleTimeout: 300f));
+        Assert.True(StartDaily(coordinator, SingleTask(disaster: true, cooldown: 0.1f, stepTimeout: 10f, battleTimeout: 300f)));
 
         // QuestSelect -> DisasterTop
         Assert.Equal(AutomationActionKind.ClickQuestSelectDisaster, coordinator.Tick(new GameScreenState(
@@ -445,7 +467,7 @@ public class DailyRoutineCoordinatorTests
     public void Disaster_AbortsAndBlocksSlotIfDetailPopupIsSpecialBoss()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(disaster: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(disaster: true, cooldown: 0.1f)));
 
         var slot = new[]
         {
@@ -469,7 +491,7 @@ public class DailyRoutineCoordinatorTests
     public void Disaster_UnexpectedConfirmNoteButton2_HaltsSafely()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(disaster: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(disaster: true, cooldown: 0.1f)));
 
         var action = coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.DisasterTop,
@@ -486,7 +508,7 @@ public class DailyRoutineCoordinatorTests
     public void Stop_TransitionsToStoppedAndSubsequentTicksEmitNothing()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(idle: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(idle: true, cooldown: 0.1f)));
 
         coordinator.Stop("用户中止");
 
@@ -508,7 +530,7 @@ public class DailyRoutineCoordinatorTests
     public void HomeGifts_RecoversIfRewardPopupDoesNotAppearWithinWaitWindow()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(home: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(home: true, cooldown: 0.1f)));
 
         var candidates = new[]
         {
@@ -538,7 +560,7 @@ public class DailyRoutineCoordinatorTests
     public void FullMvp1Sequence_ExecutesTasksInOrderAndReturnsHome()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(new RunOptions(
+        Assert.True(StartDaily(coordinator, new RunOptions(
             RunIdleRewards: true,
             RunHomeGifts: true,
             RunFreeGems: false,
@@ -547,7 +569,7 @@ public class DailyRoutineCoordinatorTests
             RunEncounterQuest: false,
             RunMission: false,
             RunPresentBox: false,
-            ActionCooldownSeconds: 0.1f));
+            ActionCooldownSeconds: 0.1f)));
 
         Assert.Equal(TaskKind.IdleRewards, coordinator.CurrentTask);
 
@@ -587,7 +609,7 @@ public class DailyRoutineCoordinatorTests
     public void UnionRequest_PostSweepStackedConfirmPopup_DoesNotReClickConfirmOrMax()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(union: true, cooldown: 0.1f)));
 
         var towers = new[]
         {
@@ -621,7 +643,7 @@ public class DailyRoutineCoordinatorTests
     public void Disaster_PostSweepStackedConfirmPopup_DoesNotReClickConfirm()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(disaster: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(disaster: true, cooldown: 0.1f)));
 
         var slots = new[]
         {
@@ -650,7 +672,7 @@ public class DailyRoutineCoordinatorTests
     public void Disaster_AfterConfirmNoteButton2_WaitsInsteadOfDoubleClickingAttack()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(disaster: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(disaster: true, cooldown: 0.1f)));
 
         var slots = new[]
         {
@@ -676,7 +698,7 @@ public class DailyRoutineCoordinatorTests
     public void HomeGifts_HoldsTransitionUpToFourSecondsAndRollsBackOnExecutionFailure()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(home: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(home: true, cooldown: 0.1f)));
 
         var candidates = new[]
         {
@@ -709,7 +731,7 @@ public class DailyRoutineCoordinatorTests
     public void Disaster_WaitsOnPlayingAnimation_HandlesExhaustedDetail_AndHaltsAfterBattleTimeout()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(disaster: true, cooldown: 0.1f, stepTimeout: 10f, battleTimeout: 60f));
+        Assert.True(StartDaily(coordinator, SingleTask(disaster: true, cooldown: 0.1f, stepTimeout: 10f, battleTimeout: 60f)));
 
         var slots = new[]
         {
@@ -729,8 +751,8 @@ public class DailyRoutineCoordinatorTests
         Assert.Equal(AutomationActionKind.None, coordinator.Tick(battle, 31f).Kind);
         Assert.Equal(AutomationRunStatus.Halted, coordinator.Status);
 
-        // Can cleanly Start() again after Halted and handle exhausted detail (Skip=false, Confirm=false)
-        coordinator.Start(SingleTask(disaster: true, cooldown: 0.1f));
+        // Can cleanly TryStart() again after Halted and handle exhausted detail (Skip=false, Confirm=false)
+        Assert.True(StartDaily(coordinator, SingleTask(disaster: true, cooldown: 0.1f)));
         Assert.Equal(AutomationRunStatus.Running, coordinator.Status);
         Assert.Equal(AutomationActionKind.ClickDisasterSlot, coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.DisasterTop, RawSceneName: "DisasterTop", HasGlobalFooter: true, DisasterSlots: slots), 0.2f).Kind);
@@ -746,7 +768,7 @@ public class DailyRoutineCoordinatorTests
     public void UnionRequest_DetailNotSkippableFallback_SkipsTowerAndProceeds()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(union: true, cooldown: 0.1f)));
 
         var towers = new[]
         {
@@ -773,7 +795,7 @@ public class DailyRoutineCoordinatorTests
     public void UnionRequest_MaxedTowerWithCanChallengeFalseAndCanSkipTrue_StillSweepsInsteadOfSkipping()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(union: true, cooldown: 0.1f)));
 
         var towers = new[]
         {
@@ -796,7 +818,7 @@ public class DailyRoutineCoordinatorTests
     public void UnionRequest_SkippableTowerWithUnreadyButton_WaitsInsteadOfPermanentlySkipping()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(union: true, cooldown: 0.1f)));
 
         var unreadyTowers = new[]
         {
@@ -834,7 +856,7 @@ public class DailyRoutineCoordinatorTests
     public void UnionRequest_EmptyTowerListWhileLoading_WaitsInsteadOfCompleting()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(union: true, cooldown: 0.1f)));
 
         var action = coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.UnionRequest,
@@ -853,7 +875,7 @@ public class DailyRoutineCoordinatorTests
     public void UnionRequest_WithoutGlobalFooter_UsesHeaderBackToTransitionToDisasterAndReturnHome()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(union: true, disaster: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(union: true, disaster: true, cooldown: 0.1f)));
 
         var clearedTowers = new[]
         {
@@ -883,7 +905,7 @@ public class DailyRoutineCoordinatorTests
 
         // 3. Single-task UnionRequest finishing on UnionRequest without GlobalFooter -> StepReturnHomeAtEnd clicks Header Back, then Footer Home
         var singleUnion = new DailyRoutineCoordinator();
-        singleUnion.Start(SingleTask(union: true, cooldown: 0.1f));
+        Assert.True(StartDaily(singleUnion, SingleTask(union: true, cooldown: 0.1f)));
 
         var returnBack = singleUnion.Tick(new GameScreenState(
             Scene: GameSceneKind.UnionRequest,
@@ -913,7 +935,7 @@ public class DailyRoutineCoordinatorTests
     public void Tick_WaitActionUpdatesStatusMessageInsteadOfKeepingStaleMessage()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(union: true, disaster: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(union: true, disaster: true, cooldown: 0.1f)));
 
         var clearedTowers = new[]
         {
@@ -937,7 +959,7 @@ public class DailyRoutineCoordinatorTests
     public void UnionRequest_AfterSkipConfirmClick_WaitsInsteadOfDoubleSubmitting_AndRollsBackOnFailure()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(union: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(union: true, cooldown: 0.1f)));
 
         var towers = new[]
         {
@@ -1026,7 +1048,7 @@ public class DailyRoutineCoordinatorTests
     public void Disaster_AfterSimpleSkipConfirmClick_WaitsInsteadOfDoubleSubmitting_AndRollsBackOnFailure()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(disaster: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(disaster: true, cooldown: 0.1f)));
 
         var slots = new[]
         {
@@ -1085,7 +1107,7 @@ public class DailyRoutineCoordinatorTests
     public void FreeGems_ClaimsDailyAndWeeklyAndSkipsClaimedMonthly_WithSingleSubmitLock()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(freeGems: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(freeGems: true, cooldown: 0.1f)));
 
         // 1. On Home -> clicks Header.AddGold
         Assert.Equal(AutomationActionKind.ClickHeaderAddGold, coordinator.Tick(new GameScreenState(
@@ -1212,7 +1234,7 @@ public class DailyRoutineCoordinatorTests
     public void FreeGems_SafetyGuardCancelsNonFreePaymentConfirm_AndHandlesShopTopFallback()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(freeGems: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(freeGems: true, cooldown: 0.1f)));
 
         // If landed on ShopTop instead of PaymentShop directly -> clicks ShopTop payment entry
         Assert.Equal(AutomationActionKind.ClickShopTopPaymentEntry, coordinator.Tick(new GameScreenState(
@@ -1262,7 +1284,7 @@ public class DailyRoutineCoordinatorTests
     {
         // Case 1: HomeHasClearMission == false -> skips without entering HomeMission
         var skipCoord = new DailyRoutineCoordinator();
-        skipCoord.Start(SingleTask(mission: true, cooldown: 0.1f));
+        Assert.True(StartRewards(skipCoord, SingleTask(mission: true, cooldown: 0.1f)));
         Assert.Equal(AutomationActionKind.None, skipCoord.Tick(new GameScreenState(
             Scene: GameSceneKind.Home,
             RawSceneName: "Home",
@@ -1274,7 +1296,7 @@ public class DailyRoutineCoordinatorTests
 
         // Case 2: Wave 1 unlocks meta-mission Wave 2, triggers PlayerLvUp, exits via HeaderBack
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(mission: true, cooldown: 0.1f));
+        Assert.True(StartRewards(coordinator, SingleTask(mission: true, cooldown: 0.1f)));
 
         Assert.Equal(AutomationActionKind.ClickHomeMissionButton, coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.Home,
@@ -1347,7 +1369,7 @@ public class DailyRoutineCoordinatorTests
     {
         // Case 1: HomePresentCount == 0 -> skips
         var skipCoord = new DailyRoutineCoordinator();
-        skipCoord.Start(SingleTask(presentBox: true, cooldown: 0.1f));
+        Assert.True(StartRewards(skipCoord, SingleTask(presentBox: true, cooldown: 0.1f)));
         Assert.Equal(AutomationActionKind.None, skipCoord.Tick(new GameScreenState(
             Scene: GameSceneKind.Home,
             RawSceneName: "Home",
@@ -1359,7 +1381,7 @@ public class DailyRoutineCoordinatorTests
 
         // Case 2: Claim Deadline (0), then switch to NonDeadline (1) where SingleNote triggers -> abort tab 1 safely and close
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(presentBox: true, cooldown: 0.1f));
+        Assert.True(StartRewards(coordinator, SingleTask(presentBox: true, cooldown: 0.1f)));
 
         Assert.Equal(AutomationActionKind.ClickHomePresentBoxButton, coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.Home,
@@ -1427,11 +1449,14 @@ public class DailyRoutineCoordinatorTests
     }
 
     [Fact]
-    public void FullSequence_ExecutesAllEightTasksInExpectedOrderAndReturnsHome()
+    public void DailyRoutineFlow_ExecutesSixDailyTasksInOrderAndExcludesRewardTasks()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(new RunOptions(ActionCooldownSeconds: 0.1f));
+        // Even with all 8 flags true, DailyRoutine flow only executes the 6 daily tasks.
+        Assert.True(StartDaily(coordinator, new RunOptions(ActionCooldownSeconds: 0.1f)));
 
+        Assert.Equal(TaskFlowKind.DailyRoutine, coordinator.CurrentFlow);
+        Assert.Equal(TaskFlowKind.DailyRoutine, coordinator.LastFlow);
         Assert.Equal(TaskKind.IdleRewards, coordinator.CurrentTask);
 
         // 1. On Home: IdleRewards empty -> HomeGifts empty -> FreeGems clicks HeaderAddGold
@@ -1466,24 +1491,27 @@ public class DailyRoutineCoordinatorTests
         Assert.Equal(AutomationActionKind.ClickFooterExploration, a3.Kind);
         Assert.Equal(TaskKind.EncounterQuest, coordinator.CurrentTask);
 
-        // 4. IdleExplorationTop has 0 encounter quests -> EncounterQuest skips -> Mission clicks FooterHome
+        // 4. IdleExplorationTop has 0 encounter quests -> EncounterQuest skips -> returns Home (does NOT enter Mission/PresentBox)
         var a4 = coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.IdleExplorationTop,
             RawSceneName: "IdleExploration",
             HasGlobalFooter: true,
             IdleExplorationTop: new IdleExplorationTopState(IsLoaded: true, EncounterCount: 0, RemainingChallengeCount: 6, IsEncounterListButtonClickable: false)), 0.2f);
         Assert.Equal(AutomationActionKind.ClickFooterHome, a4.Kind);
-        Assert.Equal(TaskKind.Mission, coordinator.CurrentTask);
+        Assert.Null(coordinator.CurrentTask);
 
-        // 5. Home has no Mission red badge & 0 presents -> Mission & PresentBox skip -> Completed!
+        // 5. Home arrives (even with unreceived mission/presents!) -> DailyRoutine finishes without claiming Mission or PresentBox
         var a5 = coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.Home,
             RawSceneName: "Home",
             HasGlobalFooter: true,
-            HomeHasClearMission: false,
-            HomePresentCount: 0), 0.2f);
+            HomeHasClearMission: true,
+            HomePresentCount: 5), 0.2f);
         Assert.Equal(AutomationActionKind.None, a5.Kind);
         Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.Null(coordinator.CurrentFlow);
+        Assert.Equal(TaskFlowKind.DailyRoutine, coordinator.LastFlow);
+        Assert.Equal("日常清理已完成", coordinator.StatusMessage);
         Assert.Equal(
             new[]
             {
@@ -1492,11 +1520,240 @@ public class DailyRoutineCoordinatorTests
                 TaskKind.FreeGems,
                 TaskKind.UnionRequest,
                 TaskKind.Disaster,
-                TaskKind.EncounterQuest,
-                TaskKind.Mission,
-                TaskKind.PresentBox
+                TaskKind.EncounterQuest
             },
             coordinator.CompletedTasks);
+    }
+
+    [Fact]
+    public void RewardClaimFlow_ExecutesMissionAndPresentBoxInOrderAndExcludesDailyTasks()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        // Even with all 8 flags true, RewardClaim flow only executes Mission and PresentBox.
+        Assert.True(StartRewards(coordinator, new RunOptions(ActionCooldownSeconds: 0.1f)));
+
+        Assert.Equal(TaskFlowKind.RewardClaim, coordinator.CurrentFlow);
+        Assert.Equal(TaskFlowKind.RewardClaim, coordinator.LastFlow);
+        Assert.Equal(TaskKind.Mission, coordinator.CurrentTask);
+
+        // Starting from QuestSelect (e.g. after manual play) -> returns Home first without touching Union/Disaster
+        var navHome = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true,
+            QuestSelectUnionRemaining: 3,
+            QuestSelectDisasterRemaining: 2), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, navHome.Kind);
+        Assert.Equal(TaskKind.Mission, coordinator.CurrentTask);
+
+        // Home has no Mission red badge & 0 presents -> completes RewardClaim without touching IdleRewards/HomeGifts
+        var done = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            IdleRewardsBox: IdleRewardsBoxState.Claimable,
+            HomeHasClearMission: false,
+            HomePresentCount: 0), 0.2f);
+        Assert.Equal(AutomationActionKind.None, done.Kind);
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.Null(coordinator.CurrentFlow);
+        Assert.Equal(TaskFlowKind.RewardClaim, coordinator.LastFlow);
+        Assert.Equal("奖励领取已完成", coordinator.StatusMessage);
+        Assert.Equal(new[] { TaskKind.Mission, TaskKind.PresentBox }, coordinator.CompletedTasks);
+    }
+
+    [Fact]
+    public void FlowMutualExclusion_BlocksStartingAnyFlowWhileAnotherFlowIsRunning_AndUnblocksAfterFinishOrStop()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        var allOptions = new RunOptions(ActionCooldownSeconds: 0.1f);
+
+        Assert.True(coordinator.CanStartFlow(TaskFlowKind.DailyRoutine));
+        Assert.True(coordinator.CanStartFlow(TaskFlowKind.RewardClaim));
+
+        // 1. Start DailyRoutine -> blocks both RewardClaim and another DailyRoutine start
+        Assert.True(coordinator.TryStart(TaskFlowKind.DailyRoutine, allOptions));
+        Assert.Equal(AutomationRunStatus.Running, coordinator.Status);
+        Assert.Equal(TaskFlowKind.DailyRoutine, coordinator.CurrentFlow);
+        Assert.False(coordinator.CanStartFlow(TaskFlowKind.DailyRoutine));
+        Assert.False(coordinator.CanStartFlow(TaskFlowKind.RewardClaim));
+
+        Assert.False(coordinator.TryStart(TaskFlowKind.RewardClaim, allOptions));
+        Assert.False(coordinator.TryStart(TaskFlowKind.DailyRoutine, allOptions));
+        Assert.Equal(AutomationRunStatus.Running, coordinator.Status);
+        Assert.Equal(TaskFlowKind.DailyRoutine, coordinator.CurrentFlow);
+        Assert.Equal(TaskKind.IdleRewards, coordinator.CurrentTask);
+
+        // 2. Stop DailyRoutine -> unblocks and allows starting RewardClaim
+        coordinator.Stop("手动停止");
+        Assert.Equal(AutomationRunStatus.Stopped, coordinator.Status);
+        Assert.Null(coordinator.CurrentFlow);
+        Assert.Equal(TaskFlowKind.DailyRoutine, coordinator.LastFlow);
+        Assert.True(coordinator.CanStartFlow(TaskFlowKind.DailyRoutine));
+        Assert.True(coordinator.CanStartFlow(TaskFlowKind.RewardClaim));
+
+        // 3. Start RewardClaim -> blocks DailyRoutine and another RewardClaim start
+        Assert.True(coordinator.TryStart(TaskFlowKind.RewardClaim, allOptions));
+        Assert.Equal(AutomationRunStatus.Running, coordinator.Status);
+        Assert.Equal(TaskFlowKind.RewardClaim, coordinator.CurrentFlow);
+        Assert.False(coordinator.CanStartFlow(TaskFlowKind.DailyRoutine));
+        Assert.False(coordinator.CanStartFlow(TaskFlowKind.RewardClaim));
+
+        Assert.False(coordinator.TryStart(TaskFlowKind.DailyRoutine, allOptions));
+        Assert.False(coordinator.TryStart(TaskFlowKind.RewardClaim, allOptions));
+        Assert.Equal(TaskFlowKind.RewardClaim, coordinator.CurrentFlow);
+        Assert.Equal(TaskKind.Mission, coordinator.CurrentTask);
+
+        // 4. Halted flow also unblocks entry points
+        coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            TopPopup: TopPopupKind.Unknown,
+            TopPopupTypeName: "UnexpectedPopup"), 0.2f);
+        Assert.Equal(AutomationRunStatus.Halted, coordinator.Status);
+        Assert.Null(coordinator.CurrentFlow);
+        Assert.True(coordinator.CanStartFlow(TaskFlowKind.DailyRoutine));
+        Assert.True(coordinator.CanStartFlow(TaskFlowKind.RewardClaim));
+
+        // 5. Completed flow unblocks starting the next flow
+        Assert.True(coordinator.TryStart(TaskFlowKind.RewardClaim, allOptions));
+        coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HomeHasClearMission: false,
+            HomePresentCount: 0), 0.2f);
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.True(coordinator.CanStartFlow(TaskFlowKind.DailyRoutine));
+        Assert.True(coordinator.TryStart(TaskFlowKind.DailyRoutine, allOptions));
+    }
+
+    [Fact]
+    public void SequentialWorkflow_DailyRoutineThenManualPlayThenRewardClaim_ResetsPreviousNotesAndCompletes()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        var options = new RunOptions(ActionCooldownSeconds: 0.1f);
+
+        Assert.Equal("做日常", DailyRoutineCoordinator.FormatFlowName(TaskFlowKind.DailyRoutine));
+        Assert.Equal("领奖励", DailyRoutineCoordinator.FormatFlowName(TaskFlowKind.RewardClaim));
+
+        // 1. Run DailyRoutine (only IdleRewards has reward, rest skip cleanly)
+        Assert.True(coordinator.TryStart(TaskFlowKind.DailyRoutine, options));
+        Assert.Equal(AutomationActionKind.ClickHeaderAddGold, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasHeaderAddGoldButton: true,
+            IdleRewardsBox: IdleRewardsBoxState.Empty), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.PaymentShop,
+            RawSceneName: "Shop",
+            HasGlobalFooter: true,
+            PaymentShopLoaded: true,
+            PaymentSubTabs: new[] { new PaymentSubTabState(0, 1, true, true, true, false) }), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickFooterExploration, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true,
+            QuestSelectUnionRemaining: 0,
+            QuestSelectDisasterRemaining: 0), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationTop,
+            RawSceneName: "IdleExploration",
+            HasGlobalFooter: true,
+            IdleExplorationTop: new IdleExplorationTopState(IsLoaded: true, EncounterCount: 0, RemainingChallengeCount: 0, IsEncounterListButtonClickable: false)), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true), 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.Equal(6, coordinator.CompletedTasks.Count);
+
+        // 2. Player manually clears unsupported content (e.g. ends up on QuestSelect), then starts RewardClaim
+        Assert.True(coordinator.TryStart(TaskFlowKind.RewardClaim, options));
+        Assert.Empty(coordinator.CompletedTasks);
+        Assert.Empty(coordinator.SummaryNotes);
+        Assert.Equal(TaskFlowKind.RewardClaim, coordinator.CurrentFlow);
+        Assert.Equal(TaskKind.Mission, coordinator.CurrentTask);
+
+        // Navigates from manual screen back to Home, claims Mission and PresentBox
+        Assert.Equal(AutomationActionKind.ClickFooterHome, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickHomeMissionButton, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HomeHasClearMission: true,
+            HomeMissionButtonClickable: true), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickMissionBulkReceive, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            HomeMission: new HomeMissionState(IsLoaded: true, UnreceivedCount: 2, IsBulkReceiveClickable: true)), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            TopPopup: TopPopupKind.ItemReceived,
+            TopPopupHasConfirmButton: true), 0.2f).Kind);
+
+        // Mission finishes after settle -> HeaderBack -> Home -> PresentBox opens
+        coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            HomeMission: new HomeMissionState(IsLoaded: true, UnreceivedCount: 0, IsBulkReceiveClickable: false)), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickHeaderBack, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.HomeMission,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HasGlobalBackButton: true,
+            HomeMission: new HomeMissionState(IsLoaded: true, UnreceivedCount: 0, IsBulkReceiveClickable: false)), 0.9f).Kind);
+
+        Assert.Equal(AutomationActionKind.ClickHomePresentBoxButton, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HomePresentCount: 3,
+            HomePresentBoxButtonClickable: true), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickPresentBoxBatchReceive, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.PresentBox,
+            PresentBox: new PresentBoxPopupState(0, IsBatchReceiveClickable: true, IsEmpty: false, DisplayedUnclaimedCount: 3, DeadlineTabClickable: false, NonDeadlineTabClickable: true)), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.ItemReceived,
+            TopPopupHasConfirmButton: true), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickPresentBoxTab, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.PresentBox,
+            PresentBox: new PresentBoxPopupState(0, IsBatchReceiveClickable: false, IsEmpty: true, DisplayedUnclaimedCount: 0, DeadlineTabClickable: false, NonDeadlineTabClickable: true)), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupCancel, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.PresentBox,
+            PresentBox: new PresentBoxPopupState(1, IsBatchReceiveClickable: false, IsEmpty: true, DisplayedUnclaimedCount: 0, DeadlineTabClickable: true, NonDeadlineTabClickable: false)), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HomePresentCount: 0), 0.2f).Kind);
+
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.Equal(new[] { TaskKind.Mission, TaskKind.PresentBox }, coordinator.CompletedTasks);
+        Assert.Equal("奖励领取已完成", coordinator.StatusMessage);
     }
 
     [Fact]
@@ -1504,7 +1761,7 @@ public class DailyRoutineCoordinatorTests
     {
         // 1. Mission: rollback on failed ClickMissionBulkReceive, and exhausts if count never decreases after claim
         var missionCoord = new DailyRoutineCoordinator();
-        missionCoord.Start(SingleTask(mission: true, cooldown: 0.1f));
+        Assert.True(StartRewards(missionCoord, SingleTask(mission: true, cooldown: 0.1f)));
 
         var missionState = new GameScreenState(
             Scene: GameSceneKind.HomeMission,
@@ -1536,7 +1793,7 @@ public class DailyRoutineCoordinatorTests
 
         // 2. PresentBox: rollback on failed ClickPresentBoxBatchReceive, and non-decreasing count exhausts Tab 0 -> moves to Tab 1
         var presentCoord = new DailyRoutineCoordinator();
-        presentCoord.Start(SingleTask(presentBox: true, cooldown: 0.1f));
+        Assert.True(StartRewards(presentCoord, SingleTask(presentBox: true, cooldown: 0.1f)));
 
         var tab0State = new GameScreenState(
             Scene: GameSceneKind.Home,
@@ -1568,7 +1825,7 @@ public class DailyRoutineCoordinatorTests
     public void EncounterQuest_SweepFlow_ScrollsSelectsBestAndHandlesStackedPopupsWithoutDoubleSubmit()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(encounterQuest: true, cooldown: 0.1f)));
 
         // 1. From Home -> FooterExploration
         var a1 = coordinator.Tick(new GameScreenState(
@@ -1663,7 +1920,7 @@ public class DailyRoutineCoordinatorTests
     {
         // 1. Win path: uses BattleTimeoutSeconds and returns via Next button
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(encounterQuest: true, cooldown: 0.1f, stepTimeout: 5f, battleTimeout: 300f));
+        Assert.True(StartDaily(coordinator, SingleTask(encounterQuest: true, cooldown: 0.1f, stepTimeout: 5f, battleTimeout: 300f)));
 
         var detailNoSkip = new GameScreenState(
             Scene: GameSceneKind.IdleExplorationEncounterList,
@@ -1708,7 +1965,7 @@ public class DailyRoutineCoordinatorTests
 
         // 2. Lose path: halts immediately without clicking Next
         var loseCoord = new DailyRoutineCoordinator();
-        loseCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        Assert.True(StartDaily(loseCoord, SingleTask(encounterQuest: true, cooldown: 0.1f)));
         var loseAction = loseCoord.Tick(new GameScreenState(
             Scene: GameSceneKind.ExplorationResult,
             RawSceneName: "ExplorationResult",
@@ -1723,7 +1980,7 @@ public class DailyRoutineCoordinatorTests
     {
         // 1. IdleExplorationTop RemainingChallengeCount == 0 skips immediately
         var skipCoord = new DailyRoutineCoordinator();
-        skipCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        Assert.True(StartDaily(skipCoord, SingleTask(encounterQuest: true, cooldown: 0.1f)));
         var skipAction = skipCoord.Tick(new GameScreenState(
             Scene: GameSceneKind.IdleExplorationTop,
             RawSceneName: "IdleExploration",
@@ -1734,7 +1991,7 @@ public class DailyRoutineCoordinatorTests
 
         // 2. Entry notice popups and text popups close cleanly without halting
         var noticeCoord = new DailyRoutineCoordinator();
-        noticeCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        Assert.True(StartDaily(noticeCoord, SingleTask(encounterQuest: true, cooldown: 0.1f)));
         Assert.Equal(AutomationActionKind.ClickTopPopupClose, noticeCoord.Tick(new GameScreenState(
             Scene: GameSceneKind.IdleExplorationTop,
             RawSceneName: "IdleExploration",
@@ -1747,7 +2004,7 @@ public class DailyRoutineCoordinatorTests
 
         // 3. UsePurchasePointPopup is strictly cancelled and finishes task safely
         var purchaseGuardCoord = new DailyRoutineCoordinator();
-        purchaseGuardCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        Assert.True(StartDaily(purchaseGuardCoord, SingleTask(encounterQuest: true, cooldown: 0.1f)));
         var cancelPurchase = purchaseGuardCoord.Tick(new GameScreenState(
             Scene: GameSceneKind.IdleExplorationEncounterList,
             RawSceneName: "IdleExploration",
@@ -1767,7 +2024,7 @@ public class DailyRoutineCoordinatorTests
 
         // 4. NotifyActionExecutionFailed rolls back SimpleSkipConfirm submit lock and ResultNext count
         var rollbackCoord = new DailyRoutineCoordinator();
-        rollbackCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        Assert.True(StartDaily(rollbackCoord, SingleTask(encounterQuest: true, cooldown: 0.1f)));
         var skipConfirmState = new GameScreenState(
             Scene: GameSceneKind.IdleExplorationEncounterList,
             RawSceneName: "IdleExploration",
@@ -1793,7 +2050,7 @@ public class DailyRoutineCoordinatorTests
     public void EncounterQuest_EquipmentDisassemblyResult_ClosesAndRetriesAttack_ResetsAfterBattle_AndHaltsIfAppearsAgain()
     {
         var coordinator = new DailyRoutineCoordinator();
-        coordinator.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        Assert.True(StartDaily(coordinator, SingleTask(encounterQuest: true, cooldown: 0.1f)));
 
         var detailNoSkip = new GameScreenState(
             Scene: GameSceneKind.IdleExplorationEncounterList,
@@ -1859,7 +2116,7 @@ public class DailyRoutineCoordinatorTests
     {
         // 1. ConfirmMaxEquipmentPopup / ConfirmAutoDisassemblyPopup cancels once on EncounterQuest, halts on repeat
         var encCoord = new DailyRoutineCoordinator();
-        encCoord.Start(SingleTask(encounterQuest: true, cooldown: 0.1f));
+        Assert.True(StartDaily(encCoord, SingleTask(encounterQuest: true, cooldown: 0.1f)));
 
         var detailNoSkip = new GameScreenState(
             Scene: GameSceneKind.IdleExplorationEncounterList,
@@ -1885,7 +2142,7 @@ public class DailyRoutineCoordinatorTests
 
         // 2. Same protection works in Disaster (both retry and halt on second popup, plus reset after SkipReward)
         var disCoord = new DailyRoutineCoordinator();
-        disCoord.Start(SingleTask(disaster: true, cooldown: 0.1f));
+        Assert.True(StartDaily(disCoord, SingleTask(disaster: true, cooldown: 0.1f)));
 
         var disasterDetail = new GameScreenState(
             Scene: GameSceneKind.DisasterTop,
