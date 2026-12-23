@@ -5,6 +5,10 @@ using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Automation.Unity;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
+using IfYouGazeLongIntoAbyss3.Sl.Core;
+using IfYouGazeLongIntoAbyss3.Sl.Unity;
+using IfYouGazeLongIntoAbyss3.WebApi.Core;
+using IfYouGazeLongIntoAbyss3.WebApi.Unity;
 using Il2CppInterop.Runtime.Attributes;
 using UnityEngine;
 
@@ -12,6 +16,8 @@ namespace IfYouGazeLongIntoAbyss3;
 
 public class Behaviour : MonoBehaviour
 {
+    private static Behaviour? _instance;
+
     private readonly DailyRoutineCoordinator _coordinator = new();
     private readonly PopupAutoDismissController _popupAutoDismiss = new();
 
@@ -52,16 +58,26 @@ public class Behaviour : MonoBehaviour
 
     private void Awake()
     {
+        _instance = this;
         Plugin.Log.LogInfo("Behaviour initialized.");
     }
 
     private void OnApplicationQuit()
     {
+        LocalApiServer.Stop();
+        AbyssSlRuntimeHost.Shutdown();
         LootRuntimeHost.Shutdown();
     }
 
     private void OnDestroy()
     {
+        if (_instance == this)
+        {
+            _instance = null;
+        }
+
+        LocalApiServer.Stop();
+        AbyssSlRuntimeHost.Shutdown();
         LootRuntimeHost.Shutdown();
 
         for (int i = 0; i < _ownedTextures.Count; i++)
@@ -98,9 +114,11 @@ public class Behaviour : MonoBehaviour
 
     private void Update()
     {
-        LootRuntimeHost.PumpMainThread();
-
         float unscaledDt = Time.unscaledDeltaTime;
+
+        LocalApiServer.PumpMainThread();
+        LootRuntimeHost.PumpMainThread();
+        AbyssSlRuntimeHost.TickMainThread(unscaledDt);
 
         if (_toastTimer > 0f)
         {
@@ -207,6 +225,7 @@ public class Behaviour : MonoBehaviour
         const float toggleRowStep = 28f;
         const float buttonHeight = 32f;
         const float statusHeight = 82f;
+        const float slStatusHeight = 36f;
         const float summaryHeight = 66f;
 
         string summaryText = BuildSummaryDisplay();
@@ -215,6 +234,7 @@ public class Behaviour : MonoBehaviour
             30f + 8f +
             sectionTitleHeight + 2f + 6f * toggleRowStep + 2f + buttonHeight + 6f + 8f +
             sectionTitleHeight + 2f + 2f * toggleRowStep + 2f + buttonHeight + 6f + 8f +
+            sectionTitleHeight + 2f + 2f * toggleRowStep + 2f + slStatusHeight + 6f + 8f +
             30f + 8f +
             statusHeight +
             (hasSummary ? 4f + summaryHeight : 0f);
@@ -294,6 +314,26 @@ public class Behaviour : MonoBehaviour
 
         DrawFlowButton(x, y, innerW, buttonHeight, TaskFlowKind.RewardClaim);
         y += buttonHeight + 6f;
+
+        GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
+        y += 8f;
+
+        GUI.Label(new Rect(x, y, innerW, sectionTitleHeight), new GUIContent("深渊 SL"), _sectionHeaderStyle!);
+        y += sectionTitleHeight + 2f;
+
+        bool prevAbyssSl = PluginConfig.EnableAbyssSl.Value;
+        DrawTaskToggle(x, y, innerW, "深渊 SL（自动返图）", PluginConfig.EnableAbyssSl);
+        if (prevAbyssSl && !PluginConfig.EnableAbyssSl.Value)
+        {
+            AbyssSlRuntimeHost.Abort("深渊 SL 已关闭");
+        }
+
+        y += toggleRowStep;
+        DrawTaskToggle(x, y, innerW, "战败/超时保护（回主页）", PluginConfig.EnableAbyssDefeatProtection);
+        y += toggleRowStep + 2f;
+
+        GUI.Label(new Rect(x, y, innerW, slStatusHeight), new GUIContent(BuildAbyssSlStatusLine()), _panelTextStyle!);
+        y += slStatusHeight + 6f;
 
         GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
         y += 8f;
@@ -821,6 +861,47 @@ public class Behaviour : MonoBehaviour
         tex.SetPixel(0, 0, color);
         tex.Apply();
         return tex;
+    }
+
+    [HideFromIl2Cpp]
+    public static AutomationStatusDto GetAutomationStatusSnapshot()
+    {
+        Behaviour? inst = _instance;
+        if (inst == null)
+        {
+            return new AutomationStatusDto
+            {
+                Status = AutomationRunStatus.Idle.ToString(),
+                AutoDismissPopupsEnabled = PluginConfig.EnableAutoDismissPopups.Value
+            };
+        }
+
+        return new AutomationStatusDto
+        {
+            Status = inst._coordinator.Status.ToString(),
+            CurrentFlow = inst._coordinator.CurrentFlow?.ToString(),
+            CurrentTask = inst._coordinator.CurrentTask?.ToString(),
+            StatusMessage = inst._coordinator.StatusMessage,
+            AutoDismissPopupsEnabled = PluginConfig.EnableAutoDismissPopups.Value
+        };
+    }
+
+    [HideFromIl2Cpp]
+    private static string BuildAbyssSlStatusLine()
+    {
+        AbyssSlRuntimeHost.GetCounters(
+            out _,
+            out long kept,
+            out long rerolled,
+            out _,
+            out long intercepted,
+            out SlEvaluationResult? lastEval);
+
+        string lastText = lastEval != null
+            ? $"{lastEval.Decision} ({lastEval.Mode?.ToKey() ?? "-"})"
+            : "暂无";
+        string portText = LocalApiServer.Port > 0 ? $":{LocalApiServer.Port}" : "off";
+        return $"状态: {AbyssSlRuntimeHost.State} | API {portText} | 保{kept}/重{rerolled}/拦{intercepted}\n最近: {lastText}";
     }
 
     [HideFromIl2Cpp]

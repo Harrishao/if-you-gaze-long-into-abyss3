@@ -2,6 +2,8 @@ using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
+using IfYouGazeLongIntoAbyss3.Sl.Unity;
+using IfYouGazeLongIntoAbyss3.WebApi.Unity;
 using Il2CppInterop.Runtime.Injection;
 
 namespace IfYouGazeLongIntoAbyss3;
@@ -20,9 +22,12 @@ public class Plugin : BasePlugin
         PluginConfig.Init(Config);
 
         LootRuntimeHost.Initialize();
+        AbyssSlRuntimeHost.Initialize();
 
         ClassInjector.RegisterTypeInIl2Cpp<Behaviour>();
         AddComponent<Behaviour>();
+
+        LocalApiServer.Start(new PluginApiBackend(Behaviour.GetAutomationStatusSnapshot));
 
         Log.LogInfo($"{MyPluginInfo.PLUGIN_NAME} loaded successfully.");
     }

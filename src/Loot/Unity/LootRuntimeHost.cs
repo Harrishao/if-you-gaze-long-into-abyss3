@@ -27,6 +27,9 @@ public static class LootRuntimeHost
     private static ItemMetadataResolver? _metadataResolver;
 
     public static LootPipeline? Pipeline { get; private set; }
+    public static string DataDirectory { get; private set; } = string.Empty;
+
+    public static event Action<LootCaptureRecord, string>? OnCaptureProcessed;
 
     public static void Initialize()
     {
@@ -39,6 +42,7 @@ public static class LootRuntimeHost
         string dataDir = string.IsNullOrEmpty(configuredDir)
             ? Path.Combine(Paths.PluginPath, MyPluginInfo.PLUGIN_NAME, "data")
             : configuredDir;
+        DataDirectory = dataDir;
 
         int maxHistory = Math.Max(1, PluginConfig.MaxCaptureHistory.Value);
 
@@ -129,6 +133,8 @@ public static class LootRuntimeHost
                     {
                         LogWarning($"[LootCapture] Nether battleCategory unresolved for #{record.CaptureId}: {context.Diagnostic}");
                     }
+
+                    OnCaptureProcessed?.Invoke(record, pending.CaptureTag);
                 }
             }
             catch (Exception ex)
@@ -136,6 +142,36 @@ public static class LootRuntimeHost
                 LogWarning($"[LootCapture] Failed to process pending capture: {ex.Message}");
             }
         }
+    }
+
+    public static IReadOnlyList<LootCaptureRecord> GetRecentCaptures() =>
+        _captureStore != null ? _captureStore.GetRecent() : Array.Empty<LootCaptureRecord>();
+
+    public static LootStatsDocument GetStatsSnapshot() =>
+        _statsAggregator != null ? _statsAggregator.CreateSnapshot() : new LootStatsDocument();
+
+    public static NetherLootStatsBucket GetCombinedStats() =>
+        _statsAggregator != null ? _statsAggregator.BuildCombinedBucket() : new NetherLootStatsBucket();
+
+    public static void ClearStats(string? bucket = null)
+    {
+        if (_statsAggregator == null || _statsStore == null)
+        {
+            return;
+        }
+
+        _statsAggregator.Clear(bucket);
+        _statsStore.Save(_statsAggregator.CreateSnapshot(), LogWarning);
+    }
+
+    public static ResolvedItemMetadata ResolveItemMetadata(int contentType, long contentId)
+    {
+        if (_metadataResolver == null)
+        {
+            return new ResolvedItemMetadata(string.Empty, LootRarity.None);
+        }
+
+        return _metadataResolver.Resolve(contentType, contentId, dropRarityLevel: 0);
     }
 
     public static void Shutdown()

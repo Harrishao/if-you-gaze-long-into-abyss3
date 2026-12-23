@@ -122,6 +122,10 @@
       <HintPath>$(GameDir)\BepInEx\interop\EnhancedScroller_asmdef.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UniTask">
+      <HintPath>$(GameDir)\BepInEx\interop\UniTask.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
   <!-- Auto deploy to game plugins directory -->

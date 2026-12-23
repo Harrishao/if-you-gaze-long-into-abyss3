@@ -17,6 +17,30 @@ public sealed class LootStatsAggregator
         RebuildIndex(Document.Buckets.Nether2, _nether2Index);
     }
 
+    public void Clear(string? bucket = null)
+    {
+        string normalized = (bucket ?? string.Empty).Trim().ToLowerInvariant();
+        if (normalized == "nether1")
+        {
+            Document.Buckets.Nether1 = new NetherLootStatsBucket();
+            _nether1Index.Clear();
+        }
+        else if (normalized == "nether2")
+        {
+            Document.Buckets.Nether2 = new NetherLootStatsBucket();
+            _nether2Index.Clear();
+        }
+        else
+        {
+            Document.Buckets.Nether1 = new NetherLootStatsBucket();
+            Document.Buckets.Nether2 = new NetherLootStatsBucket();
+            _nether1Index.Clear();
+            _nether2Index.Clear();
+        }
+
+        Document.UpdatedAtUtc = DateTimeOffset.UtcNow;
+    }
+
     public bool RecordCapture(LootCaptureRecord record)
     {
         if (record == null || !LootSourceClassifier.IsNetherSource(record.Source))

@@ -29,6 +29,15 @@ public static class PluginConfig
     public static ConfigEntry<string> LootDataDirectory { get; private set; } = null!;
     public static ConfigEntry<bool> EnableLootStats { get; private set; } = null!;
 
+    public static ConfigEntry<bool> EnableAbyssSl { get; private set; } = null!;
+    public static ConfigEntry<bool> EnableAbyssDefeatProtection { get; private set; } = null!;
+    public static ConfigEntry<float> ReturnReadyBufferSeconds { get; private set; } = null!;
+    public static ConfigEntry<float> ReturnTimeoutSeconds { get; private set; } = null!;
+
+    public static ConfigEntry<bool> EnableLocalApi { get; private set; } = null!;
+    public static ConfigEntry<int> PreferredPort { get; private set; } = null!;
+    public static ConfigEntry<bool> AllowLan { get; private set; } = null!;
+
     public static void Init(ConfigFile config)
     {
         EnableDebugDumpHotkey = config.Bind(
@@ -169,6 +178,55 @@ public static class PluginConfig
             "EnableLootStats",
             true,
             "是否启用深渊（Nether1 / Nether2）统计与全量掉落物列表持久化"
+        );
+
+        EnableAbyssSl = config.Bind(
+            "AbyssSL",
+            "EnableAbyssSl",
+            false,
+            "是否启用深渊 SL（未命中保留条件时自动返回地图）"
+        );
+
+        EnableAbyssDefeatProtection = config.Bind(
+            "AbyssSL",
+            "EnableAbyssDefeatProtection",
+            true,
+            "是否启用深渊战败/超时拦截保护（独立开关，仅对 Nether1/Nether2 生效，弹回主页 Home）"
+        );
+
+        ReturnReadyBufferSeconds = config.Bind(
+            "AbyssSL",
+            "ReturnReadyBufferSeconds",
+            0.35f,
+            "内部缓冲：战斗加载就绪后再等待多少秒执行返回地图（仅配置项调整，不暴露给前端；实测允许时可设为 0）"
+        );
+
+        ReturnTimeoutSeconds = config.Bind(
+            "AbyssSL",
+            "ReturnTimeoutSeconds",
+            30f,
+            "等待战斗场景及区域加载就绪的最大超时秒数"
+        );
+
+        EnableLocalApi = config.Bind(
+            "WebApi",
+            "EnableLocalApi",
+            true,
+            "是否启动本机 HTTP JSON API（供 Tauri/React 前端连接）"
+        );
+
+        PreferredPort = config.Bind(
+            "WebApi",
+            "PreferredPort",
+            4397,
+            "本机 HTTP API 首选端口（被占用时自动退回系统分配空闲端口）"
+        );
+
+        AllowLan = config.Bind(
+            "WebApi",
+            "AllowLan",
+            false,
+            "是否允许局域网设备访问 HTTP API（默认仅监听 127.0.0.1）"
         );
     }
 }

@@ -185,4 +185,45 @@ public class LootStatsAggregatorTests
         Assert.Equal(3, bag.TotalAmount);
         Assert.Equal(2, bag.BattleAppearCount);
     }
+
+    [Fact]
+    public void Clear_SupportsSingleBucketAndAllBuckets()
+    {
+        var aggregator = new LootStatsAggregator();
+        aggregator.RecordCapture(new LootCaptureRecord
+        {
+            CaptureId = 1,
+            CapturedAtUtc = BaseTime,
+            Source = "Nether1",
+            Drops = new List<LootDropEntry> { new() { ContentType = 31, ContentId = 110001, Amount = 1, Rarity = 3, IsAppraisalLens = true, Name = "Lens" } }
+        });
+        aggregator.RecordCapture(new LootCaptureRecord
+        {
+            CaptureId = 2,
+            CapturedAtUtc = BaseTime.AddMinutes(1),
+            Source = "Nether2",
+            Drops = new List<LootDropEntry> { new() { ContentType = 31, ContentId = 210221, Amount = 1, Rarity = 3, IsEquipmentBag = true, EquipmentType = 1010, BagRank = 2 } }
+        });
+
+        aggregator.Clear("nether1");
+        Assert.Equal(0, aggregator.Document.Buckets.Nether1.TotalBattles);
+        Assert.Empty(aggregator.Document.Buckets.Nether1.Items);
+        Assert.Equal(1, aggregator.Document.Buckets.Nether2.TotalBattles);
+
+        // Re-recording into Nether1 starts cleanly without stale index entries.
+        aggregator.RecordCapture(new LootCaptureRecord
+        {
+            CaptureId = 3,
+            CapturedAtUtc = BaseTime.AddMinutes(2),
+            Source = "Nether1",
+            Drops = new List<LootDropEntry> { new() { ContentType = 31, ContentId = 110001, Amount = 2, Rarity = 3, IsAppraisalLens = true, Name = "Lens" } }
+        });
+        Assert.Equal(1, aggregator.Document.Buckets.Nether1.TotalBattles);
+        Assert.Equal(2, Assert.Single(aggregator.Document.Buckets.Nether1.Items).TotalAmount);
+
+        aggregator.Clear();
+        Assert.Equal(0, aggregator.Document.Buckets.Nether1.TotalBattles);
+        Assert.Equal(0, aggregator.Document.Buckets.Nether2.TotalBattles);
+        Assert.Empty(aggregator.Document.Buckets.Nether2.Items);
+    }
 }

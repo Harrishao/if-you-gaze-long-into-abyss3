@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using IfYouGazeLongIntoAbyss3.Loot.Core;
+using IfYouGazeLongIntoAbyss3.Sl.Core;
+
+namespace IfYouGazeLongIntoAbyss3.WebApi.Core;
+
+public sealed record ApiRequest(
+    string Method,
+    string Path,
+    IReadOnlyDictionary<string, string> Query,
+    string Body);
+
+public sealed record ApiResponse(
+    int StatusCode,
+    string BodyJson);
+
+public sealed class ApiErrorBody
+{
+    public string Error { get; set; } = string.Empty;
+    public List<string>? Details { get; set; }
+}
+
+public sealed class HealthResponse
+{
+    public bool Ok { get; set; } = true;
+    public string PluginName { get; set; } = string.Empty;
+    public string Version { get; set; } = string.Empty;
+    public int ApiVersion { get; set; } = 1;
+    public DateTimeOffset ServerTimeUtc { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class AbyssSlStatusDto
+{
+    public bool Enabled { get; set; }
+    public bool DefeatProtectionEnabled { get; set; }
+    public string State { get; set; } = "idle";
+    public string StatusMessage { get; set; } = string.Empty;
+    public bool IsNetherBattleActive { get; set; }
+    public string? ActiveMode { get; set; }
+    public bool IsCombatTimeFrozen { get; set; }
+    public long TotalEvaluatedCount { get; set; }
+    public long TotalKeepCount { get; set; }
+    public long TotalRerollCount { get; set; }
+    public long TotalPassThroughCount { get; set; }
+    public long TotalDefeatInterceptCount { get; set; }
+    public SlEvaluationResult? LastEvaluation { get; set; }
+}
+
+public sealed class LootStatusDto
+{
+    public bool CaptureEnabled { get; set; }
+    public bool StatsEnabled { get; set; }
+    public int RecentCount { get; set; }
+    public int MaxHistory { get; set; }
+    public long Nether1Battles { get; set; }
+    public long Nether2Battles { get; set; }
+}
+
+public sealed class AutomationStatusDto
+{
+    public string Status { get; set; } = "Idle";
+    public string? CurrentFlow { get; set; }
+    public string? CurrentTask { get; set; }
+    public string StatusMessage { get; set; } = string.Empty;
+    public bool AutoDismissPopupsEnabled { get; set; }
+}
+
+public sealed class PluginStatusResponse
+{
+    public string ActiveScene { get; set; } = string.Empty;
+    public AbyssSlStatusDto AbyssSl { get; set; } = new();
+    public LootStatusDto Loot { get; set; } = new();
+    public AutomationStatusDto Automation { get; set; } = new();
+}
+
+public sealed class CatalogModeDto
+{
+    public string Key { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+}
+
+public sealed class CatalogRarityDto
+{
+    public int Value { get; set; }
+    public string Label { get; set; } = string.Empty;
+}
+
+public sealed class CatalogEquipmentTypeDto
+{
+    public int Value { get; set; }
+    public string Label { get; set; } = string.Empty;
+    public string Group { get; set; } = string.Empty;
+}
+
+public sealed class CatalogBattleScopeDto
+{
+    public string Value { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+}
+
+public sealed class CatalogPresetItemDto
+{
+    public int ContentType { get; set; }
+    public long ContentId { get; set; }
+    public string Label { get; set; } = string.Empty;
+}
+
+public sealed class CatalogResponse
+{
+    public List<CatalogModeDto> Modes { get; set; } = new();
+    public List<CatalogRarityDto> Rarities { get; set; } = new();
+    public List<CatalogEquipmentTypeDto> EquipmentTypes { get; set; } = new();
+    public List<CatalogBattleScopeDto> BattleScopes { get; set; } = new();
+    public List<CatalogPresetItemDto> PresetItems { get; set; } = new();
+}
+
+public sealed class ResolvedItemDto
+{
+    public int ContentType { get; set; }
+    public long ContentId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public int Rarity { get; set; }
+    public string RarityLabel { get; set; } = string.Empty;
+    public bool IsEquipmentBag { get; set; }
+    public int? EquipmentType { get; set; }
+    public int? BagRank { get; set; }
+    public bool IsAppraisalLens { get; set; }
+}
+
+public sealed class UpdateAbyssSlSettingsRequest
+{
+    public bool? Enabled { get; set; }
+    public bool? DefeatProtectionEnabled { get; set; }
+}
+
+public sealed class ReplaceRulesRequest
+{
+    public List<SlRule>? Rules { get; set; }
+}
+
+public sealed class SetRuleEnabledRequest
+{
+    public bool? Enabled { get; set; }
+}
+
+public sealed class CopyRuleRequest
+{
+    public string? TargetMode { get; set; }
+    public string? NewName { get; set; }
+}
+
+public sealed class EvaluatePreviewRequest
+{
+    public long? CaptureId { get; set; }
+    public string? Mode { get; set; }
+    public int? FloorLevel { get; set; }
+    public string? BattleCategory { get; set; }
+    public List<LootDropEntry>? Drops { get; set; }
+    public List<SlRule>? Rules { get; set; }
+}
+
+public sealed class LootRecentResponse
+{
+    public int Count { get; set; }
+    public List<LootCaptureRecord> Items { get; set; } = new();
+}
+
+public sealed class LootStatsResponse
+{
+    public DateTimeOffset UpdatedAtUtc { get; set; }
+    public NetherLootStatsBucket Nether1 { get; set; } = new();
+    public NetherLootStatsBucket Nether2 { get; set; } = new();
+    public NetherLootStatsBucket Combined { get; set; } = new();
+}
+
+public sealed class ClearLootStatsRequest
+{
+    public string? Bucket { get; set; }
+}
+
+public interface IApiBackend
+{
+    HealthResponse GetHealth();
+    PluginStatusResponse GetStatus();
+    ResolvedItemDto ResolveItem(long contentId, int? contentType);
+
+    AbyssSlStatusDto UpdateAbyssSlSettings(bool? enabled, bool? defeatProtectionEnabled);
+    AbyssSlStatusDto AbortAbyssSl();
+
+    AbyssSlRulesDocument GetRulesDocument();
+    bool ReplaceRules(AbyssMode mode, IReadOnlyList<SlRule> rules, out List<string> errors);
+    bool AddRule(AbyssMode mode, SlRule rule, out SlRule? created, out List<string> errors);
+    bool UpdateRule(AbyssMode mode, string ruleId, SlRule rule, out SlRule? saved, out List<string> errors, out bool notFound);
+    bool SetRuleEnabled(AbyssMode mode, string ruleId, bool enabled, out SlRule? saved);
+    bool DeleteRule(AbyssMode mode, string ruleId);
+    bool CopyRule(AbyssMode sourceMode, string ruleId, AbyssMode targetMode, string? newName, out SlRule? copied);
+
+    SlEvaluationResult? EvaluatePreview(
+        AbyssMode? mode,
+        int? floorLevel,
+        string? battleCategory,
+        IReadOnlyList<LootDropEntry>? drops,
+        IReadOnlyList<SlRule>? overrideRules,
+        long? captureId,
+        out string? error);
+
+    IReadOnlyList<LootCaptureRecord> GetRecentLoot(int limit, string? source);
+    LootStatsDocument GetLootStatsSnapshot();
+    NetherLootStatsBucket GetCombinedLootStats();
+    void ClearLootStats(string? bucket);
+}

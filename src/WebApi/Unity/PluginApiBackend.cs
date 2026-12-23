@@ -1,0 +1,261 @@
+using System;
+using System.Collections.Generic;
+using IfYouGazeLongIntoAbyss3.Loot.Core;
+using IfYouGazeLongIntoAbyss3.Loot.Unity;
+using IfYouGazeLongIntoAbyss3.Sl.Core;
+using IfYouGazeLongIntoAbyss3.Sl.Unity;
+using IfYouGazeLongIntoAbyss3.WebApi.Core;
+
+namespace IfYouGazeLongIntoAbyss3.WebApi.Unity;
+
+public sealed class PluginApiBackend : IApiBackend
+{
+    private readonly Func<AutomationStatusDto> _getAutomationStatus;
+
+    public PluginApiBackend(Func<AutomationStatusDto> getAutomationStatus)
+    {
+        _getAutomationStatus = getAutomationStatus ?? throw new ArgumentNullException(nameof(getAutomationStatus));
+    }
+
+    public HealthResponse GetHealth() => new()
+    {
+        Ok = true,
+        PluginName = MyPluginInfo.PLUGIN_NAME,
+        Version = MyPluginInfo.PLUGIN_VERSION,
+        ApiVersion = 1,
+        ServerTimeUtc = DateTimeOffset.UtcNow
+    };
+
+    public PluginStatusResponse GetStatus()
+    {
+        LootStatsDocument stats = LootRuntimeHost.GetStatsSnapshot();
+        IReadOnlyList<LootCaptureRecord> recent = LootRuntimeHost.GetRecentCaptures();
+
+        return new PluginStatusResponse
+        {
+            ActiveScene = AbyssSlRuntimeHost.SafeActiveSceneName(),
+            AbyssSl = BuildAbyssSlStatus(),
+            Loot = new LootStatusDto
+            {
+                CaptureEnabled = PluginConfig.EnableLootCapture.Value,
+                StatsEnabled = PluginConfig.EnableLootStats.Value,
+                RecentCount = recent.Count,
+                MaxHistory = Math.Max(1, PluginConfig.MaxCaptureHistory.Value),
+                Nether1Battles = stats.Buckets.Nether1.TotalBattles,
+                Nether2Battles = stats.Buckets.Nether2.TotalBattles
+            },
+            Automation = _getAutomationStatus()
+        };
+    }
+
+    public ResolvedItemDto ResolveItem(long contentId, int? contentType)
+    {
+        int ct = contentType ?? LootItemClassifier.NetherItemContentType;
+        ResolvedItemMetadata meta = LootRuntimeHost.ResolveItemMetadata(ct, contentId);
+
+        bool isLens = LootItemClassifier.IsAppraisalLens(ct, contentId);
+        bool isBag = !isLens && LootItemClassifier.IsEquipmentBag(ct, contentId, meta.IsEquipmentBagFromMaster);
+        LootEquipmentType? equipType = LootItemClassifier.ResolveEquipmentType(isBag, contentId, meta.EquipmentTypeFromMaster);
+        LootRarity rarity = LootItemClassifier.ResolveEffectiveRarity(ct, contentId, 0, meta.Rarity, isBag);
+        int? bagRank = LootItemClassifier.InferBagRank(isBag, contentId);
+        string name = !string.IsNullOrWhiteSpace(meta.Name)
+            ? meta.Name
+            : LootItemClassifier.BuildFallbackName(ct, contentId, rarity, isBag, equipType);
+
+        return new ResolvedItemDto
+        {
+            ContentType = ct,
+            ContentId = contentId,
+            Name = name,
+            Rarity = (int)rarity,
+            RarityLabel = LootItemClassifier.FormatRarityLabel((int)rarity),
+            IsEquipmentBag = isBag,
+            EquipmentType = equipType.HasValue ? (int)equipType.Value : null,
+            BagRank = bagRank,
+            IsAppraisalLens = isLens
+        };
+    }
+
+    public AbyssSlStatusDto UpdateAbyssSlSettings(bool? enabled, bool? defeatProtectionEnabled)
+    {
+        if (enabled.HasValue)
+        {
+            PluginConfig.EnableAbyssSl.Value = enabled.Value;
+            if (!enabled.Value)
+            {
+                AbyssSlRuntimeHost.Abort("通过 API 关闭深渊 SL");
+            }
+        }
+
+        if (defeatProtectionEnabled.HasValue)
+        {
+            PluginConfig.EnableAbyssDefeatProtection.Value = defeatProtectionEnabled.Value;
+        }
+
+        return BuildAbyssSlStatus();
+    }
+
+    public AbyssSlStatusDto AbortAbyssSl()
+    {
+        AbyssSlRuntimeHost.Abort("通过 API 手动中止返回地图");
+        return BuildAbyssSlStatus();
+    }
+
+    public AbyssSlRulesDocument GetRulesDocument() => AbyssSlRuntimeHost.GetRulesDocument();
+
+    public bool ReplaceRules(AbyssMode mode, IReadOnlyList<SlRule> rules, out List<string> errors) =>
+        AbyssSlRuntimeHost.ReplaceRules(mode, rules, out errors);
+
+    public bool AddRule(AbyssMode mode, SlRule rule, out SlRule? created, out List<string> errors) =>
+        AbyssSlRuntimeHost.AddRule(mode, rule, out created, out errors);
+
+    public bool UpdateRule(
+        AbyssMode mode,
+        string ruleId,
+        SlRule rule,
+        out SlRule? saved,
+        out List<string> errors,
+        out bool notFound) =>
+        AbyssSlRuntimeHost.UpdateRule(mode, ruleId, rule, out saved, out errors, out notFound);
+
+    public bool SetRuleEnabled(AbyssMode mode, string ruleId, bool enabled, out SlRule? saved) =>
+        AbyssSlRuntimeHost.SetRuleEnabled(mode, ruleId, enabled, out saved);
+
+    public bool DeleteRule(AbyssMode mode, string ruleId) =>
+        AbyssSlRuntimeHost.DeleteRule(mode, ruleId);
+
+    public bool CopyRule(
+        AbyssMode sourceMode,
+        string ruleId,
+        AbyssMode targetMode,
+        string? newName,
+        out SlRule? copied) =>
+        AbyssSlRuntimeHost.CopyRule(sourceMode, ruleId, targetMode, newName, out copied);
+
+    public SlEvaluationResult? EvaluatePreview(
+        AbyssMode? mode,
+        int? floorLevel,
+        string? battleCategory,
+        IReadOnlyList<LootDropEntry>? drops,
+        IReadOnlyList<SlRule>? overrideRules,
+        long? captureId,
+        out string? error)
+    {
+        error = null;
+        LootCaptureRecord record;
+
+        if (captureId.HasValue && captureId.Value > 0)
+        {
+            LootCaptureRecord? found = FindCaptureById(captureId.Value);
+            if (found == null)
+            {
+                error = $"Capture #{captureId.Value} not found in recent history.";
+                return null;
+            }
+
+            record = found;
+            if (!mode.HasValue && AbyssModeExtensions.TryFromLootSource(found.Source, out AbyssMode inferred))
+            {
+                mode = inferred;
+            }
+        }
+        else
+        {
+            AbyssMode resolvedMode = mode ?? AbyssMode.Nether1;
+            record = new LootCaptureRecord
+            {
+                CaptureId = 0,
+                Source = resolvedMode == AbyssMode.Nether2 ? nameof(LootSourceKind.Nether2) : nameof(LootSourceKind.Nether1),
+                FloorLevel = floorLevel,
+                BattleCategory = string.IsNullOrWhiteSpace(battleCategory) ? nameof(LootBattleCategory.Unknown) : battleCategory!,
+                Drops = drops != null ? new List<LootDropEntry>(drops) : new List<LootDropEntry>()
+            };
+        }
+
+        AbyssSlRulesDocument doc = AbyssSlRuntimeHost.GetRulesDocument();
+        if (overrideRules != null)
+        {
+            AbyssMode targetMode = mode ?? AbyssMode.Nether1;
+            var normalized = new List<SlRule>(overrideRules.Count);
+            for (int i = 0; i < overrideRules.Count; i++)
+            {
+                if (overrideRules[i] != null)
+                {
+                    normalized.Add(SlRuleValidator.NormalizeRule(overrideRules[i], assignNewIdIfEmpty: true));
+                }
+            }
+
+            doc.SetRules(targetMode, normalized);
+        }
+
+        return AbyssSlRuleEvaluator.Evaluate(record, doc);
+    }
+
+    public IReadOnlyList<LootCaptureRecord> GetRecentLoot(int limit, string? source)
+    {
+        IReadOnlyList<LootCaptureRecord> all = LootRuntimeHost.GetRecentCaptures();
+        var result = new List<LootCaptureRecord>(Math.Min(limit, all.Count));
+
+        for (int i = all.Count - 1; i >= 0 && result.Count < limit; i--)
+        {
+            LootCaptureRecord record = all[i];
+            if (!string.IsNullOrWhiteSpace(source) &&
+                !string.Equals(record.Source, source.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            result.Add(record);
+        }
+
+        return result;
+    }
+
+    public LootStatsDocument GetLootStatsSnapshot() => LootRuntimeHost.GetStatsSnapshot();
+
+    public NetherLootStatsBucket GetCombinedLootStats() => LootRuntimeHost.GetCombinedStats();
+
+    public void ClearLootStats(string? bucket) => LootRuntimeHost.ClearStats(bucket);
+
+    private static LootCaptureRecord? FindCaptureById(long captureId)
+    {
+        IReadOnlyList<LootCaptureRecord> all = LootRuntimeHost.GetRecentCaptures();
+        for (int i = all.Count - 1; i >= 0; i--)
+        {
+            if (all[i].CaptureId == captureId)
+            {
+                return all[i];
+            }
+        }
+
+        return null;
+    }
+
+    private static AbyssSlStatusDto BuildAbyssSlStatus()
+    {
+        AbyssSlRuntimeHost.GetCounters(
+            out long evaluated,
+            out long kept,
+            out long rerolled,
+            out long passedThrough,
+            out long defeatIntercepted,
+            out SlEvaluationResult? lastEval);
+
+        return new AbyssSlStatusDto
+        {
+            Enabled = PluginConfig.EnableAbyssSl.Value,
+            DefeatProtectionEnabled = PluginConfig.EnableAbyssDefeatProtection.Value,
+            State = AbyssSlRuntimeHost.State.ToString(),
+            StatusMessage = AbyssSlRuntimeHost.StatusMessage,
+            IsNetherBattleActive = AbyssSlRuntimeHost.IsNetherBattleActive,
+            ActiveMode = AbyssSlRuntimeHost.ActiveBattleMode?.ToKey(),
+            IsCombatTimeFrozen = AbyssSlRuntimeHost.IsCombatTimeFrozen,
+            TotalEvaluatedCount = evaluated,
+            TotalKeepCount = kept,
+            TotalRerollCount = rerolled,
+            TotalPassThroughCount = passedThrough,
+            TotalDefeatInterceptCount = defeatIntercepted,
+            LastEvaluation = lastEval
+        };
+    }
+}

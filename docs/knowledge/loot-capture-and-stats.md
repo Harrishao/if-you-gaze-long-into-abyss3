@@ -69,7 +69,7 @@
     - `NetherMapViewController.UpdateView(NetherType, NetherMapModel, NetherFloorModel, int)`（Postfix）
 - **`NetherFloorModel` 双坐标系差异（禁止 `±1` 模糊匹配）**：
   - `NetherFloorModel` 同时暴露 UI/列表坐标（`FloorLevel` / `FloorIndex`）与服务端 API 坐标（`ApiFloorLevel` / `ApiFloorIndex`）。
-  - 此前 `SubViewController.OnFloorClickedEventAsync` 只比对 `FloorIndex` 并对 `floorLevel ± 1` 做容错扫描，导致整层类型错位（如 `40` Boss 被判为 Normal、`41` 被判为 Boss、`42` 被判为 MiniBoss）。
+  - 此前 `SubViewController.OnFloorClickedEventAsync` 只比对 `FloorIndex` 并对 `floorLevel ± 1` 做容错扫描，导致整层类型错位。
   - 地图快照现严格按 `(netherTypeCode, ApiFloorLevel, ApiFloorIndex)` 精确建索引，且 `NetherContextResolver` 严禁做 `±1` 邻层猜测；若仍无法解析（`Unknown`），会输出仅含上下文 ID（不含掉落明细）的诊断日志，并探测 `MNetherFloorBattles` 的 `id` / `m_nether_battle_stage_id` 对应关系。
 - `UserData.NetherDataStore.GetNetherData(NetherType)` → `Project.User.NetherData`（**禁止**用可能滞留旧 Boss 节点的 `MNetherMapFloorId` 判断 `battleCategory`，仅作 `FloorLevel` / `FloorIndex` 兜底；亦含 `ErosionPoint`、`MaxErosionPoint`、`DifficultyLevel`、`UsedTicket`、`UsedTicketDay`）。
 - 场景模型兜底：`Project.Nether.FloorSelection.SubViewController._netherModel`（含 `NetherType`、`MapModel`、`CurrentFloorModel`、`PartyModel.GetValidCharacterModels()`）。

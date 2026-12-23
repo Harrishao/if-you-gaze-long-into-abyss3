@@ -1,0 +1,508 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using IfYouGazeLongIntoAbyss3.Loot.Core;
+using IfYouGazeLongIntoAbyss3.Sl.Core;
+
+namespace IfYouGazeLongIntoAbyss3.WebApi.Core;
+
+public sealed class ApiRouter
+{
+    private readonly IApiBackend _backend;
+
+    public ApiRouter(IApiBackend backend)
+    {
+        _backend = backend ?? throw new ArgumentNullException(nameof(backend));
+    }
+
+    public ApiResponse Handle(ApiRequest request)
+    {
+        if (request == null)
+        {
+            return Error(400, "Request must not be null.");
+        }
+
+        string method = (request.Method ?? "GET").Trim().ToUpperInvariant();
+        if (method == "OPTIONS")
+        {
+            return new ApiResponse(204, string.Empty);
+        }
+
+        string path = NormalizePath(request.Path);
+        string[] segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+        try
+        {
+            if (segments.Length < 2 ||
+                !string.Equals(segments[0], "api", StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(segments[1], "v1", StringComparison.OrdinalIgnoreCase))
+            {
+                return Error(404, $"Route not found: {method} {path}");
+            }
+
+            // /api/v1/health
+            if (segments.Length == 3 && IsSeg(segments[2], "health"))
+            {
+                return method == "GET" ? Ok(_backend.GetHealth()) : MethodNotAllowed(method, path);
+            }
+
+            // /api/v1/status
+            if (segments.Length == 3 && IsSeg(segments[2], "status"))
+            {
+                return method == "GET" ? Ok(_backend.GetStatus()) : MethodNotAllowed(method, path);
+            }
+
+            // /api/v1/catalog
+            if (segments.Length == 3 && IsSeg(segments[2], "catalog"))
+            {
+                return method == "GET" ? Ok(BuildCatalog()) : MethodNotAllowed(method, path);
+            }
+
+            // /api/v1/catalog/resolve-item
+            if (segments.Length == 4 && IsSeg(segments[2], "catalog") && IsSeg(segments[3], "resolve-item"))
+            {
+                if (method != "GET")
+                {
+                    return MethodNotAllowed(method, path);
+                }
+
+                if (!TryGetQueryLong(request.Query, "contentId", out long contentId) || contentId <= 0)
+                {
+                    return Error(400, "Query parameter 'contentId' must be a positive integer.");
+                }
+
+                int? contentType = null;
+                if (request.Query.TryGetValue("contentType", out string? ctRaw) && !string.IsNullOrWhiteSpace(ctRaw))
+                {
+                    if (!int.TryParse(ctRaw, out int parsedCt) || parsedCt <= 0)
+                    {
+                        return Error(400, "Query parameter 'contentType' must be a positive integer.");
+                    }
+
+                    contentType = parsedCt;
+                }
+
+                return Ok(_backend.ResolveItem(contentId, contentType));
+            }
+
+            // /api/v1/abyss-sl/...
+            if (segments.Length >= 4 && IsSeg(segments[2], "abyss-sl"))
+            {
+                return HandleAbyssSl(method, path, segments, request.Body);
+            }
+
+            // /api/v1/loot/...
+            if (segments.Length >= 4 && IsSeg(segments[2], "loot"))
+            {
+                return HandleLoot(method, path, segments, request.Query, request.Body);
+            }
+
+            return Error(404, $"Route not found: {method} {path}");
+        }
+        catch (JsonException ex)
+        {
+            return Error(400, $"Invalid JSON payload: {ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            return Error(500, $"Internal server error: {ex.Message}");
+        }
+    }
+
+    private ApiResponse HandleAbyssSl(string method, string path, string[] segments, string body)
+    {
+        // /api/v1/abyss-sl/settings
+        if (segments.Length == 4 && IsSeg(segments[3], "settings"))
+        {
+            if (method != "PUT")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            var req = Deserialize<UpdateAbyssSlSettingsRequest>(body) ?? new UpdateAbyssSlSettingsRequest();
+            return Ok(_backend.UpdateAbyssSlSettings(req.Enabled, req.DefeatProtectionEnabled));
+        }
+
+        // /api/v1/abyss-sl/abort
+        if (segments.Length == 4 && IsSeg(segments[3], "abort"))
+        {
+            return method == "POST" ? Ok(_backend.AbortAbyssSl()) : MethodNotAllowed(method, path);
+        }
+
+        // /api/v1/abyss-sl/evaluate-preview
+        if (segments.Length == 4 && IsSeg(segments[3], "evaluate-preview"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            var req = Deserialize<EvaluatePreviewRequest>(body);
+            if (req == null)
+            {
+                return Error(400, "Request body is required.");
+            }
+
+            AbyssMode? mode = null;
+            if (!string.IsNullOrWhiteSpace(req.Mode))
+            {
+                if (!AbyssModeExtensions.TryParseMode(req.Mode, out AbyssMode parsedMode))
+                {
+                    return Error(400, $"Invalid mode '{req.Mode}'. Expected 'nether1' or 'nether2'.");
+                }
+
+                mode = parsedMode;
+            }
+
+            SlEvaluationResult? eval = _backend.EvaluatePreview(
+                mode,
+                req.FloorLevel,
+                req.BattleCategory,
+                req.Drops,
+                req.Rules,
+                req.CaptureId,
+                out string? error);
+
+            if (eval == null)
+            {
+                return Error(400, error ?? "Unable to evaluate preview.");
+            }
+
+            return Ok(eval);
+        }
+
+        // /api/v1/abyss-sl/rules...
+        if (IsSeg(segments[3], "rules"))
+        {
+            // GET /api/v1/abyss-sl/rules
+            if (segments.Length == 4)
+            {
+                return method == "GET" ? Ok(_backend.GetRulesDocument()) : MethodNotAllowed(method, path);
+            }
+
+            if (!AbyssModeExtensions.TryParseMode(segments[4], out AbyssMode mode))
+            {
+                return Error(400, $"Invalid mode '{segments[4]}'. Expected 'nether1' or 'nether2'.");
+            }
+
+            // /api/v1/abyss-sl/rules/{mode}
+            if (segments.Length == 5)
+            {
+                if (method == "PUT")
+                {
+                    List<SlRule>? rules = ParseRulesList(body);
+                    if (rules == null)
+                    {
+                        return Error(400, "Body must be a JSON object with 'rules' array or a JSON array of rules.");
+                    }
+
+                    if (!_backend.ReplaceRules(mode, rules, out List<string> errors))
+                    {
+                        return Error(400, "Validation failed.", errors);
+                    }
+
+                    return Ok(_backend.GetRulesDocument());
+                }
+
+                if (method == "POST")
+                {
+                    SlRule? rule = Deserialize<SlRule>(body);
+                    if (rule == null)
+                    {
+                        return Error(400, "Rule body is required.");
+                    }
+
+                    if (!_backend.AddRule(mode, rule, out SlRule? created, out List<string> errors))
+                    {
+                        return Error(400, "Validation failed.", errors);
+                    }
+
+                    return Created(created!);
+                }
+
+                return MethodNotAllowed(method, path);
+            }
+
+            string ruleId = segments[5];
+
+            // /api/v1/abyss-sl/rules/{mode}/{ruleId}
+            if (segments.Length == 6)
+            {
+                if (method == "PUT")
+                {
+                    SlRule? rule = Deserialize<SlRule>(body);
+                    if (rule == null)
+                    {
+                        return Error(400, "Rule body is required.");
+                    }
+
+                    if (!_backend.UpdateRule(mode, ruleId, rule, out SlRule? saved, out List<string> errors, out bool notFound))
+                    {
+                        return Error(notFound ? 404 : 400, notFound ? "Rule not found." : "Validation failed.", errors);
+                    }
+
+                    return Ok(saved!);
+                }
+
+                if (method == "DELETE")
+                {
+                    if (!_backend.DeleteRule(mode, ruleId))
+                    {
+                        return Error(404, $"Rule '{ruleId}' not found in {mode.ToKey()}.");
+                    }
+
+                    return Ok(new { ok = true, deletedId = ruleId, mode = mode.ToKey() });
+                }
+
+                return MethodNotAllowed(method, path);
+            }
+
+            // /api/v1/abyss-sl/rules/{mode}/{ruleId}/enabled
+            if (segments.Length == 7 && IsSeg(segments[6], "enabled"))
+            {
+                if (method != "PATCH")
+                {
+                    return MethodNotAllowed(method, path);
+                }
+
+                var req = Deserialize<SetRuleEnabledRequest>(body);
+                if (req?.Enabled == null)
+                {
+                    return Error(400, "Field 'enabled' (boolean) is required.");
+                }
+
+                if (!_backend.SetRuleEnabled(mode, ruleId, req.Enabled.Value, out SlRule? saved))
+                {
+                    return Error(404, $"Rule '{ruleId}' not found in {mode.ToKey()}.");
+                }
+
+                return Ok(saved!);
+            }
+
+            // /api/v1/abyss-sl/rules/{mode}/{ruleId}/copy
+            if (segments.Length == 7 && IsSeg(segments[6], "copy"))
+            {
+                if (method != "POST")
+                {
+                    return MethodNotAllowed(method, path);
+                }
+
+                CopyRuleRequest? req = string.IsNullOrWhiteSpace(body)
+                    ? new CopyRuleRequest()
+                    : Deserialize<CopyRuleRequest>(body) ?? new CopyRuleRequest();
+
+                AbyssMode targetMode = mode;
+                if (!string.IsNullOrWhiteSpace(req.TargetMode))
+                {
+                    if (!AbyssModeExtensions.TryParseMode(req.TargetMode, out targetMode))
+                    {
+                        return Error(400, $"Invalid targetMode '{req.TargetMode}'. Expected 'nether1' or 'nether2'.");
+                    }
+                }
+
+                if (!_backend.CopyRule(mode, ruleId, targetMode, req.NewName, out SlRule? copied))
+                {
+                    return Error(404, $"Rule '{ruleId}' not found in {mode.ToKey()}.");
+                }
+
+                return Created(copied!);
+            }
+        }
+
+        return Error(404, $"Route not found: {method} {path}");
+    }
+
+    private ApiResponse HandleLoot(
+        string method,
+        string path,
+        string[] segments,
+        IReadOnlyDictionary<string, string> query,
+        string body)
+    {
+        // GET /api/v1/loot/recent
+        if (segments.Length == 4 && IsSeg(segments[3], "recent"))
+        {
+            if (method != "GET")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            int limit = 100;
+            if (TryGetQueryLong(query, "limit", out long parsedLimit))
+            {
+                limit = (int)Math.Clamp(parsedLimit, 1, 500);
+            }
+
+            query.TryGetValue("source", out string? source);
+            IReadOnlyList<LootCaptureRecord> records = _backend.GetRecentLoot(limit, source);
+            var list = new List<LootCaptureRecord>(records.Count);
+            for (int i = 0; i < records.Count; i++)
+            {
+                list.Add(records[i]);
+            }
+
+            return Ok(new LootRecentResponse { Count = list.Count, Items = list });
+        }
+
+        // GET /api/v1/loot/stats
+        if (segments.Length == 4 && IsSeg(segments[3], "stats"))
+        {
+            if (method != "GET")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            LootStatsDocument doc = _backend.GetLootStatsSnapshot();
+            return Ok(new LootStatsResponse
+            {
+                UpdatedAtUtc = doc.UpdatedAtUtc,
+                Nether1 = doc.Buckets.Nether1,
+                Nether2 = doc.Buckets.Nether2,
+                Combined = _backend.GetCombinedLootStats()
+            });
+        }
+
+        // POST /api/v1/loot/stats/clear
+        if (segments.Length == 5 && IsSeg(segments[3], "stats") && IsSeg(segments[4], "clear"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            ClearLootStatsRequest? req = string.IsNullOrWhiteSpace(body)
+                ? new ClearLootStatsRequest()
+                : Deserialize<ClearLootStatsRequest>(body);
+            string? bucket = req?.Bucket;
+            if (!string.IsNullOrWhiteSpace(bucket))
+            {
+                string lowered = bucket.Trim().ToLowerInvariant();
+                if (lowered is not ("all" or "nether1" or "nether2"))
+                {
+                    return Error(400, $"Invalid bucket '{bucket}'. Expected 'all', 'nether1', or 'nether2'.");
+                }
+            }
+
+            _backend.ClearLootStats(bucket);
+            LootStatsDocument doc = _backend.GetLootStatsSnapshot();
+            return Ok(new LootStatsResponse
+            {
+                UpdatedAtUtc = doc.UpdatedAtUtc,
+                Nether1 = doc.Buckets.Nether1,
+                Nether2 = doc.Buckets.Nether2,
+                Combined = _backend.GetCombinedLootStats()
+            });
+        }
+
+        return Error(404, $"Route not found: {method} {path}");
+    }
+
+    public static CatalogResponse BuildCatalog() => new()
+    {
+        // Note: RarityOp (Exact) and MinBagRank/MaxBagRank are intentionally omitted from the UI catalog
+        // per product requirement; backend evaluator still supports them internally.
+        Modes = new List<CatalogModeDto>
+        {
+            new() { Key = "nether1", Label = "第一深渊" },
+            new() { Key = "nether2", Label = "第二深渊" }
+        },
+        Rarities = new List<CatalogRarityDto>
+        {
+            new() { Value = (int)LootRarity.R, Label = "R" },
+            new() { Value = (int)LootRarity.SR, Label = "SR" },
+            new() { Value = (int)LootRarity.SSR, Label = "SSR" },
+            new() { Value = (int)LootRarity.LE, Label = "LE" },
+            new() { Value = (int)LootRarity.Unique, Label = "UQ" }
+        },
+        EquipmentTypes = new List<CatalogEquipmentTypeDto>
+        {
+            new() { Value = (int)LootEquipmentType.OneHandSword, Label = "片手剑", Group = "weapon" },
+            new() { Value = (int)LootEquipmentType.GreatSword, Label = "双手剑", Group = "weapon" },
+            new() { Value = (int)LootEquipmentType.Fists, Label = "拳", Group = "weapon" },
+            new() { Value = (int)LootEquipmentType.Bow, Label = "弓", Group = "weapon" },
+            new() { Value = (int)LootEquipmentType.Gun, Label = "铳", Group = "weapon" },
+            new() { Value = (int)LootEquipmentType.Staff, Label = "杖", Group = "weapon" },
+            new() { Value = (int)LootEquipmentType.Grimoire, Label = "魔导书", Group = "weapon" },
+            new() { Value = (int)LootEquipmentType.Pickel, Label = "镐子", Group = "weapon" },
+            new() { Value = (int)LootEquipmentType.Mail, Label = "铠", Group = "armor" },
+            new() { Value = (int)LootEquipmentType.Cloak, Label = "披风", Group = "armor" },
+            new() { Value = (int)LootEquipmentType.WorkWear, Label = "工作服", Group = "armor" },
+            new() { Value = (int)LootEquipmentType.Accessory, Label = "饰品", Group = "accessory" }
+        },
+        BattleScopes = new List<CatalogBattleScopeDto>
+        {
+            new() { Value = "any", Label = "全部战斗" },
+            new() { Value = "normal", Label = "仅普通战斗" },
+            new() { Value = "strong", Label = "仅强敌（含Boss/事件）" }
+        },
+        PresetItems = new List<CatalogPresetItemDto>
+        {
+            new() { ContentType = LootItemClassifier.NetherItemContentType, ContentId = LootItemClassifier.AppraisalLensContentId, Label = "鉴定透镜" }
+        }
+    };
+
+    private static List<SlRule>? ParseRulesList(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        string trimmed = body.TrimStart();
+        if (trimmed.StartsWith("[", StringComparison.Ordinal))
+        {
+            return JsonSerializer.Deserialize<List<SlRule>>(body, SlJsonOptions.Compact);
+        }
+
+        ReplaceRulesRequest? wrapped = JsonSerializer.Deserialize<ReplaceRulesRequest>(body, SlJsonOptions.Compact);
+        return wrapped?.Rules;
+    }
+
+    private static T? Deserialize<T>(string body) where T : class
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        return JsonSerializer.Deserialize<T>(body, SlJsonOptions.Compact);
+    }
+
+    private static bool TryGetQueryLong(IReadOnlyDictionary<string, string> query, string key, out long value)
+    {
+        value = 0;
+        return query.TryGetValue(key, out string? raw) && long.TryParse(raw, out value);
+    }
+
+    private static string NormalizePath(string? rawPath)
+    {
+        if (string.IsNullOrWhiteSpace(rawPath))
+        {
+            return "/";
+        }
+
+        string p = rawPath.Trim();
+        int qIdx = p.IndexOf('?');
+        if (qIdx >= 0)
+        {
+            p = p.Substring(0, qIdx);
+        }
+
+        return p.Length > 1 ? p.TrimEnd('/') : p;
+    }
+
+    private static bool IsSeg(string segment, string expected) =>
+        string.Equals(segment, expected, StringComparison.OrdinalIgnoreCase);
+
+    private static ApiResponse Ok(object payload) =>
+        new(200, JsonSerializer.Serialize(payload, SlJsonOptions.Compact));
+
+    private static ApiResponse Created(object payload) =>
+        new(201, JsonSerializer.Serialize(payload, SlJsonOptions.Compact));
+
+    private static ApiResponse MethodNotAllowed(string method, string path) =>
+        Error(405, $"Method {method} is not allowed on {path}.");
+
+    private static ApiResponse Error(int statusCode, string message, List<string>? details = null) =>
+        new(statusCode, JsonSerializer.Serialize(new ApiErrorBody { Error = message, Details = details }, SlJsonOptions.Compact));
+}

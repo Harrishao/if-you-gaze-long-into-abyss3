@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
+using IfYouGazeLongIntoAbyss3.Sl.Unity;
 using Project.Api;
 using Project.Ingame;
 using Project.Ingame.Exploration;
@@ -133,8 +134,40 @@ public static class BattleLootCaptureHooks
             Plugin.Log.LogError("[LootCapture] Failed to locate NetherMapViewController.UpdateView(NetherType, NetherMapModel, NetherFloorModel, int).");
         }
 
+        MethodInfo? explorationTerminate = AccessTools.Method(
+            typeof(ExplorationStageDetailData),
+            nameof(ExplorationStageDetailData.Terminate),
+            Type.EmptyTypes);
+
+        if (explorationTerminate != null)
+        {
+            _harmony.Patch(
+                explorationTerminate,
+                prefix: new HarmonyMethod(typeof(BattleLootCaptureHooks), nameof(ExplorationTerminatePrefix)));
+            patchedCount++;
+        }
+        else
+        {
+            Plugin.Log.LogError("[LootCapture] Failed to locate Exploration.StageDetailData.Terminate().");
+        }
+
         _installed = true;
-        Plugin.Log.LogInfo($"[LootCapture] Installed {patchedCount}/6 loot capture & context hooks.");
+        Plugin.Log.LogInfo($"[LootCapture] Installed {patchedCount}/7 loot capture & context hooks.");
+    }
+
+    private static void ExplorationTerminatePrefix(ExplorationStageDetailData __instance)
+    {
+        try
+        {
+            if (__instance != null)
+            {
+                AbyssSlRuntimeHost.OnExplorationStageTerminated(__instance.Pointer.ToInt64());
+            }
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[LootCapture] Exploration.Terminate hook error: {ex.Message}");
+        }
     }
 
     private static void ChangeSceneToNetherBattlePrefix(ExplorationService.NetherParam __0)
@@ -195,7 +228,19 @@ public static class BattleLootCaptureHooks
     {
         try
         {
-            if (__instance == null || __0 == null || !PluginConfig.EnableLootCapture.Value)
+            if (__instance == null || __0 == null)
+            {
+                return;
+            }
+
+            // Always update SL battle lifecycle gate even if loot capture is disabled,
+            // so defeat/timeout protection remains independent of loot capture.
+            AbyssSlRuntimeHost.OnExplorationStageInitialized(
+                __instance.Pointer.ToInt64(),
+                __0.quest_type,
+                __0.stage_type);
+
+            if (!PluginConfig.EnableLootCapture.Value)
             {
                 return;
             }
@@ -235,7 +280,14 @@ public static class BattleLootCaptureHooks
     {
         try
         {
-            if (__instance == null || __0 == null || !PluginConfig.EnableLootCapture.Value)
+            if (__instance == null || __0 == null)
+            {
+                return;
+            }
+
+            AbyssSlRuntimeHost.OnNonNetherBattleInitialized();
+
+            if (!PluginConfig.EnableLootCapture.Value)
             {
                 return;
             }
