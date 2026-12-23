@@ -53,19 +53,12 @@
   - `_mItems`（`Project.Common.MRecordCache<MItems, long>`）：`Get(contentId)` 的 `type == (long)ItemType.NetherEquipment (91)` 判定装备袋；
   - `GetEquipmentType(long contentId)` → `Project.Master.EquipmentType`（`1010..1080` 武器、`2010..2030` 护甲、`3010` 饰品）。
 - 统计聚合时装备袋按 `(rarity, equipmentType)` 合并不同 Rank（`bag:{rarity}:{equipmentType}`），其他物品严格按 `(contentType, contentId)` 聚合（`item:{contentType}:{contentId}`），避免受 `AbyssMod` 汉化词条变动影响。
-- **装备袋 ID 等阶（2026-12-23 实机确认）**：百位编码 `2100xx=Rank3 (bagRank=0)`、`2101xx=Rank4 (1)`、`2102xx=Rank5 (2)`、`2103xx=浸食Rank5 (3)`、`2104xx=Rank6 (4)`（如 `Nether2` 实测 `210421` = Rank6 SSR 片手剑袋）。
-- **多倍票掉落口径（2026-12-23 实机确认）**：`Nether2` 三倍票的倍率在**结算阶段**才作用于掉落/深渊币（例如战前捕获 `36` 币 / `1` 袋 → 结算开出 `108` 币 / `3` 件），插件刻意记录 `StageDetailData` 原始 1 倍掉落数据。
 
 ---
 
 ## 4. 深渊上下文与后续 SL / 智能多倍票参考
 
-- **战斗节点类型权威来源（2026-12-23 实机踩坑确认）**：
-  - 进战斗期间 `UserData.NetherDataStore.GetNetherData(NetherType).MNetherMapFloorId` 会滞留上一节点值（实测 `Nether1` 31~34 层全读到上一段关底 `Boss`，`Nether2` 为 `0/Unknown`），**不可用于判定 `battleCategory`**（仅作 `FloorLevel` / `FloorIndex` 兜底）。
-  - 权威来源顺序：
-    1. `ExplorationService..ctor` / `SetExplorationParam` 捕获的 `ExplorationService.NetherParam`（含 `QuestType`, `QuestId`, `MNetherMapFloorId`, `FloorLevel`, `FloorIndex`）→ 查 `MNetherMapFloors` 主表；
-    2. `SubViewController.OnFloorClickedEventAsync(int floorLevel, int floorIndex)` 点击快照（同时缓存 `MapModel.FloorModelListPerFloorLevel` 节点表）；
-    3. 仅在 `MNetherFloorBattles` 按 `m_nether_battle_stage_id` 反查结果**唯一无歧义**时作为末级兜底。
+- `UserData.NetherDataStore.GetNetherData(NetherType)` → `Project.User.NetherData`（含 `FloorLevel`、`FloorIndex`、`MNetherMapFloorId`、`ErosionPoint`、`MaxErosionPoint`、`DifficultyLevel`、`UsedTicket`、`UsedTicketDay`）。
 - 场景模型兜底：`Project.Nether.FloorSelection.SubViewController._netherModel`（含 `NetherType`、`CurrentFloorModel`、`PartyModel.GetValidCharacterModels()`）。
 - 节点类型权威主表：`MNetherMapFloors`（`id` → `type`，对应 `Project.Master.NetherFloorType`：`1=Battle`, `2=BattleBoss`, `3=BattleMiniBoss`, `4=Event`）。
 - 后续阶段（SL / 自动驾驶）可用 API：

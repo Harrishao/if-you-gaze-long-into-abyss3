@@ -5,8 +5,6 @@ using HarmonyLib;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using Project.Api;
 using Project.Ingame;
-using Project.Ingame.Exploration;
-using Project.Nether.FloorSelection;
 using DisasterStageDetailData = Project.Ingame.Disaster.StageDetailData;
 using ExplorationStageDetailData = Project.Ingame.Exploration.StageDetailData;
 
@@ -63,93 +61,8 @@ public static class BattleLootCaptureHooks
             Plugin.Log.LogError("[LootCapture] Failed to locate Disaster.StageDetailData.Initialize(BattleSessionStatusResponseEntity).");
         }
 
-        ConstructorInfo? explorationServiceCtor = AccessTools.Constructor(
-            typeof(ExplorationService),
-            new[] { typeof(ExplorationService.IExplorationSceneTransitionParam) });
-
-        if (explorationServiceCtor != null)
-        {
-            _harmony.Patch(
-                explorationServiceCtor,
-                postfix: new HarmonyMethod(typeof(BattleLootCaptureHooks), nameof(ExplorationParamPostfix)));
-            patchedCount++;
-        }
-        else
-        {
-            Plugin.Log.LogError("[LootCapture] Failed to locate ExplorationService..ctor(IExplorationSceneTransitionParam).");
-        }
-
-        MethodInfo? setExplorationParam = AccessTools.Method(
-            typeof(ExplorationService),
-            nameof(ExplorationService.SetExplorationParam),
-            new[] { typeof(ExplorationService.IExplorationSceneTransitionParam) });
-
-        if (setExplorationParam != null)
-        {
-            _harmony.Patch(
-                setExplorationParam,
-                postfix: new HarmonyMethod(typeof(BattleLootCaptureHooks), nameof(ExplorationParamPostfix)));
-            patchedCount++;
-        }
-        else
-        {
-            Plugin.Log.LogError("[LootCapture] Failed to locate ExplorationService.SetExplorationParam(IExplorationSceneTransitionParam).");
-        }
-
-        MethodInfo? floorClick = AccessTools.Method(
-            typeof(SubViewController),
-            nameof(SubViewController.OnFloorClickedEventAsync),
-            new[] { typeof(int), typeof(int) });
-
-        if (floorClick != null)
-        {
-            _harmony.Patch(
-                floorClick,
-                prefix: new HarmonyMethod(typeof(BattleLootCaptureHooks), nameof(FloorClickPrefix)));
-            patchedCount++;
-        }
-        else
-        {
-            Plugin.Log.LogError("[LootCapture] Failed to locate SubViewController.OnFloorClickedEventAsync(int, int).");
-        }
-
         _installed = true;
-        Plugin.Log.LogInfo($"[LootCapture] Installed {patchedCount}/5 loot capture & context hooks.");
-    }
-
-    private static void ExplorationParamPostfix(ExplorationService.IExplorationSceneTransitionParam __0)
-    {
-        try
-        {
-            var netherParam = __0?.TryCast<ExplorationService.NetherParam>();
-            if (netherParam == null)
-            {
-                return;
-            }
-
-            NetherContextReader.RecordNetherParam(
-                (int)netherParam.QuestType,
-                netherParam.QuestId,
-                netherParam.MNetherMapFloorId,
-                netherParam.FloorLevel,
-                netherParam.FloorIndex);
-        }
-        catch (Exception ex)
-        {
-            Plugin.Log.LogWarning($"[LootCapture] ExplorationParam hook error: {ex.Message}");
-        }
-    }
-
-    private static void FloorClickPrefix(SubViewController __instance, int __0, int __1)
-    {
-        try
-        {
-            NetherContextReader.RecordClickedFloor(__instance, __0, __1);
-        }
-        catch (Exception ex)
-        {
-            Plugin.Log.LogWarning($"[LootCapture] FloorClick hook error: {ex.Message}");
-        }
+        Plugin.Log.LogInfo($"[LootCapture] Installed {patchedCount}/2 battle capture hooks.");
     }
 
     private static void ExplorationInitializePostfix(

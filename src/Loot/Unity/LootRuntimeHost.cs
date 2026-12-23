@@ -94,7 +94,7 @@ public static class LootRuntimeHost
             try
             {
                 NetherContextSnapshot context = pending.QuestType is 110 or 111
-                    ? NetherContextReader.Read(pending.QuestType, pending.QuestId)
+                    ? NetherContextReader.Read(pending.QuestType)
                     : new NetherContextSnapshot(null, null, LootBattleCategory.Unknown);
 
                 var input = new RawBattleCaptureInput(

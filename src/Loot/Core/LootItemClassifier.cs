@@ -11,7 +11,7 @@ public static class LootItemClassifier
     public const long MinErosionMaterialId = 200000;
     public const long MinBagContentId = 210000;
     public const long MinRankedBagContentId = 210001;
-    public const long MaxRankedBagContentId = 210999;
+    public const long MaxRankedBagContentId = 210338;
 
     public static bool IsAppraisalLens(int contentType, long contentId) =>
         contentType == NetherItemContentType && contentId == AppraisalLensContentId;
@@ -67,13 +67,7 @@ public static class LootItemClassifier
             return null;
         }
 
-        long offset = contentId - MinRankedBagContentId;
-        if ((offset % 100) >= 40)
-        {
-            return null;
-        }
-
-        return (int)(offset / 100);
+        return (int)((contentId - MinRankedBagContentId) / 100);
     }
 
     public static LootRarity ResolveEffectiveRarity(
@@ -125,28 +119,11 @@ public static class LootItemClassifier
             return LootRarity.None;
         }
 
-        long offset = contentId - MinRankedBagContentId;
-        if ((offset % 100) >= 40)
-        {
-            return LootRarity.None;
-        }
-
-        long tier = (offset % 100) / 10 + 1;
+        long tier = ((contentId - MinRankedBagContentId) % 100) / 10 + 1;
         return tier is >= (long)LootRarity.R and <= (long)LootRarity.LE
             ? (LootRarity)tier
             : LootRarity.None;
     }
-
-    public static string FormatBagRankLabel(int? bagRank) => bagRank switch
-    {
-        0 => "Rank3",
-        1 => "Rank4",
-        2 => "Rank5",
-        3 => "浸食Rank5",
-        4 => "Rank6",
-        > 4 => $"Rank{bagRank.Value + 2}",
-        _ => string.Empty
-    };
 
     public static string BuildLedgerKey(LootDropEntry drop)
     {

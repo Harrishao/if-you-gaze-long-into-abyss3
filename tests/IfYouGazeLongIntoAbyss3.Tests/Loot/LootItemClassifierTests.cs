@@ -86,9 +86,6 @@ public class LootItemClassifierTests
     [InlineData(210221, 2)] // Rank5 SSR
     [InlineData(210301, 3)] // Eroded Rank5
     [InlineData(210338, 3)] // Eroded Rank5 LE max
-    [InlineData(210401, 4)] // Rank6
-    [InlineData(210421, 4)] // Rank6 SSR sword (Nether2 verified)
-    [InlineData(210431, 4)] // Rank6 LE sword
     [InlineData(210000, null)]
     [InlineData(110001, null)]
     [InlineData(200001, null)]
@@ -107,8 +104,6 @@ public class LootItemClassifierTests
     [InlineData(210221, LootRarity.SSR)]
     [InlineData(210321, LootRarity.SSR)]
     [InlineData(210338, LootRarity.LE)]
-    [InlineData(210421, LootRarity.SSR)]
-    [InlineData(210431, LootRarity.LE)]
     public void ResolveEffectiveRarity_InfersBagRarityAcrossAllRanks(long contentId, LootRarity expected)
     {
         LootRarity actual = LootItemClassifier.ResolveEffectiveRarity(
@@ -154,7 +149,6 @@ public class LootItemClassifierTests
     [InlineData(210026, LootEquipmentType.Staff)]
     [InlineData(210027, LootEquipmentType.Grimoire)]
     [InlineData(210028, LootEquipmentType.Pickel)]
-    [InlineData(210421, LootEquipmentType.OneHandSword)]
     [InlineData(210029, LootEquipmentType.Unknown)]
     [InlineData(210020, LootEquipmentType.Unknown)]
     public void ResolveEquipmentType_FallsBackToLastDigitMatchingDropTargets(
@@ -162,19 +156,6 @@ public class LootItemClassifierTests
         LootEquipmentType expected)
     {
         Assert.Equal(expected, LootItemClassifier.ResolveEquipmentType(true, contentId, fromMaster: null));
-    }
-
-    [Theory]
-    [InlineData(0, "Rank3")]
-    [InlineData(1, "Rank4")]
-    [InlineData(2, "Rank5")]
-    [InlineData(3, "浸食Rank5")]
-    [InlineData(4, "Rank6")]
-    [InlineData(5, "Rank7")]
-    [InlineData(null, "")]
-    public void FormatBagRankLabel_FormatsKnownAndFutureRanks(int? bagRank, string expected)
-    {
-        Assert.Equal(expected, LootItemClassifier.FormatBagRankLabel(bagRank));
     }
 
     [Fact]

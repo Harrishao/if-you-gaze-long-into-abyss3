@@ -45,9 +45,6 @@ public class LootStatsStoreTests : IDisposable
         store.Save(agg.CreateSnapshot());
         Assert.False(File.Exists(path + ".tmp"));
 
-        string savedJson = File.ReadAllText(path);
-        Assert.DoesNotContain("\"total\":", savedJson);
-
         var loadedDoc = store.Load();
         var reloadedAgg = new LootStatsAggregator();
         reloadedAgg.LoadFrom(loadedDoc);
