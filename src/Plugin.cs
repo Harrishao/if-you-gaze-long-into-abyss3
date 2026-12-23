@@ -1,6 +1,7 @@
 using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
+using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using Il2CppInterop.Runtime.Injection;
 
 namespace IfYouGazeLongIntoAbyss3;
@@ -17,6 +18,8 @@ public class Plugin : BasePlugin
         Log.LogInfo($"Initializing {MyPluginInfo.PLUGIN_NAME} v{MyPluginInfo.PLUGIN_VERSION}...");
 
         PluginConfig.Init(Config);
+
+        LootRuntimeHost.Initialize();
 
         ClassInjector.RegisterTypeInIl2Cpp<Behaviour>();
         AddComponent<Behaviour>();

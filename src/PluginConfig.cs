@@ -23,6 +23,12 @@ public static class PluginConfig
     public static ConfigEntry<float> StepTimeoutSeconds { get; private set; } = null!;
     public static ConfigEntry<float> BattleTimeoutSeconds { get; private set; } = null!;
 
+    public static ConfigEntry<bool> EnableLootCapture { get; private set; } = null!;
+    public static ConfigEntry<int> MaxCaptureHistory { get; private set; } = null!;
+    public static ConfigEntry<bool> LogCaptureSummary { get; private set; } = null!;
+    public static ConfigEntry<string> LootDataDirectory { get; private set; } = null!;
+    public static ConfigEntry<bool> EnableLootStats { get; private set; } = null!;
+
     public static void Init(ConfigFile config)
     {
         EnableDebugDumpHotkey = config.Bind(
@@ -128,6 +134,41 @@ public static class PluginConfig
             "BattleTimeoutSeconds",
             360f,
             "灾厄首打战斗等待超时阈值（秒）"
+        );
+
+        EnableLootCapture = config.Bind(
+            "LootCapture",
+            "EnableLootCapture",
+            true,
+            "常驻掉落捕获总开关（关闭则不记录也不统计）"
+        );
+
+        MaxCaptureHistory = config.Bind(
+            "LootCapture",
+            "MaxCaptureHistory",
+            500,
+            "loot-captures.jsonl 保留的最近捕获条数上限（达到 MaxCaptureHistory + 100 时原子裁剪回该值，默认 600 -> 500）"
+        );
+
+        LogCaptureSummary = config.Bind(
+            "LootCapture",
+            "LogCaptureSummary",
+            false,
+            "默认关闭以保持日志清洁；开启后每次捕获仅输出 1 行简洁摘要（不含掉落物明细）"
+        );
+
+        LootDataDirectory = config.Bind(
+            "LootCapture",
+            "DataDirectory",
+            "",
+            "掉落数据文件（loot-captures.jsonl / loot-stats.json）存储目录；留空表示插件目录下 data/"
+        );
+
+        EnableLootStats = config.Bind(
+            "LootStats",
+            "EnableLootStats",
+            true,
+            "是否启用深渊（Nether1 / Nether2）统计与全量掉落物列表持久化"
         );
     }
 }

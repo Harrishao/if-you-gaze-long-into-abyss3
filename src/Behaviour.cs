@@ -4,6 +4,7 @@ using BepInEx.Configuration;
 using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Automation.Unity;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
+using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using Il2CppInterop.Runtime.Attributes;
 using UnityEngine;
 
@@ -54,8 +55,15 @@ public class Behaviour : MonoBehaviour
         Plugin.Log.LogInfo("Behaviour initialized.");
     }
 
+    private void OnApplicationQuit()
+    {
+        LootRuntimeHost.Shutdown();
+    }
+
     private void OnDestroy()
     {
+        LootRuntimeHost.Shutdown();
+
         for (int i = 0; i < _ownedTextures.Count; i++)
         {
             if (_ownedTextures[i] != null)
@@ -90,6 +98,8 @@ public class Behaviour : MonoBehaviour
 
     private void Update()
     {
+        LootRuntimeHost.PumpMainThread();
+
         float unscaledDt = Time.unscaledDeltaTime;
 
         if (_toastTimer > 0f)

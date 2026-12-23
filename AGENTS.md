@@ -13,7 +13,7 @@
   - 构建并部署到游戏插件目录：`dotnet build IfYouGazeLongIntoAbyss3.csproj -c Release`
   - 构建成功后，`PostBuild` 目标会自动将 `IfYouGazeLongIntoAbyss3.dll` 与 `IfYouGazeLongIntoAbyss3.pdb` 复制到 `C:\Users\Harrishao\Apps\dotabyss_x_cl\BepInEx\plugins\IfYouGazeLongIntoAbyss3\`。
   - 若游戏进程 `ドットアビスX.exe` 正在运行，目标 DLL 会被占用锁死，此时需提示用户先关闭游戏再重新构建部署。
-- **个人笔记保留原则**：仓库根目录的 `随手的笔记.md` 与 `方便的提示词.md` 属于用户个人笔记，**不要修改或删除**；后续整理的游戏逆向信息统一归档到 `docs/knowledge/`。
+- **个人笔记保留原则**：仓库根目录的 `随手的笔记.md` 属于用户个人笔记，**不要修改或删除**；后续整理的游戏逆向信息统一归档到 `docs/knowledge/`。
 
 ---
 

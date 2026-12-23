@@ -22,6 +22,10 @@
   - `IdleExploration` 双子场景与 `EnhancedScroller` 虚拟化列表读取/定位
   - 奖励资源强类型识别（`ItemType.ExplorationInstantClaimCharacterExp = 62`）与选关优先级
   - 扫荡与不可扫荡回退手打兜底、战败熔断及 `UsePurchasePointPopup` 禁氪防线
+- [掉落捕获、统计与深渊双模式接口](./loot-capture-and-stats.md)
+  - `BattleQuestType`（含 `Nether1=110` / `Nether2=111`）与两套 `StageDetailData.Initialize` 挂钩点
+  - `NetherItemInfoProvider` 强类型元数据查询与稳定聚合 Key 口径
+  - `NetherDataStore.GetNetherData(NetherType)` 与新版 `NetherUtility` 签名变更
 
 ---
 
