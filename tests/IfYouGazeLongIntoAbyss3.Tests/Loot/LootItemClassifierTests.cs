@@ -86,6 +86,11 @@ public class LootItemClassifierTests
     [InlineData(210221, 2)] // Rank5 SSR
     [InlineData(210301, 3)] // Eroded Rank5
     [InlineData(210338, 3)] // Eroded Rank5 LE max
+    [InlineData(210401, 4)] // Rank6 R
+    [InlineData(210413, 4)] // Rank6 SR
+    [InlineData(210421, 4)] // Rank6 SSR
+    [InlineData(210438, 4)] // Rank6 LE max
+    [InlineData(210441, null)]
     [InlineData(210000, null)]
     [InlineData(110001, null)]
     [InlineData(200001, null)]
@@ -104,6 +109,11 @@ public class LootItemClassifierTests
     [InlineData(210221, LootRarity.SSR)]
     [InlineData(210321, LootRarity.SSR)]
     [InlineData(210338, LootRarity.LE)]
+    [InlineData(210401, LootRarity.R)]
+    [InlineData(210413, LootRarity.SR)]
+    [InlineData(210421, LootRarity.SSR)]
+    [InlineData(210438, LootRarity.LE)]
+    [InlineData(210441, LootRarity.None)]
     public void ResolveEffectiveRarity_InfersBagRarityAcrossAllRanks(long contentId, LootRarity expected)
     {
         LootRarity actual = LootItemClassifier.ResolveEffectiveRarity(
@@ -114,6 +124,19 @@ public class LootItemClassifierTests
             isEquipmentBag: true);
 
         Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData(0, "Rank3")]
+    [InlineData(1, "Rank4")]
+    [InlineData(2, "Rank5")]
+    [InlineData(3, "浸食Rank5")]
+    [InlineData(4, "Rank6")]
+    [InlineData(5, "Rank7")]
+    [InlineData(null, "")]
+    public void FormatBagRankLabel_FormatsKnownAndFutureRanks(int? bagRank, string expected)
+    {
+        Assert.Equal(expected, LootItemClassifier.FormatBagRankLabel(bagRank));
     }
 
     [Fact]

@@ -13,7 +13,8 @@ public sealed record PendingHookCapture(
     long QuestId,
     int StageType,
     IReadOnlyList<RawBattleDrop> Drops,
-    string CaptureTag);
+    string CaptureTag,
+    NetherParamSignal? LiveNetherParam = null);
 
 public static class LootRuntimeHost
 {
@@ -94,8 +95,8 @@ public static class LootRuntimeHost
             try
             {
                 NetherContextSnapshot context = pending.QuestType is 110 or 111
-                    ? NetherContextReader.Read(pending.QuestType)
-                    : new NetherContextSnapshot(null, null, LootBattleCategory.Unknown);
+                    ? NetherContextReader.Read(pending.QuestType, pending.QuestId, pending.LiveNetherParam)
+                    : new NetherContextSnapshot(null, null, LootBattleCategory.Unknown, "NonNether");
 
                 var input = new RawBattleCaptureInput(
                     pending.CapturedAtUtc,
@@ -109,9 +110,25 @@ public static class LootRuntimeHost
                     pending.CaptureTag);
 
                 LootCaptureRecord? record = pipeline.ProcessBattleCapture(input, LogWarning);
-                if (record != null && PluginConfig.LogCaptureSummary.Value)
+                if (record != null)
                 {
-                    Plugin.Log.LogInfo(LootPipeline.FormatConciseSummary(record));
+                    if (PluginConfig.LogCaptureSummary.Value)
+                    {
+                        string summary = LootPipeline.FormatConciseSummary(record);
+                        if (!string.IsNullOrEmpty(context.ResolutionSource))
+                        {
+                            summary = $"{summary} ctx={context.ResolutionSource}";
+                        }
+
+                        Plugin.Log.LogInfo(summary);
+                    }
+
+                    if ((pending.QuestType is 110 or 111) &&
+                        context.BattleCategory == LootBattleCategory.Unknown &&
+                        !string.IsNullOrEmpty(context.Diagnostic))
+                    {
+                        LogWarning($"[LootCapture] Nether battleCategory unresolved for #{record.CaptureId}: {context.Diagnostic}");
+                    }
                 }
             }
             catch (Exception ex)

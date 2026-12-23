@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace IfYouGazeLongIntoAbyss3.Loot.Core;
 
@@ -182,6 +183,7 @@ public sealed class HighestBagRarityCounts
     public long Le { get; set; }
     public long Unique { get; set; }
 
+    [JsonIgnore]
     public long Total => None + R + Sr + Ssr + Le + Unique;
 
     public HighestBagRarityCounts Clone() => new()

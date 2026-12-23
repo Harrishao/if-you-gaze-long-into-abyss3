@@ -5,6 +5,10 @@ using HarmonyLib;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using Project.Api;
 using Project.Ingame;
+using Project.Ingame.Exploration;
+using Project.Master;
+using Project.Nether;
+using Project.Nether.FloorSelection;
 using DisasterStageDetailData = Project.Ingame.Disaster.StageDetailData;
 using ExplorationStageDetailData = Project.Ingame.Exploration.StageDetailData;
 
@@ -61,8 +65,128 @@ public static class BattleLootCaptureHooks
             Plugin.Log.LogError("[LootCapture] Failed to locate Disaster.StageDetailData.Initialize(BattleSessionStatusResponseEntity).");
         }
 
+        MethodInfo? changeToNetherBattle = AccessTools.Method(
+            typeof(NetherUtility),
+            nameof(NetherUtility.ChangeSceneToNetherBattle),
+            new[] { typeof(ExplorationService.NetherParam) });
+
+        if (changeToNetherBattle != null)
+        {
+            _harmony.Patch(
+                changeToNetherBattle,
+                prefix: new HarmonyMethod(typeof(BattleLootCaptureHooks), nameof(ChangeSceneToNetherBattlePrefix)));
+            patchedCount++;
+        }
+        else
+        {
+            Plugin.Log.LogError("[LootCapture] Failed to locate NetherUtility.ChangeSceneToNetherBattle(NetherParam).");
+        }
+
+        MethodInfo? explorationSetting = AccessTools.Method(
+            typeof(ExplorationScene),
+            nameof(ExplorationScene.Setting),
+            new[] { typeof(ExplorationService.IExplorationSceneTransitionParam) });
+
+        if (explorationSetting != null)
+        {
+            _harmony.Patch(
+                explorationSetting,
+                prefix: new HarmonyMethod(typeof(BattleLootCaptureHooks), nameof(ExplorationSceneSettingPrefix)));
+            patchedCount++;
+        }
+        else
+        {
+            Plugin.Log.LogError("[LootCapture] Failed to locate ExplorationScene.Setting(IExplorationSceneTransitionParam).");
+        }
+
+        MethodInfo? setExplorationParam = AccessTools.Method(
+            typeof(ExplorationService),
+            nameof(ExplorationService.SetExplorationParam),
+            new[] { typeof(ExplorationService.IExplorationSceneTransitionParam) });
+
+        if (setExplorationParam != null)
+        {
+            _harmony.Patch(
+                setExplorationParam,
+                postfix: new HarmonyMethod(typeof(BattleLootCaptureHooks), nameof(SetExplorationParamPostfix)));
+            patchedCount++;
+        }
+        else
+        {
+            Plugin.Log.LogError("[LootCapture] Failed to locate ExplorationService.SetExplorationParam(IExplorationSceneTransitionParam).");
+        }
+
+        MethodInfo? mapUpdateView = AccessTools.Method(
+            typeof(NetherMapViewController),
+            nameof(NetherMapViewController.UpdateView),
+            new[] { typeof(NetherType), typeof(NetherMapModel), typeof(NetherFloorModel), typeof(int) });
+
+        if (mapUpdateView != null)
+        {
+            _harmony.Patch(
+                mapUpdateView,
+                postfix: new HarmonyMethod(typeof(BattleLootCaptureHooks), nameof(MapUpdateViewPostfix)));
+            patchedCount++;
+        }
+        else
+        {
+            Plugin.Log.LogError("[LootCapture] Failed to locate NetherMapViewController.UpdateView(NetherType, NetherMapModel, NetherFloorModel, int).");
+        }
+
         _installed = true;
-        Plugin.Log.LogInfo($"[LootCapture] Installed {patchedCount}/2 battle capture hooks.");
+        Plugin.Log.LogInfo($"[LootCapture] Installed {patchedCount}/6 loot capture & context hooks.");
+    }
+
+    private static void ChangeSceneToNetherBattlePrefix(ExplorationService.NetherParam __0)
+    {
+        try
+        {
+            NetherContextReader.RecordHookNetherParam(__0, "ChangeSceneToNetherBattle");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[LootCapture] ChangeSceneToNetherBattle hook error: {ex.Message}");
+        }
+    }
+
+    private static void ExplorationSceneSettingPrefix(ExplorationService.IExplorationSceneTransitionParam __0)
+    {
+        try
+        {
+            NetherContextReader.RecordHookNetherParam(
+                __0?.TryCast<ExplorationService.NetherParam>(),
+                "ExplorationScene.Setting");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[LootCapture] ExplorationScene.Setting hook error: {ex.Message}");
+        }
+    }
+
+    private static void SetExplorationParamPostfix(ExplorationService.IExplorationSceneTransitionParam __0)
+    {
+        try
+        {
+            NetherContextReader.RecordHookNetherParam(
+                __0?.TryCast<ExplorationService.NetherParam>(),
+                "SetExplorationParam");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[LootCapture] SetExplorationParam hook error: {ex.Message}");
+        }
+    }
+
+    private static void MapUpdateViewPostfix(NetherType __0, NetherMapModel __1)
+    {
+        try
+        {
+            NetherContextReader.RecordMapModelSnapshot(__0, __1);
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[LootCapture] NetherMapViewController.UpdateView hook error: {ex.Message}");
+        }
     }
 
     private static void ExplorationInitializePostfix(
@@ -85,6 +209,10 @@ public static class BattleLootCaptureHooks
                 drops.AddRange(LootItemClassifier.ParseStageDetailDrops(__0.stage_detail));
             }
 
+            NetherParamSignal? liveParam = __0.quest_type is 110 or 111
+                ? NetherContextReader.TryReadLiveNetherParam(__instance)
+                : null;
+
             string captureTag = $"exp:{__instance.Pointer.ToInt64():X}:{__0.quest_type}:{__0.quest_id}";
             LootRuntimeHost.EnqueueRawCapture(new PendingHookCapture(
                 DateTimeOffset.UtcNow,
@@ -92,7 +220,8 @@ public static class BattleLootCaptureHooks
                 __0.quest_id,
                 __0.stage_type,
                 drops,
-                captureTag));
+                captureTag,
+                liveParam));
         }
         catch (Exception ex)
         {

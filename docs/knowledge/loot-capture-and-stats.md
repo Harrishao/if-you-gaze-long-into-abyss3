@@ -53,13 +53,26 @@
   - `_mItems`（`Project.Common.MRecordCache<MItems, long>`）：`Get(contentId)` 的 `type == (long)ItemType.NetherEquipment (91)` 判定装备袋；
   - `GetEquipmentType(long contentId)` → `Project.Master.EquipmentType`（`1010..1080` 武器、`2010..2030` 护甲、`3010` 饰品）。
 - 统计聚合时装备袋按 `(rarity, equipmentType)` 合并不同 Rank（`bag:{rarity}:{equipmentType}`），其他物品严格按 `(contentType, contentId)` 聚合（`item:{contentType}:{contentId}`），避免受 `AbyssMod` 汉化词条变动影响。
+- 装备袋等阶解码范围已扩展至 `210001..210999`（校验 `(contentId - 210001) % 100 < 40`）：`0=Rank3`、`1=Rank4`、`2=Rank5`、`3=浸食Rank5`、`4=Rank6`（`Nether2` 实测 `210401`/`210402`/`210413`/`210421`），更高阶按 `Rank{bagRank + 2}` 格式化（`LootItemClassifier.FormatBagRankLabel`）。
+- `HighestBagRarityCounts.Total` 已标记 `[JsonIgnore]`，避免 `loot-stats.json` 写出冗余 `"total"` 字段。
 
 ---
 
-## 4. 深渊上下文与后续 SL / 智能多倍票参考
+## 4. 深渊上下文、`battleCategory` 解析坑点与后续参考
 
-- `UserData.NetherDataStore.GetNetherData(NetherType)` → `Project.User.NetherData`（含 `FloorLevel`、`FloorIndex`、`MNetherMapFloorId`、`ErosionPoint`、`MaxErosionPoint`、`DifficultyLevel`、`UsedTicket`、`UsedTicketDay`）。
-- 场景模型兜底：`Project.Nether.FloorSelection.SubViewController._netherModel`（含 `NetherType`、`CurrentFloorModel`、`PartyModel.GetValidCharacterModels()`）。
+- **IL2CPP Harmony 限制（重要）**：
+  - `ExplorationService..ctor(IExplorationSceneTransitionParam)` 在 IL2CPP 下无法使用 Harmony 补丁，会报 `Failed to init IL2CPP patch backend ... Derived classes must provide an implementation.`，原生构造调用不会触发。
+  - 改为在 `Exploration.StageDetailData.Initialize` Postfix 中直接通过 `Resources.FindObjectsOfTypeAll<ExplorationScene>()` 读取存活实例的 `ExplorationScene._service.ExplorationParam`（`TryCast<ExplorationService.NetherParam>()`，优先匹配 `StageDetailData.Pointer`），并辅以非构造函数、非 `UniTask` 钩子：
+    - `NetherUtility.ChangeSceneToNetherBattle(ExplorationService.NetherParam)`（Prefix）
+    - `ExplorationScene.Setting(ExplorationService.IExplorationSceneTransitionParam)`（Prefix）
+    - `ExplorationService.SetExplorationParam(ExplorationService.IExplorationSceneTransitionParam)`（Postfix）
+    - `NetherMapViewController.UpdateView(NetherType, NetherMapModel, NetherFloorModel, int)`（Postfix）
+- **`NetherFloorModel` 双坐标系差异（禁止 `±1` 模糊匹配）**：
+  - `NetherFloorModel` 同时暴露 UI/列表坐标（`FloorLevel` / `FloorIndex`）与服务端 API 坐标（`ApiFloorLevel` / `ApiFloorIndex`）。
+  - 此前 `SubViewController.OnFloorClickedEventAsync` 只比对 `FloorIndex` 并对 `floorLevel ± 1` 做容错扫描，导致整层类型错位（如 `40` Boss 被判为 Normal、`41` 被判为 Boss、`42` 被判为 MiniBoss）。
+  - 地图快照现严格按 `(netherTypeCode, ApiFloorLevel, ApiFloorIndex)` 精确建索引，且 `NetherContextResolver` 严禁做 `±1` 邻层猜测；若仍无法解析（`Unknown`），会输出仅含上下文 ID（不含掉落明细）的诊断日志，并探测 `MNetherFloorBattles` 的 `id` / `m_nether_battle_stage_id` 对应关系。
+- `UserData.NetherDataStore.GetNetherData(NetherType)` → `Project.User.NetherData`（**禁止**用可能滞留旧 Boss 节点的 `MNetherMapFloorId` 判断 `battleCategory`，仅作 `FloorLevel` / `FloorIndex` 兜底；亦含 `ErosionPoint`、`MaxErosionPoint`、`DifficultyLevel`、`UsedTicket`、`UsedTicketDay`）。
+- 场景模型兜底：`Project.Nether.FloorSelection.SubViewController._netherModel`（含 `NetherType`、`MapModel`、`CurrentFloorModel`、`PartyModel.GetValidCharacterModels()`）。
 - 节点类型权威主表：`MNetherMapFloors`（`id` → `type`，对应 `Project.Master.NetherFloorType`：`1=Battle`, `2=BattleBoss`, `3=BattleMiniBoss`, `4=Event`）。
 - 后续阶段（SL / 自动驾驶）可用 API：
   - `Project.Nether.NetherUtility.TransitionNetherFloorSelectionScene(NetherType netherType, bool isFromNetherSkip = false, NetherSkipRewardsModel netherSkipRewards = null)`（相较旧版新增必传 `NetherType` 参数）
