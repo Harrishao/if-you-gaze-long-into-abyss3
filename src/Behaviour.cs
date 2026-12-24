@@ -51,7 +51,6 @@ public class Behaviour : MonoBehaviour
     private Texture2D? _arrowCollapsedTexture;
     private readonly List<Texture2D> _ownedTextures = new();
 
-    // IL2CPP 构造函数
     public Behaviour(IntPtr ptr) : base(ptr)
     {
     }
@@ -122,7 +121,6 @@ public class Behaviour : MonoBehaviour
 
         if (_toastTimer > 0f)
         {
-            // Use unscaledDeltaTime so the HUD stays responsive even if another plugin freezes Time.timeScale.
             _toastTimer -= unscaledDt;
         }
 

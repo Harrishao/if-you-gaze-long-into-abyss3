@@ -126,7 +126,6 @@ public sealed class AbyssSlCoordinator
             return new AbyssSlFrameOutput(AbyssSlStepCommand.None, null, false, StatusMessage);
         }
 
-        // WaitingForBattleReady
         if (!string.Equals(scene, BattleSceneName, StringComparison.Ordinal))
         {
             Abort($"已离开战斗场景（{scene}），取消返回地图");

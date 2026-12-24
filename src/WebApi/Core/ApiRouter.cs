@@ -40,25 +40,21 @@ public sealed class ApiRouter
                 return Error(404, $"Route not found: {method} {path}");
             }
 
-            // /api/v1/health
             if (segments.Length == 3 && IsSeg(segments[2], "health"))
             {
                 return method == "GET" ? Ok(_backend.GetHealth()) : MethodNotAllowed(method, path);
             }
 
-            // /api/v1/status
             if (segments.Length == 3 && IsSeg(segments[2], "status"))
             {
                 return method == "GET" ? Ok(_backend.GetStatus()) : MethodNotAllowed(method, path);
             }
 
-            // /api/v1/catalog
             if (segments.Length == 3 && IsSeg(segments[2], "catalog"))
             {
                 return method == "GET" ? Ok(BuildCatalog()) : MethodNotAllowed(method, path);
             }
 
-            // /api/v1/catalog/resolve-item
             if (segments.Length == 4 && IsSeg(segments[2], "catalog") && IsSeg(segments[3], "resolve-item"))
             {
                 if (method != "GET")
@@ -85,13 +81,11 @@ public sealed class ApiRouter
                 return Ok(_backend.ResolveItem(contentId, contentType));
             }
 
-            // /api/v1/abyss-sl/...
             if (segments.Length >= 4 && IsSeg(segments[2], "abyss-sl"))
             {
                 return HandleAbyssSl(method, path, segments, request.Body);
             }
 
-            // /api/v1/loot/...
             if (segments.Length >= 4 && IsSeg(segments[2], "loot"))
             {
                 return HandleLoot(method, path, segments, request.Query, request.Body);
@@ -111,7 +105,7 @@ public sealed class ApiRouter
 
     private ApiResponse HandleAbyssSl(string method, string path, string[] segments, string body)
     {
-        // /api/v1/abyss-sl/settings
+
         if (segments.Length == 4 && IsSeg(segments[3], "settings"))
         {
             if (method != "PUT")
@@ -123,13 +117,11 @@ public sealed class ApiRouter
             return Ok(_backend.UpdateAbyssSlSettings(req.Enabled, req.DefeatProtectionEnabled));
         }
 
-        // /api/v1/abyss-sl/abort
         if (segments.Length == 4 && IsSeg(segments[3], "abort"))
         {
             return method == "POST" ? Ok(_backend.AbortAbyssSl()) : MethodNotAllowed(method, path);
         }
 
-        // /api/v1/abyss-sl/evaluate-preview
         if (segments.Length == 4 && IsSeg(segments[3], "evaluate-preview"))
         {
             if (method != "POST")
@@ -171,7 +163,6 @@ public sealed class ApiRouter
             return Ok(eval);
         }
 
-        // /api/v1/abyss-sl/rules...
         if (IsSeg(segments[3], "rules"))
         {
             // GET /api/v1/abyss-sl/rules
@@ -319,7 +310,6 @@ public sealed class ApiRouter
         IReadOnlyDictionary<string, string> query,
         string body)
     {
-        // GET /api/v1/loot/recent
         if (segments.Length == 4 && IsSeg(segments[3], "recent"))
         {
             if (method != "GET")
@@ -344,7 +334,6 @@ public sealed class ApiRouter
             return Ok(new LootRecentResponse { Count = list.Count, Items = list });
         }
 
-        // GET /api/v1/loot/stats
         if (segments.Length == 4 && IsSeg(segments[3], "stats"))
         {
             if (method != "GET")
@@ -362,7 +351,6 @@ public sealed class ApiRouter
             });
         }
 
-        // POST /api/v1/loot/stats/clear
         if (segments.Length == 5 && IsSeg(segments[3], "stats") && IsSeg(segments[4], "clear"))
         {
             if (method != "POST")

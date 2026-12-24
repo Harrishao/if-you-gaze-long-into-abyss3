@@ -184,7 +184,6 @@ public static class NetherContextReader
             liveParamSignal = TryReadLiveNetherParam(null);
         }
 
-        // Refresh map snapshot from any live SubViewController and capture fallback coordinates.
         int? modelFloorLevel = null;
         int? modelFloorIndex = null;
         try
@@ -228,7 +227,6 @@ public static class NetherContextReader
             // Keep honest nulls.
         }
 
-        // Fallback floorLevel / floorIndex ONLY from NetherData (NEVER MNetherMapFloorId!).
         int? dataFloorLevel = null;
         int? dataFloorIndex = null;
         try

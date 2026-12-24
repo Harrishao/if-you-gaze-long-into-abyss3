@@ -51,7 +51,6 @@ public static class NetherContextResolver
         long resolvedMapFloorId = 0;
         int resolvedRawType = 0;
 
-        // Tier 1: live ExplorationScene._service.ExplorationParam (authoritative, no freshness check).
         if (liveParamSignal.HasValue)
         {
             TryApplyParamSignal(
@@ -73,7 +72,6 @@ public static class NetherContextResolver
                 ref resolvedRawType);
         }
 
-        // Tier 2: recent NetherParam captured from non-ctor transition hooks.
         if (hookParamSignal.HasValue)
         {
             TryApplyParamSignal(
@@ -95,7 +93,6 @@ public static class NetherContextResolver
                 ref resolvedRawType);
         }
 
-        // Tier 3: NetherData / CurrentFloorModel coordinates fallback (exact API coordinates only — NEVER fuzzy ±1).
         if (dataFallback.HasValue)
         {
             if (!floorLevel.HasValue && dataFallback.Value.FloorLevel is > 0)

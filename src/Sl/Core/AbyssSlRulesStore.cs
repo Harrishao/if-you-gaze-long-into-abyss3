@@ -224,7 +224,6 @@ public sealed class AbyssSlRulesStore
                 return false;
             }
 
-            // Strictly toggles Enabled without altering scope or condition.
             list[idx].Enabled = enabled;
             _document.UpdatedAtUtc = DateTimeOffset.UtcNow;
             SaveLocked(logWarning);

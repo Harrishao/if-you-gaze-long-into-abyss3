@@ -31,7 +31,6 @@ public static class AbyssDefeatProtectionHooks
         int primaryPatched = 0;
         int optionalPatched = 0;
 
-        // Primary void hooks (IL2CPP-safe).
         MethodInfo? defeatStateBegin = AccessTools.Method(
             typeof(ResultDefeatState),
             "OnStateBeginInternal",
@@ -146,7 +145,6 @@ public static class AbyssDefeatProtectionHooks
 
         if (!AbyssSlRuntimeHost.TryConsumeDefeatInterception())
         {
-            // Already intercepted during this battle generation; block duplicate calls.
             return false;
         }
 

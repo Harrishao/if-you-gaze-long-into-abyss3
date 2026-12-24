@@ -105,19 +105,20 @@ public sealed class SlConditionNode
     public List<SlConditionNode>? Children { get; set; }
     public SlConditionNode? Child { get; set; }
 
-    // Equipment bag leaf fields
+
+
     public int Rarity { get; set; } = (int)LootRarity.SSR;
     public SlRarityOperator RarityOp { get; set; } = SlRarityOperator.AtLeast;
     public List<int>? EquipmentTypes { get; set; }
     public int? MinBagRank { get; set; }
     public int? MaxBagRank { get; set; }
 
-    // Item leaf fields
     public List<long>? ContentIds { get; set; }
     public int? ContentType { get; set; }
     public string? Label { get; set; }
 
-    // Shared leaf field
+
+
     public int MinCount { get; set; } = 1;
 
     public SlConditionNode Clone()

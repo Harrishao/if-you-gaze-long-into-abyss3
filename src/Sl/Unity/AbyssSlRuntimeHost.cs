@@ -80,7 +80,6 @@ public static class AbyssSlRuntimeHost
             return;
         }
 
-        // RejectedNonNether or RejectedInvalidStage
         Coordinator.Abort("非深渊战斗，SL 门控已重置");
         RestoreCombatTime();
     }

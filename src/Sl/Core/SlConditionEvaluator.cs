@@ -286,8 +286,6 @@ public static class SlConditionEvaluator
             return false;
         }
 
-        // Flow network (Edmonds-Karp) enforces Semantic A: each unit of drop.Amount
-        // can satisfy at most one unit of demand across overlapping positive leaves in an AND clause.
         const int source = 0;
         int dropOffset = 1;
         int leafOffset = dropOffset + dropCount;

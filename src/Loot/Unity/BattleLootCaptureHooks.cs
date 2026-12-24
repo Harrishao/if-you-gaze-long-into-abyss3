@@ -233,8 +233,6 @@ public static class BattleLootCaptureHooks
                 return;
             }
 
-            // Always update SL battle lifecycle gate even if loot capture is disabled,
-            // so defeat/timeout protection remains independent of loot capture.
             AbyssSlRuntimeHost.OnExplorationStageInitialized(
                 __instance.Pointer.ToInt64(),
                 __0.quest_type,
