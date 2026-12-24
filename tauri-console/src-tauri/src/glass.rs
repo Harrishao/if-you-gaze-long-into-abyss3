@@ -1,12 +1,33 @@
 // DWM blur is a fixed kernel. Blend two click-through surfaces behind the
 // WebView so that the map can add blur even when the rest of the UI is clear.
 use raw_window_handle::{RawWindowHandle, Win32WindowHandle, WindowHandle};
-use std::{cell::RefCell, num::NonZeroIsize, ptr::null_mut};
+use std::{cell::RefCell, num::NonZeroIsize, ptr::null_mut, sync::Once};
 use windows_sys::Win32::{
     Foundation::*,
-    Graphics::Gdi::ClientToScreen,
+    Graphics::Gdi::{ClientToScreen, GetStockObject, BLACK_BRUSH, HBRUSH},
     UI::{Shell::*, WindowsAndMessaging::*},
 };
+
+const LAYER_CLASS: *const u16 = windows_sys::w!("IYGLIA3GlassLayer");
+static REGISTER_LAYER_CLASS: Once = Once::new();
+
+unsafe fn ensure_layer_class() {
+    REGISTER_LAYER_CLASS.call_once(|| {
+        let wc = WNDCLASSW {
+            style: CS_HREDRAW | CS_VREDRAW,
+            lpfnWndProc: Some(DefWindowProcW),
+            cbClsExtra: 0,
+            cbWndExtra: 0,
+            hInstance: null_mut(),
+            hIcon: null_mut(),
+            hCursor: null_mut(),
+            hbrBackground: GetStockObject(BLACK_BRUSH) as HBRUSH,
+            lpszMenuName: null_mut(),
+            lpszClassName: LAYER_CLASS,
+        };
+        RegisterClassW(&wc);
+    });
+}
 
 #[derive(Default)]
 struct Layer {
@@ -15,8 +36,10 @@ struct Layer {
 }
 
 impl Layer {
-    // Called only on the parent window's UI thread. The static controls have
-    // no owner (an owned window would be forced above the WebView).
+    // Called only on the parent window's UI thread. Use a custom BLACK_BRUSH
+    // window class (RGB 0,0,0 is transparent in DWM blur composition) so the
+    // surface doesn't inherit STATIC's COLOR_BTNFACE light-gray wash.
+    // The layers have no owner (an owned window would be forced above the WebView).
     unsafe fn place(&mut self, after: HWND, rect: RECT, strength: u8) {
         if strength == 0 || rect.right <= rect.left || rect.bottom <= rect.top {
             if !self.hwnd.is_null() {
@@ -25,9 +48,10 @@ impl Layer {
             return;
         }
         if self.hwnd.is_null() {
+            ensure_layer_class();
             let hwnd = CreateWindowExW(
                 WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT,
-                windows_sys::w!("STATIC"),
+                LAYER_CLASS,
                 null_mut(),
                 WS_POPUP,
                 0,
@@ -163,4 +187,34 @@ pub fn update(handle: usize, blur: u8, map_blur: u8, bounds: [i32; 4]) {
         g.bounds = bounds;
         g.sync(hwnd);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn glass_layer_class_uses_black_brush() {
+        unsafe {
+            ensure_layer_class();
+            let hwnd = CreateWindowExW(
+                WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_TRANSPARENT,
+                LAYER_CLASS,
+                null_mut(),
+                WS_POPUP,
+                0,
+                0,
+                0,
+                0,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+            );
+            assert!(!hwnd.is_null());
+            let brush = GetClassLongPtrW(hwnd, GCLP_HBRBACKGROUND) as HBRUSH;
+            DestroyWindow(hwnd);
+            assert_eq!(brush, GetStockObject(BLACK_BRUSH) as HBRUSH);
+        }
+    }
 }

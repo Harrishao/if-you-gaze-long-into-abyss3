@@ -1,5 +1,7 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, Copy, FlaskConical, Plus, Trash2, X } from "lucide-react";
+import { createRuleSaver, ruleKey, type RuleSaveMeta } from "./autosave";
 import { ConditionEditor } from "./ConditionEditor";
 import { RulePreview } from "./RulePreview";
 import {
@@ -15,7 +17,6 @@ import {
 import { message, useRuleMutation, type Plugin } from "./plugin";
 import { Toggle } from "./ui";
 
-const ruleKey = (mode: Mode, id: string) => mode + "/" + id;
 function scopeText({ floorMin: a, floorMax: b, battleScope }: Rule["scope"]) {
   const range = a && b ? a + "–" + b + " 层" : a ? a + " 层起" : b ? b + " 层及以下" : "不限楼层";
   return range + " · " + scopeNames[battleScope];
@@ -34,13 +35,13 @@ interface EditProps {
   plugin: Plugin;
   mode: Mode;
   rule: Rule;
-  dirty: boolean;
-  busy: boolean;
+  meta?: RuleSaveMeta;
+  deleting: boolean;
   trial: boolean;
   toggleTrial: () => void;
-  change: (value: Rule) => void;
-  save: () => void;
-  discard: () => void;
+  change: (value: Rule, immediate?: boolean) => void;
+  flush: (trimName?: boolean) => void;
+  retry: () => void;
   remove: () => void;
 }
 
@@ -48,13 +49,13 @@ function Edit({
   rule,
   mode,
   plugin,
-  dirty,
-  busy,
+  meta,
+  deleting,
   trial,
   toggleTrial,
   change,
-  save,
-  discard,
+  flush,
+  retry,
   remove,
 }: EditProps) {
   const [confirm, setConfirm] = useState(false);
@@ -69,16 +70,20 @@ function Edit({
       aria-label={key === "floorMin" ? "最低楼层" : "最高楼层"}
       value={scope[key] ?? ""}
       onChange={(e) =>
-        change({
-          ...rule,
-          scope: { ...scope, [key]: e.target.value === "" ? null : Number(e.target.value) },
-        })
+        change(
+          {
+            ...rule,
+            scope: { ...scope, [key]: e.target.value === "" ? null : Number(e.target.value) },
+          },
+          false,
+        )
       }
+      onBlur={() => flush()}
     />
   );
   const scopes = plugin.catalog.data?.battleScopes ?? [];
   return (
-    <fieldset className="ac-edit" disabled={busy}>
+    <fieldset className="ac-edit" disabled={deleting}>
       <div className="ac-line ac-scope">
         <label className="ac-rulename">
           名称
@@ -86,7 +91,8 @@ function Edit({
             className="ac-titlefield"
             aria-label="规则名称"
             value={rule.name}
-            onChange={(e) => change({ ...rule, name: e.target.value })}
+            onChange={(e) => change({ ...rule, name: e.target.value }, false)}
+            onBlur={() => flush(true)}
           />
         </label>
         <label>
@@ -98,7 +104,9 @@ function Edit({
             value={scope.battleScope}
             aria-label="战斗范围"
             title="强敌包含 MiniBoss、Boss 和事件"
-            onChange={(e) => change({ ...rule, scope: { ...scope, battleScope: e.target.value as Scope } })}
+            onChange={(e) =>
+              change({ ...rule, scope: { ...scope, battleScope: e.target.value as Scope } }, true)
+            }
           >
             {!scopes.some((c) => c.value === scope.battleScope) && (
               <option value={scope.battleScope}>{scopeNames[scope.battleScope]}</option>
@@ -115,7 +123,7 @@ function Edit({
             className="ac-square"
             aria-label="删除规则"
             onClick={() => setConfirm(!confirm)}
-            disabled={!plugin.online}
+            disabled={!plugin.online || deleting}
           >
             <Trash2 size={15} />
           </button>
@@ -123,9 +131,9 @@ function Edit({
       </div>
       {confirm && (
         <div className="ac-line ac-copyline">
-          删除这条规则及其草稿？
+          确认删除这条规则？
           <button onClick={() => setConfirm(false)}>取消</button>
-          <button className="ac-danger" onClick={remove} disabled={!plugin.online}>
+          <button className="ac-danger" onClick={remove} disabled={!plugin.online || deleting}>
             确认删除
           </button>
         </div>
@@ -133,7 +141,8 @@ function Edit({
       <ConditionEditor
         value={rule.condition}
         plugin={plugin}
-        change={(condition) => change({ ...rule, condition })}
+        change={(condition, immediate) => change({ ...rule, condition }, immediate)}
+        flush={() => flush()}
       />
       <div className="ac-line ac-bottom">
         <button className="ac-textbtn" aria-expanded={trial} onClick={toggleTrial}>
@@ -141,18 +150,24 @@ function Edit({
           规则集试算{trial ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
         <span className="ac-space" />
-        {dirty && (
-          <button className="ac-textbtn" onClick={discard}>
-            放弃更改
-          </button>
+        {meta?.status === "saving" || meta?.status === "pending" ? (
+          <small role="status">正在自动保存…</small>
+        ) : meta?.status === "invalid" ? (
+          <small className="ac-danger">修正错误后自动保存</small>
+        ) : meta?.status === "offline" ? (
+          <small>离线暂存，重连后自动保存</small>
+        ) : meta?.status === "error" ? (
+          <>
+            <small role="alert" className="ac-danger">
+              保存失败：{meta.error}
+            </small>
+            <button className="ac-textbtn" onClick={retry}>
+              重试
+            </button>
+          </>
+        ) : (
+          <small>已自动保存</small>
         )}
-        <button
-          className="ac-cta"
-          disabled={!dirty || !!warn || !plugin.online || !plugin.rules.isSuccess}
-          onClick={save}
-        >
-          {dirty ? "保存规则" : "已保存"}
-        </button>
       </div>
       {warn && (
         <small role="alert" className="ac-danger">
@@ -168,95 +183,210 @@ type Notice = { text: string; target?: Mode; id?: string };
 export function RulePanel({ plugin, visible, wide }: { plugin: Plugin; visible: boolean; wide: boolean }) {
   const [mode, setMode] = useState<Mode>("nether1");
   const [active, setActive] = useState<Record<Mode, string | null>>({ nether1: null, nether2: null });
-  const [drafts, setDrafts] = useState<Record<string, Rule>>({});
+  const [local, setLocal] = useState<Record<string, Rule>>({});
+  const [saveMeta, setSaveMeta] = useState<Record<string, RuleSaveMeta>>({});
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const [trial, setTrial] = useState(false);
   const [copyId, setCopyId] = useState<string>();
   const [notice, setNotice] = useState<Notice>();
   const mutation = useRuleMutation(plugin);
+  const cache = useQueryClient();
   const { client, rules, catalog } = plugin;
+
+  const clientRef = useRef(client);
+  clientRef.current = client;
+  const portRef = useRef(plugin.port);
+  portRef.current = plugin.port;
+  const onlineRef = useRef(plugin.online);
+  onlineRef.current = plugin.online;
+
+  const saverRef = useRef<ReturnType<typeof createRuleSaver>>();
+  if (!saverRef.current) {
+    saverRef.current = createRuleSaver({
+      delayMs: 350,
+      isOnline: () => onlineRef.current,
+      validate: ruleError,
+      persist: (targetMode, rule) => clientRef.current.save(targetMode, rule),
+      formatError: (error) => (error instanceof Error ? message(error) : String(error)),
+      onSaved: (savedMode, savedRule, sentRule, stillLatest) => {
+        const key = ruleKey(savedMode, savedRule.id);
+        cache.setQueryData<Rules>([portRef.current, "rules"], (old) =>
+          old ? put(old, savedMode, savedRule) : old,
+        );
+        if (stillLatest) {
+          setLocal((prev) => {
+            if (!(key in prev)) return prev;
+            if (sentRule.name === savedRule.name) {
+              const next = { ...prev };
+              delete next[key];
+              return next;
+            }
+            return { ...prev, [key]: { ...savedRule, name: sentRule.name } };
+          });
+        }
+      },
+      onStatus: (key, meta) => {
+        setSaveMeta((prev) => {
+          if (meta.status === "saved") {
+            if (!(key in prev)) return prev;
+            const next = { ...prev };
+            delete next[key];
+            return next;
+          }
+          const cur = prev[key];
+          if (cur && cur.status === meta.status && cur.error === meta.error) return prev;
+          return { ...prev, [key]: meta };
+        });
+      },
+    });
+  }
+  const saver = saverRef.current;
+
   const saved = rules.data?.[mode] ?? [];
-  const fresh = drafts[ruleKey(mode, "")];
-  const entries = fresh ? [fresh, ...saved] : saved;
-  const selected = entries.find((r) => r.id === active[mode]) ?? (wide ? entries[0] : undefined);
+  const selected = saved.find((r) => r.id === active[mode]) ?? (wide ? saved[0] : undefined);
   const ready = plugin.online && rules.isSuccess && catalog.isSuccess;
   const locked = mutation.isPending;
+
   const switchTo = (m: Mode, id: string | null) => {
+    void saver.flushAll();
     setCopyId(undefined);
     setNotice(undefined);
     setMode(m);
     setActive((prev) => ({ ...prev, [m]: id }));
   };
+
   useEffect(() => {
-    if (!visible) setCopyId(undefined);
-  }, [visible]);
+    if (!visible) {
+      void saver.flushAll();
+      setCopyId(undefined);
+    }
+  }, [visible, saver]);
+
+  useEffect(() => {
+    if (plugin.online && plugin.rules.isSuccess) {
+      void saver.flushOffline();
+    }
+  }, [plugin.online, plugin.rules.isSuccess, saver]);
+
+  useEffect(() => {
+    const flushAll = () => {
+      void saver.flushAll();
+    };
+    const onVisibility = () => {
+      if (document.hidden) flushAll();
+    };
+    window.addEventListener("beforeunload", flushAll);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("beforeunload", flushAll);
+      document.removeEventListener("visibilitychange", onVisibility);
+      saver.dispose();
+    };
+  }, [saver]);
+
   if (!visible) return null;
 
-  function updateDraft(id: string, value?: Rule) {
-    setDrafts((prev) => {
-      const next = { ...prev };
-      if (value) next[ruleKey(mode, id)] = value;
-      else delete next[ruleKey(mode, id)];
-      return next;
-    });
+  function handleEdit(targetMode: Mode, updated: Rule, immediate = true) {
+    const key = ruleKey(targetMode, updated.id);
+    setLocal((prev) => ({ ...prev, [key]: updated }));
+    setNotice(undefined);
+    saver.schedule(targetMode, updated, immediate);
+  }
+  function flushRule(targetMode: Mode, id: string, trimName = false) {
+    const key = ruleKey(targetMode, id);
+    if (trimName && !saver.hasPendingOrInFlight(key)) {
+      setLocal((prev) => {
+        const current = prev[key];
+        const serverRule = rules.data?.[targetMode].find((item) => item.id === id);
+        if (!current || !serverRule || current.name === serverRule.name) return prev;
+        if (current.name.trim() === serverRule.name) {
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        }
+        return prev;
+      });
+    }
+    void saver.flush(key);
   }
   function create() {
-    if (!fresh) updateDraft("", makeRule(catalog.data));
-    switchTo(mode, "");
+    mutation.mutate(async () => {
+      const created = await client.save(mode, makeRule(catalog.data));
+      switchTo(mode, created.id);
+      setNotice({ text: "已新建规则" });
+      return (old) => put(old, mode, created);
+    });
   }
   function toggle(r: Rule) {
-    if (!r.id) {
-      updateDraft("", { ...r, enabled: !r.enabled });
+    const key = ruleKey(mode, r.id);
+    const current = local[key] ?? r;
+    const toggled = { ...current, enabled: !current.enabled };
+    if ((key in local || saver.hasPendingOrInFlight(key)) && !ruleError(toggled)) {
+      handleEdit(mode, toggled, true);
       return;
     }
     mutation.mutate(async () => {
       const updated = await client.toggleRule(mode, r.id, !r.enabled);
+      saver.syncEnabled(key, updated.enabled);
+      setLocal((prev) =>
+        key in prev ? { ...prev, [key]: { ...prev[key], enabled: updated.enabled } } : prev,
+      );
       return (old) => put(old, mode, updated);
     });
   }
   function copy(source: Rule, target: Mode) {
+    const key = ruleKey(mode, source.id);
     mutation.mutate(async () => {
+      await saver.flush(key);
       const clone = await client.copy(mode, source.id, target);
       setCopyId(undefined);
       setNotice({ text: "已复制到" + modes[target], target, id: clone.id });
       return (old) => put(old, target, clone);
     });
   }
-  function save(r: Rule) {
-    mutation.mutate(async () => {
-      const updated = await client.save(mode, r);
-      updateDraft(r.id);
-      switchTo(mode, updated.id);
-      setNotice({ text: "已保存到" + modes[mode] });
-      return (old) => put(old, mode, updated);
-    });
-  }
   function remove(id: string) {
-    mutation.mutate(async () => {
-      await client.remove(mode, id);
-      updateDraft(id);
-      switchTo(mode, null);
-      return (old) => ({ ...old, [mode]: old[mode].filter((r) => r.id !== id) });
-    });
+    const key = ruleKey(mode, id);
+    setDeletingKey(key);
+    mutation.mutate(
+      async () => {
+        await saver.cancel(key);
+        setLocal((prev) => {
+          if (!(key in prev)) return prev;
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        setSaveMeta((prev) => {
+          if (!(key in prev)) return prev;
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+        await client.remove(mode, id);
+        switchTo(mode, null);
+        return (old) => ({ ...old, [mode]: old[mode].filter((r) => r.id !== id) });
+      },
+      {
+        onSettled: () => setDeletingKey((prev) => (prev === key ? null : prev)),
+      },
+    );
   }
   function edit(r: Rule) {
-    const draft = drafts[ruleKey(mode, r.id)];
-    const current = draft ? { ...draft, enabled: r.enabled } : r;
+    const key = ruleKey(mode, r.id);
+    const current = local[key] ?? r;
     return (
       <Edit
-        key={ruleKey(mode, r.id)}
+        key={key}
         mode={mode}
         plugin={plugin}
-        busy={locked}
+        meta={saveMeta[key]}
+        deleting={deletingKey === key}
         rule={current}
-        dirty={!!draft}
         trial={trial}
         toggleTrial={() => setTrial(!trial)}
-        change={(updated) => {
-          updateDraft(r.id, updated);
-          setNotice(undefined);
-        }}
-        discard={() => updateDraft(r.id)}
-        save={() => save(current)}
+        change={(updated, immediate = true) => handleEdit(mode, updated, immediate)}
+        flush={(trimName) => flushRule(mode, r.id, trimName)}
+        retry={() => void saver.retry(key)}
         remove={() => remove(r.id)}
       />
     );
@@ -264,42 +394,47 @@ export function RulePanel({ plugin, visible, wide }: { plugin: Plugin; visible: 
   function row(r: Rule) {
     const open = selected?.id === r.id;
     const key = ruleKey(mode, r.id);
-    const draft = drafts[key];
-    const dirty = !!draft;
-    const shown = draft ?? r;
+    const meta = saveMeta[key];
+    const shown = local[key] ?? r;
+    const statusBadge =
+      meta?.status === "invalid"
+        ? " · 待修正"
+        : meta?.status === "error"
+          ? " · 保存失败"
+          : meta?.status === "offline"
+            ? " · 待同步"
+            : "";
     const pick = () => switchTo(mode, !wide && open ? null : r.id);
     return (
       <Fragment key={key}>
         <div className="ac-line ac-rowline" data-active={open || undefined}>
           <Toggle
             label={"启用" + shown.name}
-            title={r.id ? "立即切换已保存规则的启用状态" : "保存后生效"}
-            active={r.enabled}
-            disabled={locked || (!ready && !!r.id)}
+            title="立即切换规则的启用状态"
+            active={shown.enabled}
+            disabled={locked || !ready}
             onClick={() => toggle(r)}
           />
           <button className="ac-pick" aria-expanded={open} onClick={pick}>
             <span className="ac-nametext">
               <strong>
                 {shown.name || "未命名规则"}
-                {dirty && <small> · 草稿</small>}
+                {statusBadge && <small>{statusBadge}</small>}
               </strong>
               <small>{scopeText(shown.scope)}</small>
             </span>
           </button>
-          {r.id && (
-            <button
-              aria-label={"复制" + r.name}
-              className="ac-copy"
-              disabled={locked || !ready}
-              aria-expanded={copyId === r.id}
-              onClick={() => setCopyId(copyId === r.id ? undefined : r.id)}
-            >
-              <Copy size={15} />
-              <span>复制</span>
-              <ChevronDown size={13} />
-            </button>
-          )}
+          <button
+            aria-label={"复制" + shown.name}
+            className="ac-copy"
+            disabled={locked || !ready}
+            aria-expanded={copyId === r.id}
+            onClick={() => setCopyId(copyId === r.id ? undefined : r.id)}
+          >
+            <Copy size={15} />
+            <span>复制</span>
+            <ChevronDown size={13} />
+          </button>
           {!wide && (
             <button className="ac-square" aria-label={open ? "收起" : "展开"} onClick={pick}>
               {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
@@ -317,7 +452,9 @@ export function RulePanel({ plugin, visible, wide }: { plugin: Plugin; visible: 
             <button className="ac-square" aria-label="取消复制" onClick={() => setCopyId(undefined)}>
               <X size={14} />
             </button>
-            {dirty && <small>仅复制已保存的内容</small>}
+            {(meta?.status === "invalid" || meta?.status === "error") && (
+              <small>当前规则有未保存修改，将复制上次已保存内容</small>
+            )}
           </div>
         )}
         {!wide && open && edit(r)}
@@ -347,7 +484,7 @@ export function RulePanel({ plugin, visible, wide }: { plugin: Plugin; visible: 
         <span className="ac-space" />
         <button className="ac-cta ac-create" disabled={locked || !ready} onClick={create}>
           <Plus size={15} />
-          {fresh ? "继续新建" : "新建规则"}
+          新建规则
         </button>
       </div>
       {mutation.error && (
@@ -371,15 +508,15 @@ export function RulePanel({ plugin, visible, wide }: { plugin: Plugin; visible: 
       {!ready && (
         <div className="ac-flash">
           {!plugin.online
-            ? "连接游戏后可以保存规则"
+            ? "连接游戏后可以修改和新建规则"
             : rules.isError || catalog.isError
               ? "无法加载规则或字典，正在重试"
               : "正在读取规则"}
         </div>
       )}
-      {entries.length ? (
+      {saved.length ? (
         <div className={wide ? "ac-split" : ""}>
-          <div className="ac-list">{entries.map(row)}</div>
+          <div className="ac-list">{saved.map(row)}</div>
           {wide && selected && edit(selected)}
         </div>
       ) : (

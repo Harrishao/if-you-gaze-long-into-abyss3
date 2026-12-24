@@ -199,7 +199,7 @@ select:disabled {
 #abyss-scope .ac-window {
   /* Uiverse glass, codebykay101: https://uiverse.io/codebykay101/ugly-lion-23 */
   &:not([data-theme="game"]) .ac-sheet {
-    background: linear-gradient(#fff2, transparent);
+    background: var(--glass-tint);
     border: 1px solid rgba(255, 255, 255, 0.1);
     box-shadow: 0 25px 25px rgba(0, 0, 0, 0.25);
   }
@@ -207,7 +207,7 @@ select:disabled {
     background-color: color-mix(in srgb, var(--wash) 55%, transparent);
   }
   & .ac-chart.ac-sheet {
-    background: linear-gradient(#fff2, transparent), color-mix(in srgb, var(--mapbg) var(--map-opacity), transparent);
+    background: var(--glass-tint), color-mix(in srgb, var(--mapbg) var(--map-opacity), transparent);
     backdrop-filter: blur(var(--map-blur));
   }
   & .ac-chart :is(.ac-key, .ac-focus, .ac-graphhead) {

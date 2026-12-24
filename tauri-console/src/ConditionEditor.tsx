@@ -8,7 +8,8 @@ import { useDebounced, type Plugin } from "./plugin";
 interface Props<T extends Condition = Condition> {
   value: T;
   plugin: Plugin;
-  change: (value: T) => void;
+  change: (value: T, immediate?: boolean) => void;
+  flush?: () => void;
   remove?: () => void;
 }
 
@@ -31,7 +32,7 @@ function BagFields({ value, change, plugin }: Props<Bag>) {
         onChange={(e) => {
           const id = e.target.value;
           setMultiple(id === "multi");
-          if (id !== "multi") change({ ...value, equipmentTypes: id ? [Number(id)] : [] });
+          if (id !== "multi") change({ ...value, equipmentTypes: id ? [Number(id)] : [] }, true);
         }}
       >
         <option value="">任意装备袋</option>
@@ -49,7 +50,7 @@ function BagFields({ value, change, plugin }: Props<Bag>) {
         className="ac-quality"
         aria-label="最低品质"
         value={value.rarity}
-        onChange={(e) => change({ ...value, rarity: Number(e.target.value) })}
+        onChange={(e) => change({ ...value, rarity: Number(e.target.value) }, true)}
       >
         {rarities.map((q) => (
           <option key={q.value} value={q.value}>
@@ -65,12 +66,15 @@ function BagFields({ value, change, plugin }: Props<Bag>) {
               aria-pressed={types.includes(t.value)}
               onClick={() => {
                 setMultiple(true);
-                change({
-                  ...value,
-                  equipmentTypes: types.includes(t.value)
-                    ? types.filter((id) => id !== t.value)
-                    : [...types, t.value],
-                });
+                change(
+                  {
+                    ...value,
+                    equipmentTypes: types.includes(t.value)
+                      ? types.filter((id) => id !== t.value)
+                      : [...types, t.value],
+                  },
+                  true,
+                );
               }}
             >
               {t.label}
@@ -89,12 +93,14 @@ function ItemInput({
   type,
   label,
   change,
+  flush,
 }: {
   plugin: Plugin;
   id: Id;
   type: number;
   label?: string | null;
   change: (id: Id) => void;
+  flush?: () => void;
 }) {
   const [typed, setTyped] = useState(id ? String(id) : "");
   useEffect(() => {
@@ -124,12 +130,13 @@ function ItemInput({
           setTyped(text);
           change(parseId(text));
         }}
+        onBlur={flush}
       />
     </span>
   );
 }
 
-function ItemFields({ value, change, plugin }: Props<Item>) {
+function ItemFields({ value, change, flush, plugin }: Props<Item>) {
   return (
     <>
       <span className="ac-symbol">
@@ -143,26 +150,30 @@ function ItemFields({ value, change, plugin }: Props<Item>) {
             plugin={plugin}
             type={value.contentType ?? 31}
             label={value.contentIds.length === 1 ? value.label : null}
+            flush={flush}
             change={(updated) =>
-              change({
-                ...value,
-                label: null,
-                contentIds: value.contentIds.map((v, index) => (index === i ? updated : v)),
-              })
+              change(
+                {
+                  ...value,
+                  label: null,
+                  contentIds: value.contentIds.map((v, index) => (index === i ? updated : v)),
+                },
+                false,
+              )
             }
           />
         </span>
       ))}
       <button
         className="ac-textbtn"
-        onClick={() => change({ ...value, contentIds: [...value.contentIds, 0] })}
+        onClick={() => change({ ...value, contentIds: [...value.contentIds, 0] }, true)}
       >
         + ID
       </button>
       {value.contentIds.length > 1 && (
         <button
           className="ac-textbtn"
-          onClick={() => change({ ...value, contentIds: value.contentIds.slice(0, -1) })}
+          onClick={() => change({ ...value, contentIds: value.contentIds.slice(0, -1) }, true)}
         >
           移除末项
         </button>
@@ -171,7 +182,7 @@ function ItemFields({ value, change, plugin }: Props<Item>) {
   );
 }
 
-function ConditionNode({ value, plugin, change, remove }: Props) {
+function ConditionNode({ value, plugin, change, flush, remove }: Props) {
   const [adding, setAdding] = useState(false);
   const close = remove && (
     <button aria-label="移除条件" className="ac-square" onClick={remove}>
@@ -182,7 +193,7 @@ function ConditionNode({ value, plugin, change, remove }: Props) {
     <button
       className="ac-textbtn"
       title="将此条件取反"
-      onClick={() => change({ type: "not", child: value })}
+      onClick={() => change({ type: "not", child: value }, true)}
     >
       非
     </button>
@@ -193,7 +204,7 @@ function ConditionNode({ value, plugin, change, remove }: Props) {
         <div className="ac-ghead">
           <strong>不满足</strong>
           <span className="ac-space" />
-          <button className="ac-textbtn" onClick={() => change(value.child)}>
+          <button className="ac-textbtn" onClick={() => change(value.child, true)}>
             取消取反
           </button>
           {close}
@@ -202,7 +213,8 @@ function ConditionNode({ value, plugin, change, remove }: Props) {
           <ConditionNode
             value={value.child}
             plugin={plugin}
-            change={(child) => change({ ...value, child })}
+            flush={flush}
+            change={(child, immediate) => change({ ...value, child }, immediate)}
           />
         </div>
       </div>
@@ -211,9 +223,9 @@ function ConditionNode({ value, plugin, change, remove }: Props) {
     return (
       <div className="ac-atom" style={{ "--loot": colors[value.type === "item" ? 3 : value.rarity] }}>
         {value.type === "item" ? (
-          <ItemFields value={value} change={change} plugin={plugin} />
+          <ItemFields value={value} change={change} flush={flush} plugin={plugin} />
         ) : (
-          <BagFields value={value} change={change} plugin={plugin} />
+          <BagFields value={value} change={change} flush={flush} plugin={plugin} />
         )}
         <span className="ac-space" />
         <label className="ac-count">
@@ -224,7 +236,8 @@ function ConditionNode({ value, plugin, change, remove }: Props) {
             className="ac-number"
             min={1}
             value={value.minCount || ""}
-            onChange={(e) => change({ ...value, minCount: Number(e.target.value) })}
+            onChange={(e) => change({ ...value, minCount: Number(e.target.value) }, false)}
+            onBlur={flush}
           />
         </label>
         {close}
@@ -233,7 +246,7 @@ function ConditionNode({ value, plugin, change, remove }: Props) {
   }
 
   const add = (n: Condition) => {
-    change({ ...value, children: [...value.children, n] });
+    change({ ...value, children: [...value.children, n] }, true);
     setAdding(false);
   };
   return (
@@ -244,7 +257,7 @@ function ConditionNode({ value, plugin, change, remove }: Props) {
           aria-label="条件组关系"
           className="ac-op"
           value={value.type}
-          onChange={(e) => change({ ...value, type: e.target.value === "and" ? "and" : "or" })}
+          onChange={(e) => change({ ...value, type: e.target.value === "and" ? "and" : "or" }, true)}
         >
           <option value="or">满足任一</option>
           <option value="and">全部满足</option>
@@ -275,10 +288,19 @@ function ConditionNode({ value, plugin, change, remove }: Props) {
             key={i + child.type}
             plugin={plugin}
             value={child}
-            change={(updated) =>
-              change({ ...value, children: value.children.map((c, index) => (index === i ? updated : c)) })
+            flush={flush}
+            change={(updated, immediate) =>
+              change(
+                { ...value, children: value.children.map((c, index) => (index === i ? updated : c)) },
+                immediate,
+              )
             }
-            remove={() => change({ ...value, children: value.children.filter((_, index) => index !== i) })}
+            remove={() =>
+              change(
+                { ...value, children: value.children.filter((_, index) => index !== i) },
+                true,
+              )
+            }
           />
         ))}
       </div>
@@ -293,7 +315,7 @@ export function ConditionEditor(props: Props) {
     wrap = (
       <div className="ac-line">
         <h4>掉落要求</h4>
-        <button className="ac-textbtn" onClick={() => change({ type: "or", children: [value] })}>
+        <button className="ac-textbtn" onClick={() => change({ type: "or", children: [value] }, true)}>
           转为条件组
         </button>
       </div>

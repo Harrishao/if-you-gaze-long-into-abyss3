@@ -2,6 +2,7 @@
   container-type: inline-size;
   & .ac-window {
     --base: light-dark(#eef0f6, #1b1c22);
+    --glass-tint: linear-gradient(light-dark(#fff2, #080b1433), light-dark(transparent, #080b141a));
     --title: light-dark(#e7eaf4, #1d1e25);
     --panel: light-dark(#fbfcff, #25262d);
     --field: light-dark(#fff, #30313b);
@@ -38,7 +39,7 @@
     font-variant-numeric: tabular-nums;
     border: var(--frame) solid var(--edge2);
     position: relative;
-    background: linear-gradient(#fff2, transparent), color-mix(in srgb, var(--base) var(--opacity), transparent);
+    background: var(--glass-tint), color-mix(in srgb, var(--base) var(--opacity), transparent);
     backdrop-filter: blur(var(--blur));
     border-color: #ffffff1a;
     color: var(--ink);
@@ -55,6 +56,7 @@
   & .ac-window[data-theme="game"] {
     color-scheme: dark;
     --base: #000;
+    --glass-tint: linear-gradient(#fff2, transparent);
     --title: #3d346c;
     --panel: #19162c;
     --field: #28243f;

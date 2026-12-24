@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { makeRule } from "../src/model";
+import { makeRule, type Rule } from "../src/model";
 
 async function bounds(locator: Locator) {
   await expect(locator).toBeVisible();
@@ -30,7 +30,11 @@ const fixtures: Record<string, unknown> = {
     rarities: [],
     equipmentTypes: [],
     presetItems: [],
-    battleScopes: [{ value: "any", label: "全部战斗" }],
+    battleScopes: [
+      { value: "any", label: "全部战斗" },
+      { value: "normal", label: "仅普通战斗" },
+      { value: "strong", label: "仅强敌（含Boss/事件）" },
+    ],
   },
   "abyss-sl/rules": { nether1: [{ ...makeRule(), id: "r1", name: "透镜" }], nether2: [] },
   "loot/stats": {},
@@ -39,16 +43,42 @@ const fixtures: Record<string, unknown> = {
 
 for (const width of [630, 960]) {
   test(
-    "full width navigation keeps the selected node and unsaved edits at " + width + " px",
+    "full width navigation keeps the selected node and autosaves rules at " + width + " px",
     async ({ page }) => {
       await page.setViewportSize({ width, height: 1050 });
-      const writes: string[] = [];
+      const db: Record<"nether1" | "nether2", Rule[]> = {
+        nether1: [{ ...makeRule(), id: "r1", name: "透镜" }],
+        nether2: [],
+      };
+      let seq = 2;
+      const writes: Array<{ method: string; path: string; body: Partial<Rule> | null }> = [];
       await page.route("**/api/v1/**", (route) => {
         const req = route.request();
+        const method = req.method();
         const path = new URL(req.url()).pathname.slice("/api/v1/".length);
-        if (req.method() !== "GET") writes.push(req.method() + " " + path);
+        const body = req.postData() ? (JSON.parse(req.postData()!) as Partial<Rule>) : null;
+        if (method !== "GET") writes.push({ method, path, body });
+        const headers = { "Access-Control-Allow-Origin": "*" };
+        if (path === "abyss-sl/rules" && method === "GET") {
+          return route.fulfill({ headers, json: { nether1: db.nether1, nether2: db.nether2 } });
+        }
+        const modeMatch = /^abyss-sl\/rules\/(nether1|nether2)(?:\/([^/]+))?$/.exec(path);
+        if (modeMatch) {
+          const mode = modeMatch[1] as "nether1" | "nether2";
+          const ruleId = modeMatch[2];
+          if (method === "POST" && !ruleId && body) {
+            const created: Rule = { ...(body as Rule), id: "r" + seq++ };
+            db[mode] = [...db[mode], created];
+            return route.fulfill({ status: 201, headers, json: created });
+          }
+          if (method === "PUT" && ruleId && body) {
+            const updated: Rule = { ...(body as Rule), id: ruleId };
+            db[mode] = db[mode].map((item) => (item.id === ruleId ? updated : item));
+            return route.fulfill({ status: 200, headers, json: updated });
+          }
+        }
         return route.fulfill({
-          headers: { "Access-Control-Allow-Origin": "*" },
+          headers,
           json: fixtures[path] ?? {},
         });
       });
@@ -62,15 +92,41 @@ for (const width of [630, 960]) {
       await expect(first).toHaveAttribute("aria-pressed", "true");
       await enter(page, "SL 规则");
       await page.getByRole("button", { name: "新建规则" }).click();
-      await page.getByLabel("规则名称").fill("尚未保存");
+      await expect(page.getByRole("button", { name: "保存规则" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "已保存" })).toHaveCount(0);
+      await expect.poll(() => writes.some((w) => w.method === "POST" && w.path === "abyss-sl/rules/nether1")).toBe(true);
+      await expect(page.getByLabel("规则名称")).toHaveValue("新建规则");
+      await page.getByLabel("战斗范围").selectOption("strong");
+      await expect
+        .poll(() =>
+          writes.some(
+            (w) =>
+              w.method === "PUT" &&
+              w.path === "abyss-sl/rules/nether1/r2" &&
+              w.body?.scope?.battleScope === "strong",
+          ),
+        )
+        .toBe(true);
+      await page.getByLabel("规则名称").fill("自动保存规则");
       await page.getByRole("button", { name: "第二深渊" }).click();
       await expect(page.getByText("此深渊还没有保留条件")).toBeVisible();
+      await expect
+        .poll(() =>
+          writes.some(
+            (w) =>
+              w.method === "PUT" &&
+              w.path === "abyss-sl/rules/nether1/r2" &&
+              w.body?.name === "自动保存规则" &&
+              w.body?.scope?.battleScope === "strong",
+          ),
+        )
+        .toBe(true);
       await page.getByRole("button", { name: "第一深渊" }).click();
       await page.keyboard.press("Escape");
       await expect(first).toHaveAttribute("aria-pressed", "true");
       await enter(page, "SL 规则");
-      await expect(page.getByLabel("规则名称")).toHaveValue("尚未保存");
-      expect(writes).toEqual([]);
+      await expect(page.getByLabel("规则名称")).toHaveValue("自动保存规则");
+      await expect(page.getByLabel("战斗范围")).toHaveValue("strong");
     },
   );
 }
