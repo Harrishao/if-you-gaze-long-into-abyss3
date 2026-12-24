@@ -74,3 +74,47 @@ for (const width of [630, 960]) {
     },
   );
 }
+
+test("theme panel keeps independent window and map glass settings", async ({ page }) => {
+  await page.setViewportSize({ width: 580, height: 560 });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "窗口主题" });
+  await trigger.click();
+  const panel = page.getByRole("dialog", { name: "外观" });
+  const slider = (name: string) => panel.getByRole("slider", { name });
+  await expect(slider("窗口模糊")).toHaveCount(0);
+  await expect(slider("窗口不透明度")).toHaveCount(0);
+  await slider("地图模糊").fill("30");
+  await slider("地图不透明度").fill("23");
+  for (const theme of ["亮色", "暗色", "跟随系统"]) {
+    await panel.getByRole("button", { name: theme }).click();
+    await slider("窗口模糊").fill("55");
+    await slider("窗口不透明度").fill("72");
+    await slider("地图模糊").fill("80");
+    await slider("地图不透明度").fill("38");
+  }
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await page.reload();
+  await trigger.click();
+  await expect(slider("窗口模糊")).toHaveValue("55");
+  await expect(slider("窗口不透明度")).toHaveValue("72");
+  await panel.getByRole("button", { name: "游戏 UI" }).click();
+  await expect(slider("地图模糊")).toHaveValue("30");
+  await expect(slider("地图不透明度")).toHaveValue("23");
+  await expect(slider("窗口模糊")).toHaveCount(0);
+  await expect(page.locator(".ac-window")).toHaveCSS("backdrop-filter", "none");
+  await expect(page.locator(".ac-window")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.8)");
+  await expect(page.locator(".ac-chart")).toHaveCSS("backdrop-filter", "blur(7.2px)");
+  await panel.getByRole("button", { name: "恢复默认" }).click();
+  await expect(slider("地图模糊")).toHaveValue("80");
+  await panel.getByRole("button", { name: "暗色" }).click();
+  await expect(slider("地图模糊")).toHaveValue("80");
+  await expect(slider("地图不透明度")).toHaveValue("38");
+  await expect(page.locator(".ac-stats")).toHaveCSS("box-shadow", "rgba(0, 0, 0, 0.25) 0px 25px 25px 0px");
+  await expect(page.locator(".ac-stats")).toHaveCSS("border-top", "1px solid rgba(255, 255, 255, 0.1)");
+  await page.mouse.click(20, 120);
+  await expect(panel).toBeHidden();
+  await page.getByRole("button", { name: "查看示例地图" }).click();
+  await expect(page.locator(".ac-net")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});

@@ -37,10 +37,10 @@
       sans-serif;
     font-variant-numeric: tabular-nums;
     border: var(--frame) solid var(--edge2);
-    background:
-      radial-gradient(ellipse at 0% 1%, color-mix(in srgb, var(--key) 10%, transparent), transparent 50%),
-      radial-gradient(ellipse at 95% 100%, color-mix(in srgb, var(--key) 6%, transparent), transparent 46%),
-      var(--base);
+    position: relative;
+    background: linear-gradient(#fff2, transparent), color-mix(in srgb, var(--base) var(--opacity), transparent);
+    backdrop-filter: blur(var(--blur));
+    border-color: #ffffff1a;
     color: var(--ink);
     text-align: left;
     overflow: clip;
@@ -54,7 +54,7 @@
   }
   & .ac-window[data-theme="game"] {
     color-scheme: dark;
-    --base: #0f0b20;
+    --base: #000;
     --title: #3d346c;
     --panel: #19162c;
     --field: #28243f;
@@ -90,11 +90,8 @@
       6px calc(100% - 6px),
       0 calc(100% - 6px)
     );
-    background:
-      radial-gradient(ellipse at 80% 100%, #5d299a77, transparent 46%),
-      radial-gradient(ellipse at 5% 15%, #29407a7d, transparent 45%),
-      radial-gradient(#aea3ef1c 1px, transparent 1px) 0 0/8px 8px,
-      var(--base);
+    background: rgb(0 0 0 / var(--opacity));
+    backdrop-filter: none;
     box-shadow: inset 0 0 0 3px #36567d;
   }
   & .ac-window * {
@@ -222,7 +219,7 @@
     min-height: var(--bar);
     padding-left: 15px;
     gap: 6px;
-    background: linear-gradient(112deg, color-mix(in srgb, var(--key) 5%, var(--title)), var(--title) 80%);
+    background: color-mix(in srgb, var(--title) 38%, transparent);
     border-bottom: 1px solid var(--edge);
   }
   & .ac-brand {
@@ -241,22 +238,6 @@
     padding: 4px 7px;
     color: var(--soft);
     white-space: nowrap;
-  }
-  & .ac-window .ac-title select {
-    border: 0;
-    background: transparent;
-    color: var(--soft);
-    width: 89px;
-    padding-left: 4px;
-    font-size: 12px;
-  }
-  & .ac-window .ac-title option {
-    color: var(--ink);
-    background: var(--panel);
-  }
-  & .ac-title .ac-appearance {
-    gap: 2px;
-    color: var(--soft);
   }
   & .ac-window .ac-width {
     padding: 3px 7px;
@@ -718,7 +699,7 @@
       letter-spacing: 0.25px;
     }
     & .ac-sheet {
-      background: color-mix(in srgb, var(--panel) 94%, #302558);
+      background: rgb(24 20 44 / 26%);
       border-color: var(--edge2);
       box-shadow: 0 2px 0 #07071366;
     }
@@ -821,9 +802,6 @@
     }
   }
   @container app (max-width:444px) {
-    & .ac-window .ac-title .ac-appearance select {
-      width: 80px;
-    }
     & .ac-window .ac-title {
       padding-inline: 7px;
     }
@@ -992,7 +970,7 @@
     --nodebg: light-dark(#f6f8fe, #2b2f3c);
     --mapbg: light-dark(#f2f4fb, #20222b);
     --glint: light-dark(#4743a8, #c2bbff);
-    --height: 738px;
+    --height: 784px;
     --gap: 14px;
     --tilepad: 16px;
   }
@@ -1278,9 +1256,6 @@
     min-height: calc(var(--slot) * var(--total));
     position: relative;
     isolation: isolate;
-    background:
-      radial-gradient(ellipse at 53% 35%, color-mix(in srgb, var(--key) 5%, transparent), transparent 75%),
-      var(--mapbg);
   }
   & .ac-band {
     position: absolute;
@@ -1518,16 +1493,6 @@
     & .ac-stats .ac-stats-head {
       color: var(--ink);
     }
-    & .ac-graphhead {
-      background: linear-gradient(90deg, #302a55, #241f40);
-    }
-    & .ac-net {
-      background:
-        radial-gradient(#9681e119 0.8px, transparent 0.9px) 0 0/9px 9px,
-        radial-gradient(ellipse at 80% 0%, #4826744a, transparent 62%),
-        radial-gradient(ellipse at 50% 100%, #33406640, transparent 60%),
-        var(--mapbg);
-    }
     & .ac-stack .ac-switches > div:first-child .ac-ficon {
       color: var(--mint);
     }
@@ -1696,9 +1661,6 @@
     }
     & .ac-stats-head {
       flex-wrap: wrap;
-    }
-    & .ac-window .ac-title .ac-appearance select {
-      width: 99px;
     }
   }
 }

@@ -1,15 +1,10 @@
 import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { currentMonitor, getCurrentWindow, PhysicalPosition, PhysicalSize } from "@tauri-apps/api/window";
-import { Columns2, Gamepad2, Minus, Monitor, Moon, Square, Sun, X } from "lucide-react";
+import { Columns2, Minus, Square, X } from "lucide-react";
+import { ThemePanel, type Appearance } from "./Appearance";
 import type { Plugin } from "./plugin";
 
-const choices = { game: "游戏 UI", light: "亮色", dark: "暗色", system: "跟随系统" };
-export type Theme = keyof typeof choices;
-export function initialTheme(): Theme {
-  const theme = localStorage.getItem("theme");
-  return theme && Object.hasOwn(choices, theme) ? (theme as Theme) : "game";
-}
 const win = isTauri() ? getCurrentWindow() : null;
 
 async function sizeWindow(width: number) {
@@ -31,15 +26,7 @@ async function sizeWindow(width: number) {
     ),
   );
 }
-export function WindowBar({
-  plugin,
-  theme,
-  onTheme,
-}: {
-  plugin: Plugin;
-  theme: Theme;
-  onTheme: (theme: Theme) => void;
-}) {
+export function WindowBar({ plugin, appearance }: { plugin: Plugin; appearance: Appearance }) {
   const [width, setWidth] = useState(window.innerWidth);
   useEffect(() => {
     const resized = () => setWidth(window.innerWidth);
@@ -47,7 +34,6 @@ export function WindowBar({
     return () => window.removeEventListener("resize", resized);
   }, []);
   const target = width >= 820 ? 630 : 960;
-  const Icon = { game: Gamepad2, dark: Moon, light: Sun, system: Monitor }[theme];
   return (
     <header className="ac-line ac-title" data-tauri-drag-region>
       <img src="/logo.svg" width={23} alt="" draggable={false} />
@@ -69,16 +55,7 @@ export function WindowBar({
           切至 {target} px
         </button>
       )}
-      <label className="ac-line ac-appearance">
-        <Icon size={16} />
-        <select aria-label="窗口主题" value={theme} onChange={(e) => onTheme(e.target.value as Theme)}>
-          {Object.entries(choices).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ThemePanel {...appearance} />
       {win && (
         <div className="ac-controls">
           <button aria-label="最小化" onClick={() => void win.minimize()}>

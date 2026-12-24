@@ -2,7 +2,8 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ChevronRight, CodeXml, ListTree } from "lucide-react";
-import { initialTheme, WindowBar } from "./WindowBar";
+import { useAppearance } from "./Appearance";
+import { WindowBar } from "./WindowBar";
 import { MapPane } from "./MapPane";
 import { Statistics } from "./Statistics";
 import { RulePanel } from "./Rules";
@@ -21,7 +22,7 @@ const pages = { sl: "SL 规则", code: "代码抓取规则" };
 type Page = keyof typeof pages;
 function App() {
   const plugin = usePlugin();
-  const [theme, changeTheme] = useState(initialTheme);
+  const appearance = useAppearance();
   const [page, setPage] = useState<Page>();
   const [zoom, setZoom] = useState(false);
   const [wide, setWide] = useState(window.innerWidth >= 826);
@@ -44,15 +45,8 @@ function App() {
   const rules = plugin.rules.data;
   const enabled = rules && [...rules.nether1, ...rules.nether2].filter((r) => r.enabled).length;
   return (
-    <div className="ac-window" data-theme={theme}>
-      <WindowBar
-        theme={theme}
-        plugin={plugin}
-        onTheme={(next) => {
-          changeTheme(next);
-          localStorage.setItem("theme", next);
-        }}
-      />
+    <div className="ac-window" data-theme={appearance.theme} style={appearance.style}>
+      <WindowBar appearance={appearance} plugin={plugin} />
       <RunNotice plugin={plugin} />
       <main className="ac-content ac-main" hidden={!!page}>
         <div className="ac-line ac-heading">

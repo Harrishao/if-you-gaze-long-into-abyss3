@@ -5,7 +5,7 @@ body,
   overflow: hidden;
 }
 body {
-  background: #10111a;
+  background: transparent;
 }
 button,
 select {
@@ -105,7 +105,6 @@ select:disabled {
     flex: 1;
     flex-direction: column;
     color: var(--soft);
-    background: var(--mapbg);
   }
   & .ac-empty-map > svg {
     color: var(--key);
@@ -194,5 +193,87 @@ select:disabled {
     & .ac-zoom {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+}
+
+#abyss-scope .ac-window {
+  /* Uiverse glass, codebykay101: https://uiverse.io/codebykay101/ugly-lion-23 */
+  &:not([data-theme="game"]) .ac-sheet {
+    background: linear-gradient(#fff2, transparent);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 25px 25px rgba(0, 0, 0, 0.25);
+  }
+  &:not([data-theme="game"]) .ac-option:hover {
+    background-color: color-mix(in srgb, var(--wash) 55%, transparent);
+  }
+  & .ac-chart.ac-sheet {
+    background: linear-gradient(#fff2, transparent), color-mix(in srgb, var(--mapbg) var(--map-opacity), transparent);
+    backdrop-filter: blur(var(--map-blur));
+  }
+  & .ac-chart :is(.ac-key, .ac-focus, .ac-graphhead) {
+    background: color-mix(in srgb, var(--panel) 26%, transparent);
+  }
+  & .ac-appearance > button {
+    white-space: nowrap;
+    font-size: 12px;
+  }
+  & .ac-theme-panel {
+    position: absolute;
+    z-index: 50;
+    top: calc(var(--bar) + 4px);
+    right: 12px;
+    width: min(344px, calc(100% - 24px));
+    padding: 14px 16px 18px;
+    background: color-mix(in srgb, var(--panel) 96%, transparent);
+    backdrop-filter: blur(22px);
+    border: 1px solid var(--edge2);
+    border-radius: var(--rad);
+    box-shadow: 0 14px 40px #08091e45;
+    font-size: 12px;
+  }
+  & .ac-theme-panel .ac-line button {
+    color: var(--soft);
+    font-size: 12px;
+  }
+  & .ac-themes {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  & .ac-themes button {
+    flex-direction: column;
+    padding: 10px 2px;
+    font-size: 12px;
+    border: 1px solid var(--edge);
+  }
+  & .ac-themes button[aria-pressed="true"] {
+    color: var(--key);
+    background: var(--wash);
+    border-color: currentColor;
+  }
+  & .ac-sliders {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--edge);
+    display: grid;
+    gap: 10px;
+  }
+  & .ac-sliders label {
+    display: grid;
+    grid-template-columns: 78px 1fr 36px;
+    align-items: center;
+    gap: 8px;
+  }
+  & .ac-sliders input {
+    width: 100%;
+    height: 20px;
+    padding: 0;
+    cursor: pointer;
+    accent-color: var(--key);
+  }
+  & .ac-sliders output {
+    text-align: right;
+    color: var(--key);
   }
 }

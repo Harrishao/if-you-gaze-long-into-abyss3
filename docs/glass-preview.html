@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abyss Copilot · 毛玻璃预览</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101631;color:white;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;z-index:-1}
+main{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px 12px}
+button,input{cursor:pointer;font:inherit;color:inherit}
+button{border:0;background:none;padding:8px 14px;border-radius:var(--r,30px);transition:background .18s}
+button:hover{background:#ffffff19}
+nav,footer{display:flex;align-items:center;background:#091029cf;box-shadow:0 6px 28px #080a254d;border:1px solid #ffffff38;border-radius:30px;padding:5px;backdrop-filter:blur(20px);font-size:13px}
+nav button{min-width:118px;font-weight:600;color:#c8cde5}
+nav [aria-pressed=true]{background:#e6edff;color:#172046}
+article{--r:10px;--tint:19 24 43;--line:#ffffff23;--fill:#eeeefe0e;--accent:#bad6ff;--soft:#d1d6e9;--sat:125%;width:min(100%,610px);background:linear-gradient(140deg,#ffffff0f,transparent 50%),rgb(var(--tint) / var(--alpha));border:1px solid #ffffff42;border-radius:calc(var(--r) * 1.6);box-shadow:0 28px 80px #03051c75,inset 0 1px #ffffff27;backdrop-filter:blur(var(--blur)) saturate(var(--sat));overflow:hidden}
+article[data-mode="1"]{--r:21px;--tint:26 29 70;--line:#ffffff44;--fill:#dbeaff1a;--accent:#d6f7ff;--soft:#f2f5ff;--sat:155%;border-color:#ffffffa6;background:linear-gradient(145deg,#ffffff4d,transparent 25%,transparent 74%,#d9faff29),rgb(var(--tint) / var(--alpha));box-shadow:inset 1px 2px 2px #ffffff9e,inset -2px -2px 3px #d0efff66,inset 0 0 24px #def2ff38,0 26px 70px #0a0d395e}
+article[data-mode="1"] section{box-shadow:inset 0 1px 1px #fff6;background:linear-gradient(120deg,#ffffff24,#ffffff0a)}
+article[data-mode="2"]{--r:2px;--tint:24 10 57;--line:#afa4ff59;--fill:#58378c36;--accent:#85f2ff;--soft:#ddd2ff;--sat:165%;border:3px solid #93ddff;box-shadow:inset 0 0 0 3px #5b4fa4,0 0 30px #6578ff88;background:radial-gradient(#ccaaff1a 1px,transparent 1px) 0 0/7px 7px,rgb(var(--tint) / var(--alpha));clip-path:polygon(0 9px,5px 9px,5px 5px,9px 5px,9px 0,calc(100% - 9px) 0,calc(100% - 9px) 6px,100% 6px,100% calc(100% - 8px),calc(100% - 8px) calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 8px),0 calc(100% - 8px))}
+[data-mode="2"] strong,[data-mode="2"] b{font-family:Consolas,monospace}
+/* Glass material adapted from codebykay101 · https://uiverse.io/codebykay101/ugly-lion-23 */
+article[data-mode="3"]{
+  --r:10px;--sat:100%;--soft:#fff;--accent:#fff;
+  background-color:rgb(13 17 38 / var(--alpha));
+  text-shadow:0 1px 4px #101334aa;
+}
+article[data-mode="3"],article[data-mode="3"] section{
+  background-image:linear-gradient(#fff2, transparent);
+  border:1px solid rgba(255,255,255,0.1);
+  box-shadow:0 25px 25px rgba(0,0,0,0.25);
+  border-radius:10px;
+}
+article[data-mode="3"] section{background-color:transparent}
+article[data-mode="3"] button{text-shadow:none}
+@media(max-width:460px){nav{display:grid;grid-template-columns:1fr 1fr;border-radius:22px}}
+header,.line,.tabs,.metrics,.rule,label{display:flex;align-items:center;gap:10px}
+header{padding:15px 22px;border-bottom:1px solid var(--line);letter-spacing:.4px}
+svg{width:25px;color:var(--accent)}
+small,.muted{font-size:12px;color:var(--soft)}
+.status{margin-left:auto;font-size:12px;color:#a3ffe3}
+.status:before{content:"";display:inline-block;width:7px;height:7px;background:#73ffd5;border-radius:50%;margin-right:7px;box-shadow:0 0 9px #73ffd5}
+.content{padding:20px 24px 24px}
+.tabs{gap:22px}
+.tabs button{padding:0 0 9px;border-radius:0;color:var(--soft);border-bottom:3px solid transparent}
+.tabs [aria-pressed=true]{font-weight:bold;color:white;border-color:var(--accent)}
+.line{justify-content:space-between;margin:20px 0 16px}
+h2{font-size:21px;margin:0}
+.scope{display:flex;border:1px solid var(--line);background:#07082d30;border-radius:var(--r);padding:3px;font-size:12px}
+.scope button{padding:5px 12px}
+.scope [aria-pressed=true]{background:var(--accent);color:#172140;font-weight:600}
+section{background:var(--fill);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px}
+.metrics{margin-bottom:14px;gap:0}
+.metrics div{flex:1}
+.metrics div+div{border-left:1px solid var(--line);padding-left:6%}
+strong{display:block;font-size:29px;line-height:1.25;margin-top:4px;letter-spacing:.5px}
+.row{display:grid;grid-template-columns:1fr 14% 20%;align-items:center;text-align:right;height:44px}
+.row:first-child{height:30px;font-size:12px;color:var(--soft);border-bottom:1px solid var(--line);padding-bottom:9px}
+.row>span:first-child{text-align:left;display:flex;align-items:center;gap:12px}
+.gem{width:17px;height:19px;display:inline-block;color:var(--c);background:conic-gradient(from 45deg, currentColor,#0003,currentColor,#fff9,currentColor),currentColor;clip-path:polygon(50% 0,100% 36%,50% 100%,0 36%)}
+.track{flex:1;height:5px;border-radius:var(--r);background:#090d292e;overflow:hidden}
+.track:after{content:"";display:block;height:100%;width:var(--w);background:var(--c);border-radius:inherit}
+.rule{justify-content:space-between;min-height:73px}
+.rule+.rule{border-top:1px solid var(--line)}
+.rule small{display:block;margin-top:4px}
+.rule button{width:42px;padding:3px;background:#11163277;border:1px solid var(--line);border-radius:20px}
+.rule button:before{content:"";display:block;width:16px;height:16px;border-radius:50%;background:#eee}
+.rule [aria-pressed=true]{background:var(--accent)}
+.rule [aria-pressed=true]:before{margin-left:auto;background:#192241}
+footer{gap:18px;padding:9px 18px;color:#e3e8ff;flex-wrap:wrap;justify-content:center}
+input{width:98px;accent-color:#b5d9ff}
+output{width:34px}
+footer button{padding:4px 8px}
+@media(max-width:560px){nav button{min-width:0;padding:8px 10px;font-size:12px}main{gap:12px;padding:12px 8px}.content{padding:16px 12px}header,section{padding:12px}.scope button{padding:5px 7px}.row>span:first-child{gap:6px}.row{font-size:12px}strong{font-size:22px}footer{gap:8px;border-radius:16px}h2{font-size:17px}input{width:68px}label{gap:4px}}
+</style>
+<canvas aria-hidden="true"></canvas>
+<main>
+<nav aria-label="玻璃风格"><button>Fluent Glass</button><button>Crystal Glass</button><button>Abyss Glass</button><button>Uiverse Glass</button></nav>
+<article>
+<header><svg viewBox="0 0 24 24" fill="currentColor"><path d="M1 3h5v4h3v4h6V7h3V3h5v8h-3v4h-4v4h-2v3h-4v-3H8v-4H4v-4H1zM10 2h4v5h-4z"/></svg><b>Abyss Copilot</b><span class="status">已连接</span><small>模拟数据</small></header>
+<div class="content">
+<div class="tabs"><button>掉落统计</button><button>SL 规则</button></div>
+<div class="line"><h2></h2><div class="scope"><button>第一深渊</button><button>第二深渊</button></div></div>
+<div id="view"></div>
+</div>
+</article>
+<footer><label>模糊<input type="range" min="0" max="50" id="blurRange"><output></output></label><label>不透明度<input type="range" min="10" max="100" id="alphaRange"><output></output></label><button id="reset">重置</button></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),panel=$('article');
+let theme=0,page=0,scope=0;
+const switches=[[true,true,false,true],[true,false,true,false]];
+function render(){
+ $('h2').textContent=page?'保留条件':'本次探索';
+ const counts=scope?[5,14,21,15,5]:[8,24,42,36,10],total=counts.reduce((a,b)=>a+b);
+ const colors=['#ffd280','#d4a2ff','#78cfff','#7cebc0','#d2d9ec'];
+ $('#view').innerHTML=page?
+ '<section>'+[['高品质装备袋','任意战斗 · 5 级装备袋至少 1 件'],['鉴定透镜','不限楼层 · 鉴定透镜至少 1 件'],['强敌掉落','强敌 · 4 级及以上装备袋至少 2 件'],['深层探索', (scope?80:50)+' 层起 · 4 级及以上装备袋至少 1 件']].map(([name,desc],i)=>`<div class="rule"><div>${name}<small>${desc}</small></div><button aria-label="${name}" aria-pressed="${switches[scope][i]}"></button></div>`).join('')+'</section>':
+ `<section class="metrics"><div><small>捕获局数</small><strong>${total}</strong></div><div><small>掉落件数</small><strong>${scope?'632':'1,284'}</strong></div><div><small>鉴定透镜局数</small><strong>${scope?9:18}</strong></div></section>
+ <section><div class="row"><span>每局最高品质</span><span>局数</span><span>占比</span></div>`+counts.map((n,i)=>`<div class="row" style="--c:${colors[i]};--w:${100*n/total}%"><span><i class="gem"></i>${5-i} 级装备袋<i class="track"></i></span><b>${n}</b><span>${(100*n/total).toFixed(1)}%</span></div>`).join('')+'</section>';
+ document.querySelectorAll('.rule button').forEach((b,i)=>b.onclick=()=>b.setAttribute('aria-pressed',switches[scope][i]=!switches[scope][i]));
+}
+function group(selector,change){
+ const buttons=[...document.querySelectorAll(selector+' button')];
+ buttons.forEach((b,i)=>b.onclick=()=>{buttons.forEach(x=>x.setAttribute('aria-pressed',x===b));change(i)});
+ buttons[0].click();
+}
+const blurInput=$('#blurRange'),alpha=$('#alphaRange');
+function update(){
+ panel.style.setProperty('--blur',blurInput.value+'px');
+ panel.style.setProperty('--alpha',alpha.value/100);
+ blurInput.nextElementSibling.value=blurInput.value+'px';
+ alpha.nextElementSibling.value=alpha.value+'%';
+}
+function reset(){
+ alpha.min=theme===3?0:10;
+ [blurInput.value,alpha.value]=[[28,65],[12,40],[18,62],[10,0]][theme];update();
+}
+blurInput.oninput=alpha.oninput=update;$('#reset').onclick=reset;
+group('nav',i=>{panel.dataset.mode=theme=i;reset()});
+if(location.hash==='#uiverse') document.querySelector('nav button:last-child').click();
+group('.tabs',i=>{page=i;render()});group('.scope',i=>{scope=i;render()});
+
+// Pixel landscape, rendered at low resolution for hard edges.
+function sky(){
+ const canvas=$('canvas'),c=canvas.getContext('2d'),w=canvas.width=Math.round(innerWidth/2),h=canvas.height=Math.round(innerHeight/2);
+ let seed=75;
+ const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+ function rect(x,y,a,b,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.ceil(a),Math.ceil(b))}
+ const g=c.createLinearGradient(0,0,0,h);
+ ['#101337','#313379','#9664ac','#ffaba1','#624a9a','#111835'].forEach((v,i)=>g.addColorStop([0,.28,.49,.64,.66,1][i],v));
+ rect(0,0,w,h,g);
+ for(let i=0;i<w;i++){
+ let x=rand()*w,y=rand()*h*.48;rect(x,y,1,1,'#dfedff99');
+ if(rand()<.04){rect(x-1,y,3,1,'#fff');rect(x,y-2,1,5,'#fff')}
+ }
+ let mx=w*.155,my=h*.29,r=Math.min(h*.064,w*.046);
+ const glow=c.createRadialGradient(mx,my,0,mx,my,r*3);
+ glow.addColorStop(0,'#fff2d9ac');glow.addColorStop(1,'#f6a6ff00');rect(0,0,w,h,glow);
+ for(let i=-Math.floor(r);i<=r;i++){let d=Math.sqrt(r*r-i*i);rect(mx-d,my+i,2*d,1,'#fff1d9')}
+ for(let i=0;i<72;i++)rect(rand()*w,h*(.32+rand()*.27),rand()*65,rand()*3,'#ffcded33');
+ for(let j=0;j<3;j++){
+ let noise=0;
+ for(let x=0;x<w;x++){
+ noise=noise*.95+rand()*3-1.5;
+ const y=h*(.46+j*.077+.07*Math.sin(x*.023+j*2)+.034*Math.cos(x*.058+j)+.06*Math.sin(Math.PI*x/w))+noise;
+ if(y<h*.66)rect(x,y,1,h*.66-y,['#674d96','#413980','#27285e'][j]);
+ }}
+ for(let i=0;i<w*2;i++){
+ let x=rand()*w,y=h*(.66+rand()*.34);
+ rect(x,y,rand()*14,1,Math.abs(mx-x)<rand()*40?'#ffcbba99':'#dfb4ff33');
+ }
+ function pine(x,y,s,color){
+ rect(x-1,y-s,2,s,color);
+ for(let i=0;i<s*.92;i+=2){let d=i*.21*(.55+(i%(s*.2))/(s*.35))+rand()*2;rect(x-d,y-s+i,d*2,2,color)}
+ }
+ for(let j=0;j<2;j++){
+ const color=j?'#090f29':'#191c49';
+ for(let x=0;x<w;x+=2){
+ let t=Math.min(x,w-x)/w,y=h*(.63+j*.15+t*1.24+.035*Math.sin(x*.033));
+ rect(x,y,2,h,color);
+ if(rand()<.32)pine(x,y,(.3+rand())*h*(.12+j*.13)*Math.max(0,1-t*3),color)
+ }}
+ for(let i=0;i<100;i++)rect(rand()*w,h*(.69+rand()*.31),1,1,'#ffe897bf');
+}
+sky();window.onresize=sky;
+</script>
+</html>

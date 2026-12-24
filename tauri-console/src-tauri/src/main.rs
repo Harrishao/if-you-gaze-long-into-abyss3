@@ -39,9 +39,29 @@ fn api_ports() -> Vec<u16> {
     read_ports(&discovery_paths())
 }
 
+#[cfg(windows)]
+mod glass;
+
+#[tauri::command]
+fn set_glass(
+    window: tauri::WebviewWindow,
+    blur: u8,
+    map_blur: u8,
+    bounds: [i32; 4],
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let hwnd = window.hwnd().map_err(|e| e.to_string())?.0 as usize;
+        window
+            .run_on_main_thread(move || glass::update(hwnd, blur, map_blur, bounds))
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![api_ports])
+        .invoke_handler(tauri::generate_handler![api_ports, set_glass])
         .run(tauri::generate_context!())
         .expect("Unable to start the IYGLIA 3 console");
 }
