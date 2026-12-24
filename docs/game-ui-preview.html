@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SL 规则 · Abyss Copilot</title>
+<style>
+  * { box-sizing: border-box }
+  [hidden] { display: none !important }
+  body {
+    margin: 0;
+    min-height: 100svh;
+    padding: 24px 12px;
+    display: grid;
+    place-items: center;
+    background: #121327;
+    color: #fcfcfc;
+    font: 700 18px/1.4 "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+  }
+  button, select, input { font: inherit; color: inherit; cursor: pointer }
+  button, select { padding: 0; border: 0; background: none }
+  :focus-visible { outline: 3px solid #88eeff; outline-offset: 3px }
+  canvas { position: absolute; image-rendering: pixelated; pointer-events: none }
+  #night { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; object-fit: cover; opacity: .68 }
+
+  /* 同一个方形缺口用于外框、按钮轮廓和分段选择框。 */
+  .frame, .panel, .ac-button, .ac-segment, .ac-toggle {
+    --step: polygon(
+      var(--p) 0, calc(100% - var(--p)) 0,
+      calc(100% - var(--p)) var(--p), 100% var(--p),
+      100% calc(100% - var(--p)), calc(100% - var(--p)) calc(100% - var(--p)),
+      calc(100% - var(--p)) 100%, var(--p) 100%,
+      var(--p) calc(100% - var(--p)), 0 calc(100% - var(--p)),
+      0 var(--p), var(--p) var(--p)
+    );
+  }
+  [data-theme="game"] {
+    --p: 8px;
+    --ink: #313859;
+    --label: #d4dbf4;
+    --cyan: #51cdfc;
+    width: min(100%, 568px);
+    min-width: 0;
+    filter: drop-shadow(0 6px #100e23) drop-shadow(0 14px 32px #040216aa);
+  }
+  .frame, .panel { clip-path: var(--step); padding: 3px }
+  .frame { background: #98bee7 }
+  .panel { background: #454b70 }
+  .screen { clip-path: inherit }
+  header {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    min-height: 86px;
+    padding: 12px 20px;
+    gap: 26px;
+    background: #2d2c40;
+    border-bottom: 3px solid #77739b;
+  }
+  #skyline { right: 0; bottom: 0; width: 100%; height: 100%; z-index: -1; object-fit: cover; object-position: right }
+  h1 {
+    margin: 0;
+    font: 900 27px/1.3 "Segoe UI", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+    letter-spacing: 1px;
+    -webkit-text-stroke: 5px var(--ink);
+    paint-order: stroke fill;
+    text-shadow: 0 3px 2px #161328;
+  }
+
+  /* 深色底座保留平底。上层描边四角各让出一格，面板内角再留一格高光。 */
+  .ac-button {
+    --p: 4px;
+    --depth: 4px;
+    --face: #fcfcfc;
+    --rim: #bbb1da;
+    --corner: #d4c8f4;
+    --shadow: #432c62;
+    position: relative;
+    isolation: isolate;
+    display: inline-grid;
+    place-items: center;
+    height: 55px;
+    padding-bottom: var(--depth);
+    color: var(--ink);
+    font-size: 22px;
+    font-weight: 800;
+  }
+  .ac-button::before, .ac-button::after { content: ""; position: absolute; z-index: -1 }
+  .ac-button::before { inset: var(--p) 0 var(--press, 0px); background: var(--shadow) }
+  .ac-button::after {
+    inset: 0 0 var(--depth);
+    clip-path: var(--step);
+    border: var(--p) solid var(--rim);
+  }
+  .ac-button::after, .ac-toggle::before {
+    --paint: linear-gradient(var(--face) 0 0);
+    background:
+      var(--paint) center / calc(100% - 2 * var(--p)) 100% no-repeat,
+      var(--paint) center / 100% calc(100% - 2 * var(--p)) no-repeat,
+      var(--corner);
+  }
+  .ac-cta {
+    --face: #fcc800;
+    --rim: #fcf4cb;
+    --corner: #f5f459;
+    --shadow: #7a3600;
+    color: #162a3f;
+  }
+  button.ac-button:hover::after, .ac-dropdown:hover::after { filter: brightness(1.05) }
+  button.ac-button:active { --press: 3px; top: var(--press) }
+  .ac-back { width: 73px; height: 58px; flex: none }
+  .ac-back svg { width: 30px; height: 32px; fill: currentColor }
+
+  .ac-switches {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 10px 0 12px;
+    background: #21202e;
+    color: var(--label);
+    font-size: 16px;
+    border-bottom: 2px solid #41404f;
+  }
+  .ac-switches label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .ac-switches label + label { border-left: 2px solid #41404f }
+
+  /* Title_Popup_Box 的浅蓝外沿、半透明夹层和内凹蓝紫槽。 */
+  .ac-toggle {
+    --p: 4px;
+    --travel: 42px;
+    position: relative;
+    isolation: isolate;
+    width: calc(44px + var(--travel));
+    height: 45px;
+    padding: 6px;
+    touch-action: pan-y;
+    user-select: none;
+  }
+  .ac-toggle::before, .ac-toggle::after {
+    content: "";
+    position: absolute;
+    clip-path: var(--step);
+    z-index: -1;
+  }
+  .ac-toggle::before {
+    --face: #455874;
+    --corner: #8ac3e7;
+    inset: 0;
+    border: 2px solid var(--corner);
+  }
+  .ac-toggle::after {
+    content: "Off";
+    inset: 4px;
+    display: grid;
+    place-items: center;
+    padding-left: 32px;
+    font: 700 16px/1 "Segoe UI", sans-serif;
+    letter-spacing: .3px;
+    color: #bdb2de;
+    background: #100a26;
+    box-shadow: inset 0 0 0 2px #08346b, inset 0 5px #070414;
+  }
+  .ac-toggle[aria-checked="true"]::after {
+    content: "On";
+    padding: 0 32px 0 0;
+    color: #fff5cd;
+    background: #3c3170;
+    box-shadow: inset 0 0 0 2px #08346b, inset 0 5px #18326d;
+  }
+  /* 两张 Title_Button 贴图去掉透明留白后的主体均为 32 × 33。 */
+  .ac-toggle i {
+    --p: 5px;
+    --depth: 5px;
+    --face: #fff;
+    --rim: #bdb2de;
+    --corner: #d6cbf7;
+    --shadow: #442c62;
+    display: block;
+    width: 32px;
+    height: 33px;
+    transform: translateX(var(--offset, 0px));
+    transition: transform 120ms steps(7);
+  }
+  .ac-toggle[aria-checked="true"] i {
+    --face: #ffcb00;
+    --rim: #fff5cd;
+    --corner: #efff00;
+    --shadow: #7b3700;
+    --offset: var(--travel);
+  }
+  .ac-toggle:hover i { filter: brightness(1.06) }
+  .ac-toggle:active i { --press: 2px; top: var(--press) }
+  .ac-toggle.dragging { cursor: grabbing }
+  .ac-toggle.dragging::after { color: transparent }
+  .ac-toggle.dragging i { transition: none }
+  @media (prefers-reduced-motion: reduce) {
+    .ac-toggle i { transition: none }
+  }
+
+  .fields { padding: 7px 36px 10px; background: #2d2c38 }
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 210px;
+    align-items: center;
+    min-height: 70px;
+    gap: 8px;
+  }
+  .row + .row { border-top: 2px solid #41404f }
+  .name { display: flex; align-items: center; color: var(--label); letter-spacing: 1px }
+  .name::before {
+    content: "";
+    width: 23px;
+    height: 15px;
+    margin-right: 6px;
+    background: #2d8191;
+    clip-path: polygon(0 50%, 18% 20%, 36% 50%, 66% 0, 100% 50%, 66% 100%, 36% 50%, 18% 80%);
+  }
+
+  .ac-segment {
+    --p: 3px;
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-self: center;
+    width: 200px;
+    max-width: 100%;
+    height: 32px;
+    padding: var(--p);
+    background: var(--ink);
+    clip-path: var(--step);
+    font-size: 16px;
+    font-weight: 800;
+  }
+  .ac-segment label {
+    display: grid;
+    place-items: center;
+    position: relative;
+    color: #9c9594;
+  }
+  .ac-segment::before, .ac-segment label:has(:checked)::before {
+    content: "";
+    position: absolute;
+    inset: var(--p);
+    clip-path: var(--step);
+    background: #58525f;
+    z-index: -1;
+  }
+  .ac-segment label:first-child { margin-right: -4px }
+  .ac-segment label:last-child { margin-left: -4px }
+  .ac-segment label:hover { color: #e4dfed }
+  .ac-segment label:has(:checked) {
+    color: #fcfcfc;
+    background: var(--cyan);
+    clip-path: var(--step);
+    z-index: 1;
+  }
+  .ac-segment label:has(:checked)::before { background: #316c83 }
+  .ac-segment input { position: absolute; margin: 0; inset: 0; width: 100%; height: 100%; opacity: 0 }
+  .ac-segment label:has(:focus-visible) { background: white }
+
+  /* 浏览器负责键盘操作、滚动、向上展开与菜单外点击。 */
+  .ac-dropdown { width: 100%; height: 45px; font-size: 17px }
+  select {
+    appearance: none;
+    width: 100%;
+    height: 100%;
+    padding: 0 40px 0 12px;
+    text-align: center;
+    border-radius: 0;
+    background: url("data:image/svg+xml,%3Csvg viewBox='0 0 22 15' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='%232d2c38' d='M0 0h22L11 15z'/%3E%3C/svg%3E") no-repeat right 15px center / 22px 15px;
+  }
+  @supports (appearance: base-select) {
+    select, select::picker(select) { appearance: base-select }
+    select { display: flex; justify-content: center; align-items: center }
+    select::picker-icon, option::checkmark { display: none }
+    select::picker(select) {
+      margin-block: 4px;
+      max-height: min(234px, 45svh);
+      background: rgb(0 0 0 / 90%);
+      border: none;
+      padding: 4px 7px;
+      scrollbar-width: thin;
+      scrollbar-color: #536282 transparent;
+    }
+    option {
+      margin-bottom: 3px;
+      padding: 0 7px;
+      min-height: 34px;
+      color: #fcfcfc;
+      font-weight: 800;
+      background: none;
+    }
+    option:checked {
+      background: linear-gradient(90deg, #2da8be 3%, #2792a8 18%, #135364 43%, #072d36 60%, transparent 84%);
+    }
+    option:not(:checked):hover, option:not(:checked):focus-visible { background: #28728e66 }
+    option:checked:focus-visible { outline: 0 }
+    option:not(:checked):focus-visible { outline: 1px solid var(--cyan); outline-offset: -1px }
+  }
+  .result, nav, #code { background: #21202e }
+  .result {
+    min-height: 72px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 10px 24px;
+    font-size: 16px;
+    color: var(--label);
+  }
+  #bag { width: 48px; flex: none }
+  output b { color: #ffd676 }
+  footer {
+    background: #141219;
+    border-top: 2px solid #55516c;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 207px));
+    justify-content: center;
+    gap: 23px;
+    padding: 24px;
+  }
+  footer button { letter-spacing: 2px; text-indent: 2px }
+  nav { display: grid; gap: 22px; padding: 42px 14% }
+  #code { padding: 84px 0; color: var(--label); text-align: center }
+  @media (min-width: 566px) and (max-height: 710px) {
+    .ac-switches label { flex-direction: row; gap: 10px }
+  }
+  @media (max-width: 510px) {
+    body { font-size: 16px; padding: 14px 8px }
+    .ac-switches { padding: 9px 0; font-size: 14px }
+    header { gap: 14px; padding: 10px 14px; min-height: 72px }
+    #skyline { object-position: 60% center; mask-image: linear-gradient(90deg, transparent 25%, black 85%) }
+    h1 { font-size: clamp(20px, 6vw, 22px) }
+    .ac-back { width: 59px; height: 47px }
+    .ac-back svg { width: 24px; height: 26px }
+    .fields { padding: 4px 4% }
+    .row { grid-template-columns: 1fr min(60%, 210px); min-height: 62px }
+    .name { letter-spacing: 0 }
+    .name::before { width: 17px; height: 12px; margin-right: 4px }
+    .ac-segment, .ac-dropdown { font-size: 15px }
+    select { padding: 0 28px 0 6px; background-size: 16px 11px; background-position: right 11px center }
+    .result { font-size: 14px; gap: 8px; padding: 8px 12px }
+    #bag { width: 38px }
+    footer { gap: 14px; padding: 18px 14px }
+    footer .ac-button, nav .ac-button { height: 48px; font-size: 19px }
+  }
+  @media (max-height: 640px) {
+    body { padding-block: 6px }
+    .row { min-height: 54px }
+    .result { min-height: 56px; padding-block: 5px; text-wrap: balance }
+    footer { padding-block: 12px }
+  }
+</style>
+<canvas id="night" width="520" height="320" aria-hidden="true"></canvas>
+<div data-theme="game">
+  <div class="frame"><div class="panel">
+    <main class="screen">
+      <header>
+        <canvas id="skyline" width="278" height="42" aria-hidden="true"></canvas>
+        <button class="ac-button ac-back" aria-label="返回" title="返回 (Esc)">
+          <svg viewBox="0 0 30 32" aria-hidden="true">
+            <path d="M0 16 21 0v8l-7 8 7 8v8zM16 16l7-7 7 7-7 7z"/>
+          </svg>
+        </button>
+        <h1>SL 规则</h1>
+      </header>
+      <div class="ac-switches" role="group" aria-label="辅助开关">
+        <label>自动 SL
+          <button type="button" class="ac-toggle" role="switch" aria-checked="true"><i class="ac-button"></i></button>
+        </label>
+        <label>自动寻路
+          <button type="button" class="ac-toggle" role="switch" aria-checked="false"><i class="ac-button"></i></button>
+        </label>
+        <label>战败保护
+          <button type="button" class="ac-toggle" role="switch" aria-checked="true"><i class="ac-button"></i></button>
+        </label>
+      </div>
+      <nav hidden aria-label="规则设置">
+        <button class="ac-button" data-page="sl">SL 规则</button>
+        <button class="ac-button" data-page="code">代码抓取规则</button>
+      </nav>
+      <section hidden id="code">代码抓取规则待接入</section>
+      <form id="sl">
+        <div class="fields">
+          <div class="row">
+            <span class="name" id="mode-title">目标深渊</span>
+            <div class="ac-segment" role="radiogroup" aria-labelledby="mode-title">
+              <label><input type="radio" name="mode" value="0" checked>第一深渊</label>
+              <label><input type="radio" name="mode" value="1">第二深渊</label>
+            </div>
+          </div>
+          <label class="row">
+            <span class="name">战斗范围</span>
+            <span class="ac-button ac-dropdown">
+              <select name="battle">
+                <option>全部战斗</option>
+                <option>仅普通战斗</option>
+                <option>仅强敌</option>
+              </select>
+            </span>
+          </label>
+          <label class="row">
+            <span class="name">装备类别</span>
+            <span class="ac-button ac-dropdown">
+              <select name="equipment">
+                <option>任意装备袋</option>
+                <option>片手剑袋</option>
+                <option>双手剑袋</option>
+                <option>拳袋</option>
+                <option>弓袋</option>
+                <option>铳袋</option>
+                <option>杖袋</option>
+                <option>魔导书袋</option>
+                <option>镐子袋</option>
+                <option>铠袋</option>
+                <option>披风袋</option>
+                <option>工作服袋</option>
+                <option>饰品袋</option>
+              </select>
+            </span>
+          </label>
+          <label class="row">
+            <span class="name">最低品质</span>
+            <span class="ac-button ac-dropdown">
+              <select name="rarity">
+                <option>R 及以上</option>
+                <option>SR 及以上</option>
+                <option selected>SSR 及以上</option>
+                <option>LE 及以上</option>
+                <option>UQ</option>
+              </select>
+            </span>
+          </label>
+        </div>
+        <div class="result">
+          <svg id="bag" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true">
+            <path fill="#110e22" d="M5 2h4V1h5v2h4v3h-2v2h1v2h2v2h2v3h1v5h-2v2h-3v1H6v-1H3v-2H1v-5h1v-3h2v-2h2V8h1V6H5z"/>
+            <path fill="#6743ad" d="M6 3h3V2h4v2h4v1h-2v2H8V5H6zM7 9h8v1h2v2h2v3h1v5h-3v1H6v-1H3v-5h1v-3h2v-2h1z"/>
+            <path fill="#a477ea" d="M6 3h3v2h2V3h2v3H8V5H6zM7 10h3v2H8v2H6v3H4v-4h2v-2h1zm6 1h2v2h1v1h-2v-1h-1z"/>
+            <path fill="#452c80" d="M3 17h2v2h10v-1h2v-3h1v-2h1v2h2v4h-2v2h-3v1H6v-1H4v-1H3z"/>
+            <path fill="#e8953e" d="M7 7h9v2h-3v1h-3V9H7zm4 5h2v2h2v2h-2v2h-2v-2H9v-2h2z"/>
+            <path fill="#ffed98" d="M7 7h5v1H7zm6 0h2v1h-2zm-2 6h2v3h-2zm-1 1h1v2h-1zM20 3h1v5h-1zm-2 2h5v1h-5zM2 6h1v3H2zM1 7h3v1H1z"/>
+          </svg>
+          <output></output>
+        </div>
+        <footer>
+          <button type="button" class="ac-button" id="cancel">取消</button>
+          <button class="ac-button ac-cta">确定</button>
+        </footer>
+      </form>
+    </main>
+  </div></div>
+</div>
+<script>
+  const $ = selector => document.querySelector(selector);
+  const form = $('#sl'), back = $('.ac-back'), nav = $('nav');
+  const { mode, equipment, rarity } = form.elements;
+  const selects = [...form.querySelectorAll('select')];
+  let entry = $('[data-page="sl"]');
+
+  // 开关独立于规则草稿，拖动过半才换挡。
+  for (const toggle of document.querySelectorAll('.ac-toggle')) {
+    const thumb = toggle.querySelector('i');
+    const isOn = () => toggle.getAttribute('aria-checked') === 'true';
+    const set = on => toggle.setAttribute('aria-checked', String(on));
+    let start, travel, offset, handledPointer;
+
+    toggle.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      start = event.clientX;
+      travel = parseFloat(getComputedStyle(toggle).getPropertyValue('--travel'));
+      offset = null;
+      handledPointer = null;
+      toggle.setPointerCapture(event.pointerId);
+    };
+    toggle.onpointermove = event => {
+      if (!toggle.hasPointerCapture(event.pointerId)) return;
+      const dx = Math.round(event.clientX - start);
+      if (offset === null && Math.abs(dx) < 4) return;
+      offset = Math.max(0, Math.min(travel, (isOn() ? travel : 0) + dx));
+      toggle.classList.add('dragging');
+      thumb.style.setProperty('--offset', offset + 'px');
+    };
+    toggle.onpointerup = event => {
+      if (!toggle.hasPointerCapture(event.pointerId)) return;
+      // 快速滑动后，触屏可能只发 pointerup。同一次操作的 click 不再切换。
+      if (offset !== null || event.pointerType === 'touch') {
+        handledPointer = event.pointerId;
+        set(offset === null ? !isOn() : offset >= travel / 2);
+      }
+    };
+    toggle.onlostpointercapture = () => {
+      toggle.classList.remove('dragging');
+      thumb.style.removeProperty('--offset');
+    };
+    toggle.onclick = event => {
+      if (!event.detail || event.pointerId !== handledPointer) set(!isOn());
+      handledPointer = null;
+    };
+  }
+
+  // 仅保存本次预览的选择，两个深渊分别保留草稿。
+  const selection = () => selects.map(field => field.selectedIndex);
+  let saved = [selection(), [2, 0, 3]];
+  let draft = structuredClone(saved);
+
+  function show(link) {
+    if (link) entry = link;
+    const page = link?.dataset.page;
+    nav.hidden = !!link;
+    back.hidden = !link;
+    form.hidden = page !== 'sl';
+    $('#code').hidden = page !== 'code';
+    $('h1').textContent = link?.textContent ?? 'Abyss Copilot';
+    document.title = link ? link.textContent + ' · Abyss Copilot' : 'Abyss Copilot';
+    if (page === 'sl') refresh();
+    (link ? back : entry).focus();
+  }
+
+  function refresh() {
+    selects.forEach((field, i) => field.selectedIndex = draft[mode.value][i]);
+    const bag = equipment.selectedIndex ? equipment.value : '装备袋';
+    const quality = document.createElement('b');
+    quality.textContent = rarity.value;
+    $('output').replaceChildren('掉落 ', quality, '品质的' + bag + '时保留');
+  }
+
+  form.onchange = event => {
+    if (event.target.name !== 'mode') draft[mode.value] = selection();
+    refresh();
+  };
+  for (const link of nav.querySelectorAll('button')) link.onclick = () => show(link);
+  back.onclick = () => show();
+  $('#cancel').onclick = () => { draft = structuredClone(saved); show() };
+  form.onsubmit = event => {
+    event.preventDefault();
+    saved = structuredClone(draft);
+    show();
+  };
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;
+    if (back.hidden || event.target instanceof HTMLOptionElement) return;
+    show();
+  });
+  refresh();
+</script>
+<script>
+  // 静态像素远景，只作主题衬底，不加载游戏素材。
+  function landscape(canvas, banner) {
+    const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+    let seed = 91;
+    const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    function rect(x, y, width, height, color) {
+      c.fillStyle = color;
+      c.fillRect(Math.round(x), Math.round(y), Math.ceil(width), Math.ceil(height));
+    }
+    const horizon = banner ? h : 211;
+    const sky = c.createLinearGradient(0, 0, 0, horizon);
+    const palette = banner ? ['#292953','#585485','#be7697','#ffb579'] : ['#090e24','#19234b','#523f73','#cf7387'];
+    palette.forEach((color,i) => sky.addColorStop(i/3, color));
+    rect(0, 0, w, h, sky);
+    for (let i = 0; i < w * (banner ? .25 : .85); i++) {
+      const x = rand()*w, y = rand()*horizon*.77;
+      rect(x, y, 1, 1, '#d8e6ff99');
+      if (rand() < .05) {
+        rect(x-1, y, 3, 1, '#e4cdff');
+        rect(x, y-1, 1, 3, '#ffedc6');
+      }
+    }
+    if (banner) {
+      for (let y = -14; y <= 14; y++) {
+        const r = Math.round(Math.sqrt(210 - y*y));
+        rect(205-r, 23+y, r*2, 1, y < 0 ? '#fff2c9' : '#ffddac');
+      }
+    }
+    for (let i = 0; i < w/2; i++) {
+      const x = rand()*w, y = horizon*(.38+rand()*.53);
+      rect(x, y, rand()*w*.13, rand()*horizon*.013, banner ? '#ffcb9650' : '#f7a5c523');
+    }
+    const ridges = banner ? ['#905778','#533e65','#302743'] : ['#684b78','#493d6c','#2b2c58','#191f43'];
+    ridges.forEach((color,i) => {
+      let rough = 0;
+      for (let x = 0; x < w; x++) {
+        rough = rough*.93 + (rand()-.5)*(banner ? 2 : 4);
+        const u = x/w;
+        const ridge = .06*Math.sin(u*23+i*3) + .025*Math.cos(u*53-i*4);
+        const y = horizon*(.69 + i*.092 + ridge - (banner ? 0 : .16*Math.abs(2*u-1))) + rough;
+        if (y < horizon) rect(x, y, 1, horizon-y, color);
+      }
+    });
+    if (banner) {
+      function tower(x, y, width) {
+        const roof = width+2;
+        rect(x-width/2, y, width, h-y, '#241d38');
+        rect(x-width/2, y, 2, h-y, '#453054');
+        for (let i = 0; i < roof; i++) rect(x-i/2, y-roof+i, i+1, 1, '#1e1934');
+        rect(x-1, y-roof-3, 1, 5, '#181932');
+        for (let i = y+2; i < h-5; i+=5) rect(x-1, i, 1, 2, '#ffc16e');
+      }
+      tower(213, 28, 5);
+      tower(220, 24, 7);
+      tower(235, 22, 6);
+      tower(228, 16, 9);
+      tower(243, 31, 7);
+      rect(217, 32, 24, 10, '#17172e');
+      for (let i = 0; i < 8; i++) rect(218+i*3, 33, 1, 2, '#ffba63');
+      const fade = c.createLinearGradient(75, 0, 201, 0);
+      fade.addColorStop(0, '#2d2c40');
+      fade.addColorStop(1, '#2d2c4000');
+      rect(0, 0, w, h, fade);
+    } else {
+      for (let y = horizon; y < h; y++) {
+        c.drawImage(canvas, 0, 2*horizon-y-1, w, 1, Math.floor(rand()*5)-2, y, w, 1);
+        for (let i=0; i<12; i++) rect(rand()*w, y, rand()*22, 1, '#ec9ce82a');
+      }
+    }
+    const pine = '#090e23';
+    for (let x=0; x<w; x++) {
+      const edge = Math.min(x,w-x)/w;
+      const ground = banner ? 32+edge*65 : 196+edge*360+Math.sin(x*.06)*9;
+      rect(x, ground, 1, h, pine);
+      if (rand() > .17 || edge > .3 || (banner && x < 251)) continue;
+      const height = (banner ? 11 : 84)*(1-edge*3)*(.45+rand()*.75);
+      rect(x, ground-height, 1, height+1, pine);
+      for (let i=0; i<3; i++) {
+        for (let y=0; y<height*.43; y++) {
+          const r = Math.floor(y*(.3+i*.08)+rand()*.8);
+          rect(x-r, ground-height+i*height*.24+y, r*2+1, 1, pine);
+        }
+      }
+    }
+    if (!banner) {
+      for (let i=0; i<44; i++) rect(rand()*w, h*(.71+rand()*.29), 1, 1, '#ffd683');
+    }
+  }
+  landscape($('#skyline'), true);
+  landscape($('#night'), false);
+</script>
+</html>

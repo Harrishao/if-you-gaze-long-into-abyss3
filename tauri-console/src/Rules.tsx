@@ -1,9 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, Copy, FlaskConical, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Copy, Plus, Trash2, X } from "lucide-react";
 import { createRuleSaver, ruleKey, type RuleSaveMeta } from "./autosave";
 import { ConditionEditor } from "./ConditionEditor";
-import { RulePreview } from "./RulePreview";
 import {
   makeRule,
   modes,
@@ -33,12 +32,9 @@ function put(rules: Rules, mode: Mode, r: Rule): Rules {
 
 interface EditProps {
   plugin: Plugin;
-  mode: Mode;
   rule: Rule;
   meta?: RuleSaveMeta;
   deleting: boolean;
-  trial: boolean;
-  toggleTrial: () => void;
   change: (value: Rule, immediate?: boolean) => void;
   flush: (trimName?: boolean) => void;
   retry: () => void;
@@ -47,12 +43,9 @@ interface EditProps {
 
 function Edit({
   rule,
-  mode,
   plugin,
   meta,
   deleting,
-  trial,
-  toggleTrial,
   change,
   flush,
   retry,
@@ -145,10 +138,6 @@ function Edit({
         flush={() => flush()}
       />
       <div className="ac-line ac-bottom">
-        <button className="ac-textbtn" aria-expanded={trial} onClick={toggleTrial}>
-          <FlaskConical size={16} />
-          规则集试算{trial ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-        </button>
         <span className="ac-space" />
         {meta?.status === "saving" || meta?.status === "pending" ? (
           <small role="status">正在自动保存…</small>
@@ -174,7 +163,6 @@ function Edit({
           {warn}
         </small>
       )}
-      {trial && <RulePreview rule={rule} mode={mode} plugin={plugin} />}
     </fieldset>
   );
 }
@@ -186,7 +174,6 @@ export function RulePanel({ plugin, visible, wide }: { plugin: Plugin; visible: 
   const [local, setLocal] = useState<Record<string, Rule>>({});
   const [saveMeta, setSaveMeta] = useState<Record<string, RuleSaveMeta>>({});
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
-  const [trial, setTrial] = useState(false);
   const [copyId, setCopyId] = useState<string>();
   const [notice, setNotice] = useState<Notice>();
   const mutation = useRuleMutation(plugin);
@@ -377,13 +364,10 @@ export function RulePanel({ plugin, visible, wide }: { plugin: Plugin; visible: 
     return (
       <Edit
         key={key}
-        mode={mode}
         plugin={plugin}
         meta={saveMeta[key]}
         deleting={deletingKey === key}
         rule={current}
-        trial={trial}
-        toggleTrial={() => setTrial(!trial)}
         change={(updated, immediate = true) => handleEdit(mode, updated, immediate)}
         flush={(trimName) => flushRule(mode, r.id, trimName)}
         retry={() => void saver.retry(key)}
@@ -413,7 +397,7 @@ export function RulePanel({ plugin, visible, wide }: { plugin: Plugin; visible: 
             title="立即切换规则的启用状态"
             active={shown.enabled}
             disabled={locked || !ready}
-            onClick={() => toggle(r)}
+            onToggle={() => toggle(r)}
           />
           <button className="ac-pick" aria-expanded={open} onClick={pick}>
             <span className="ac-nametext">

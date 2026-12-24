@@ -8,3 +8,4 @@ obj/
 *.DotSettings.user
 TestResults/
 log/
+reference/

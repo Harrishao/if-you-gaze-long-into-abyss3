@@ -11,6 +11,7 @@ import { Context, RunNotice, Switches } from "./ui";
 import { usePlugin } from "./plugin";
 import "./console.css";
 import "./desktop.css";
+import "./game-controls.css";
 
 const cache = new QueryClient({
   defaultOptions: {
@@ -30,6 +31,8 @@ function App() {
     const mq = window.matchMedia("(min-width: 826px)");
     const resize = () => setWide(mq.matches);
     const back = (event: KeyboardEvent) => {
+      // 自定义原生下拉框展开时，Esc 先交给浏览器关闭选项列表。
+      if (event.target instanceof HTMLOptionElement) return;
       if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) {
         if (page) setPage(undefined);
         else setZoom(false);
@@ -77,9 +80,17 @@ function App() {
       <main className="ac-content ac-expanded" hidden={!page}>
         <Switches plugin={plugin} />
         <div className="ac-line ac-configtitle">
-          <button className="ac-outline" onClick={() => setPage(undefined)}>
-            <ArrowLeft size={16} />
-            返回
+          <button className="ac-outline ac-back" aria-label="返回" onClick={() => setPage(undefined)}>
+            {appearance.theme === "game" ? (
+              <svg viewBox="0 0 30 32" width="20" height="21" fill="currentColor" aria-hidden="true">
+                <path d="M0 16 21 0v8l-7 8 7 8v8zM16 16l7-7 7 7-7 7z" />
+              </svg>
+            ) : (
+              <>
+                <ArrowLeft size={16} />
+                返回
+              </>
+            )}
           </button>
           <h3>{page && pages[page]}</h3>
           <span className="ac-space" />

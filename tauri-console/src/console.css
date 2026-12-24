@@ -640,6 +640,7 @@
     border-radius: var(--small);
   }
   & .ac-edit .ac-bottom {
+    min-height: 30px;
     flex-wrap: wrap;
     gap: 6px;
   }
@@ -705,23 +706,8 @@
       border-color: var(--edge2);
       box-shadow: 0 2px 0 #07071366;
     }
-    & .ac-toggle i,
-    & .ac-toggle i:after,
     & .ac-preview i {
       border-radius: 1px;
-    }
-    & .ac-toggle[aria-checked="true"] i {
-      background: var(--mint);
-    }
-    & .ac-cta,
-    & .ac-segment button[aria-pressed="true"] {
-      background: #f8f7ff;
-      color: #353057;
-      border: 1px solid #cdc1eb;
-      box-shadow: 0 2px 0 #7862a5;
-    }
-    & .ac-cta:enabled:hover {
-      background: #e5dbfd;
     }
     & .ac-ruletop {
       background: linear-gradient(90deg, #302b54, var(--panel));
@@ -947,7 +933,8 @@
     }
   }
   @media (pointer: coarse) {
-    & .ac-window :is(button, select, input) {
+    & .ac-window :is(button, select, input),
+    & .ac-edit .ac-bottom {
       min-height: 44px;
     }
     & .ac-window :is(select, input) {
@@ -1498,23 +1485,10 @@
     & .ac-stack .ac-switches > div:first-child .ac-ficon {
       color: var(--mint);
     }
-    & .ac-left button.ac-option {
-      background: #f2effc;
-      color: #333052;
-      border: 2px solid #c9bdec;
-      box-shadow:
-        inset 0 -2px #ddd4f5,
-        0 3px 0 #685896;
-      margin: 0 1px 2px;
-      border-radius: 1px;
-    }
     & .ac-option > svg:last-child,
     & .ac-option .ac-inline-icon,
     & .ac-option small {
       color: #575178;
-    }
-    & .ac-left button.ac-option:enabled:hover {
-      background: #e0d9fe;
     }
     & .ac-token {
       border-width: 1.6px;

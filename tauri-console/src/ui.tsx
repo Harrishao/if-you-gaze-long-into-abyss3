@@ -1,13 +1,23 @@
-import { type ButtonHTMLAttributes } from "react";
+import { useRef, useState } from "react";
 import { Navigation2, RefreshCw, ShieldCheck } from "lucide-react";
 import { message, type Plugin } from "./plugin";
 import { decisions, modes } from "./model";
 
-export function Toggle({
-  active,
-  label,
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { active: boolean; label: string }) {
+interface ToggleProps {
+  active: boolean;
+  label: string;
+  title?: string;
+  disabled?: boolean;
+  onToggle?: () => void;
+}
+
+const dragThreshold = 4;
+
+export function Toggle({ active, label, onToggle, ...props }: ToggleProps) {
+  const drag = useRef<{ id: number; start: number; travel: number; initial: boolean }>();
+  const handled = useRef<number>();
+  const [offset, setOffset] = useState<number>();
+
   return (
     <button
       {...props}
@@ -16,6 +26,45 @@ export function Toggle({
       className="ac-toggle"
       aria-checked={active}
       aria-label={label}
+      data-dragging={offset === undefined ? undefined : true}
+      style={offset === undefined ? undefined : { "--thumb-offset": offset + "px" }}
+      onPointerDown={(e) => {
+        if (props.disabled || !e.isPrimary || e.button !== 0) return;
+        handled.current = undefined;
+        // 只有游戏主题提供滑动行程，常规开关沿用浏览器的点击行为。
+        const travel = parseFloat(getComputedStyle(e.currentTarget).getPropertyValue("--switch-travel"));
+        if (!travel) return;
+        drag.current = { id: e.pointerId, start: e.clientX, travel, initial: active };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d || d.id !== e.pointerId) return;
+        const dx = Math.round(e.clientX - d.start);
+        if (offset === undefined && Math.abs(dx) < dragThreshold) return;
+        setOffset(Math.max(0, Math.min(d.travel, (d.initial ? d.travel : 0) + dx)));
+      }}
+      onPointerUp={(e) => {
+        const d = drag.current;
+        if (!d || d.id !== e.pointerId) return;
+        const dx = e.clientX - d.start;
+        const moved = offset !== undefined || Math.abs(dx) >= dragThreshold;
+        if (!moved && e.pointerType !== "touch") return;
+        // 只在松手时提交。触屏滑动后可能不派发 click，也可能紧接着派发一次。
+        handled.current = e.pointerId;
+        const end = (d.initial ? d.travel : 0) + dx;
+        const next = moved ? end >= d.travel / 2 : !d.initial;
+        if (!props.disabled && next !== active) onToggle?.();
+      }}
+      onLostPointerCapture={() => {
+        drag.current = undefined;
+        setOffset(undefined);
+      }}
+      onClick={(e) => {
+        const pointer = e.nativeEvent;
+        if (pointer instanceof PointerEvent && pointer.pointerId === handled.current) return;
+        onToggle?.();
+      }}
     >
       <i />
     </button>
@@ -58,7 +107,7 @@ export function Switches({ plugin }: { plugin: Plugin }) {
             active={!!on}
             label={name}
             disabled={!online || !change || controls.isPending}
-            onClick={change}
+            onToggle={change}
           />
         </div>
       ))}

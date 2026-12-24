@@ -96,6 +96,7 @@ for (const width of [630, 960]) {
       await expect(page.getByRole("button", { name: "已保存" })).toHaveCount(0);
       await expect.poll(() => writes.some((w) => w.method === "POST" && w.path === "abyss-sl/rules/nether1")).toBe(true);
       await expect(page.getByLabel("规则名称")).toHaveValue("新建规则");
+      await expect(page.getByText("规则集试算")).toHaveCount(0);
       await page.getByLabel("战斗范围").selectOption("strong");
       await expect
         .poll(() =>
@@ -130,6 +131,63 @@ for (const width of [630, 960]) {
     },
   );
 }
+
+test("game controls drag once, keep the editor open on picker Escape and follow theme changes", async ({ page }) => {
+  await page.setViewportSize({ width: 630, height: 1050 });
+  const status = structuredClone(fixtures.status) as { abyssSl: { enabled: boolean } };
+  const patches: unknown[] = [];
+  await page.route("**/api/v1/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.slice("/api/v1/".length);
+    const headers = { "Access-Control-Allow-Origin": "*" };
+    if (path === "abyss-sl/settings") {
+      const patch = request.postDataJSON();
+      patches.push(patch);
+      return route.fulfill({ headers, json: Object.assign(status.abyssSl, patch) });
+    }
+    return route.fulfill({ headers, json: path === "status" ? status : fixtures[path] ?? {} });
+  });
+  await page.goto("/");
+  const sl = page.getByRole("switch", { name: "自动 SL" });
+  await expect(sl).toBeChecked();
+  const drag = async (dx: number) => {
+    const { x, y, width, height } = await bounds(sl);
+    await page.mouse.move(x + width - 12, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width - 12 + dx, y + height / 2, { steps: 5 });
+    await expect(sl).toHaveAttribute("data-dragging", "true");
+    expect(patches).toEqual([]);
+    await page.mouse.up();
+  };
+  await drag(-7);
+  await expect(sl).toBeChecked();
+  expect(patches).toEqual([]);
+  await drag(-42);
+  await expect(sl).not.toBeChecked();
+  await sl.press("Space");
+  await expect(sl).toBeChecked();
+  expect(patches).toEqual([{ enabled: false }, { enabled: true }]);
+  await enter(page, "SL 规则");
+  await page.getByRole("button", { name: "展开", exact: true }).click();
+  const back = page.getByRole("button", { name: "返回", exact: true });
+  const scope = page.getByLabel("战斗范围");
+  await expect(back).toHaveText("");
+  await expect(scope).toHaveCSS("appearance", "base-select");
+  await scope.click();
+  const selected = page.getByRole("option", { name: "全部战斗", selected: true });
+  await expect(selected).toBeVisible();
+  await expect(selected).toHaveCSS("background-image", /linear-gradient/);
+  await page.keyboard.press("Escape");
+  await expect(scope).toBeVisible();
+  await expect(page.locator("select:open")).toHaveCount(0);
+  await page.getByRole("button", { name: "窗口主题" }).click();
+  for (const theme of ["亮色", "暗色", "跟随系统", "游戏 UI"]) {
+    await page.getByRole("button", { name: theme, exact: true }).click();
+    await expect(back).toHaveText(theme === "游戏 UI" ? "" : "返回");
+    await expect(scope).toHaveCSS("appearance", theme === "游戏 UI" ? "base-select" : "auto");
+    await expect(page.getByText("规则集试算")).toHaveCount(0);
+  }
+});
 
 test("theme panel keeps independent window and map glass settings", async ({ page }) => {
   await page.setViewportSize({ width: 580, height: 560 });
