@@ -1,0 +1,101 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, ApiError, discover, ports } from "./api";
+import type { Rules, Settings, Status } from "./model";
+
+export const message = (error: Error) =>
+  error instanceof ApiError && error.status !== 504
+    ? error.message
+    : "未收到插件确认，请检查连接和当前状态后再操作";
+
+export type Plugin = ReturnType<typeof usePlugin>;
+export function useDebounced<T>(value: T, delay: number) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return settled;
+}
+type Connection = { port: number; status: Status };
+
+export function usePlugin() {
+  const cache = useQueryClient();
+  const verified = useRef<number>();
+  const connection = useQuery({
+    queryKey: ["connection"],
+    queryFn: async ({ signal }): Promise<Connection> => {
+      try {
+        const port = verified.current ?? (await discover(await ports(), signal));
+        const status = await api(port).status(signal);
+        if (!status?.abyssSl || !status.loot) throw new Error("插件状态格式不匹配");
+        verified.current = port;
+        return { port, status };
+      } catch (e) {
+        if (!signal.aborted) verified.current = undefined;
+        throw e;
+      }
+    },
+    refetchInterval: (q) => (q.state.status === "error" ? 3500 : 1500),
+  });
+  const { port = 0, status } = connection.data ?? {};
+  const online = connection.isSuccess;
+  const client = useMemo(() => api(port), [port]);
+
+  const rules = useQuery({
+    queryKey: [port, "rules"],
+    enabled: online,
+    queryFn: ({ signal }) => client.rules(signal),
+    refetchInterval: (q) => (q.state.status === "error" ? 5000 : false),
+  });
+  const catalog = useQuery({
+    queryKey: [port, "catalog"],
+    enabled: online,
+    queryFn: ({ signal }) => client.catalog(signal),
+    refetchInterval: (q) => (q.state.status === "error" ? 5000 : false),
+  });
+  const stats = useQuery({
+    queryKey: [port, "stats"],
+    enabled: online,
+    queryFn: ({ signal }) => client.stats(signal),
+    refetchInterval: 15000,
+  });
+  const seen = useRef<string>();
+  const count = status?.loot;
+  useEffect(() => {
+    if (!online) return;
+    const marker = [port, count?.nether1Battles, count?.nether2Battles, count?.recentCount].join("/");
+    if (seen.current && seen.current !== marker) {
+      void cache.invalidateQueries({ queryKey: [port, "stats"] });
+      void cache.invalidateQueries({ queryKey: [port, "recent"] });
+    }
+    seen.current = marker;
+  }, [online, port, count?.nether1Battles, count?.nether2Battles, count?.recentCount, cache]);
+
+  const controls = useMutation({
+    mutationFn: (patch: Settings | "abort") =>
+      patch === "abort" ? client.abort() : client.settings(patch),
+    onSuccess: async (abyssSl) => {
+      await cache.cancelQueries({ queryKey: ["connection"] });
+      cache.setQueryData<Connection>(["connection"], (old) =>
+        old?.port === port ? { ...old, status: { ...old.status, abyssSl } } : old,
+      );
+    },
+    onError: () => void connection.refetch(),
+  });
+
+  return { port, client, online, status, connection, controls, rules, catalog, stats };
+}
+
+export function useRuleMutation(plugin: Plugin) {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async (operation: () => Promise<(current: Rules) => Rules>) => {
+      const queryKey = [plugin.port, "rules"];
+      const update = await operation();
+      await cache.cancelQueries({ queryKey });
+      cache.setQueryData<Rules>(queryKey, (old) => (old ? update(old) : old));
+    },
+    onError: () => void plugin.rules.refetch(),
+  });
+}

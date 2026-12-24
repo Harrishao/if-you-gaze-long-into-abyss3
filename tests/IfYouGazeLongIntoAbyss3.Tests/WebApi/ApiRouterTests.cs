@@ -226,7 +226,7 @@ public class HttpWireCodecTests
         byte[] bodyBytes = Encoding.UTF8.GetBytes(jsonBody);
         string headers =
             "POST /api/v1/abyss-sl/rules/nether1?foo=bar+baz&id=42 HTTP/1.1\r\n" +
-            "Host: 127.0.0.1:4397\r\n" +
+            "Host: 127.0.0.1:4396\r\n" +
             $"Content-Length: {bodyBytes.Length}\r\n" +
             "\r\n";
         byte[] headerBytes = Encoding.ASCII.GetBytes(headers);

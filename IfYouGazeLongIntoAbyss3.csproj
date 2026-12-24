@@ -6,6 +6,7 @@
     <RootNamespace>IfYouGazeLongIntoAbyss3</RootNamespace>
     <Version>0.1.0</Version>
     <LangVersion>latest</LangVersion>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tauri-console\**</DefaultItemExcludes>
     <Nullable>enable</Nullable>
     <NoWarn>$(NoWarn);CS0436</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

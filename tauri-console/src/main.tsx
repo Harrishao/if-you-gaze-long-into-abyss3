@@ -1,0 +1,110 @@
+import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { ArrowLeft, ChevronRight, CodeXml, ListTree } from "lucide-react";
+import { initialTheme, WindowBar } from "./WindowBar";
+import { MapPane } from "./MapPane";
+import { Statistics } from "./Statistics";
+import { RulePanel } from "./Rules";
+import { Context, RunNotice, Switches } from "./ui";
+import { usePlugin } from "./plugin";
+import "./console.css";
+import "./desktop.css";
+
+const cache = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, networkMode: "always", refetchOnWindowFocus: false },
+    mutations: { retry: false, networkMode: "always" },
+  },
+});
+const pages = { sl: "SL 规则", code: "代码抓取规则" };
+type Page = keyof typeof pages;
+function App() {
+  const plugin = usePlugin();
+  const [theme, changeTheme] = useState(initialTheme);
+  const [page, setPage] = useState<Page>();
+  const [zoom, setZoom] = useState(false);
+  const [wide, setWide] = useState(window.innerWidth >= 826);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 826px)");
+    const resize = () => setWide(mq.matches);
+    const back = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing) {
+        if (page) setPage(undefined);
+        else setZoom(false);
+      }
+    };
+    mq.addEventListener("change", resize);
+    window.addEventListener("keydown", back);
+    return () => {
+      mq.removeEventListener("change", resize);
+      window.removeEventListener("keydown", back);
+    };
+  }, [page]);
+  const rules = plugin.rules.data;
+  const enabled = rules && [...rules.nether1, ...rules.nether2].filter((r) => r.enabled).length;
+  return (
+    <div className="ac-window" data-theme={theme}>
+      <WindowBar
+        theme={theme}
+        plugin={plugin}
+        onTheme={(next) => {
+          changeTheme(next);
+          localStorage.setItem("theme", next);
+        }}
+      />
+      <RunNotice plugin={plugin} />
+      <main className="ac-content ac-main" hidden={!!page}>
+        <div className="ac-line ac-heading">
+          <h2>Abyss Copilot</h2>
+          <Context plugin={plugin} />
+        </div>
+        <div className={"ac-desk" + (zoom ? " ac-zoom" : "")}>
+          <div className="ac-left" hidden={zoom}>
+            <div className="ac-stack">
+              <Switches plugin={plugin} />
+            </div>
+            <Statistics plugin={plugin} />
+            {(["sl", "code"] as const).map((key) => (
+              <button className="ac-option ac-sheet" key={key} onClick={() => setPage(key)}>
+                <span className="ac-inline-icon">
+                  {key === "sl" ? <ListTree size={19} /> : <CodeXml size={19} />}
+                </span>
+                <strong>{pages[key]}</strong>
+                <span className="ac-space" />
+                {key === "sl" && enabled !== undefined && <small>共 {enabled} 条启用</small>}
+                <ChevronRight size={16} />
+              </button>
+            ))}
+          </div>
+          <MapPane expanded={zoom} expand={setZoom} />
+        </div>
+      </main>
+      <main className="ac-content ac-expanded" hidden={!page}>
+        <Switches plugin={plugin} />
+        <div className="ac-line ac-configtitle">
+          <button className="ac-outline" onClick={() => setPage(undefined)}>
+            <ArrowLeft size={16} />
+            返回
+          </button>
+          <h3>{page && pages[page]}</h3>
+          <span className="ac-space" />
+          <Context plugin={plugin} />
+        </div>
+        <div className="ac-configbody">
+          <RulePanel plugin={plugin} visible={page === "sl"} wide={wide} />
+          {page === "code" && (
+            <section className="ac-sheet ac-empty" aria-label="代码抓取规则">
+              代码抓取规则待接入
+            </section>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+createRoot(document.getElementById("abyss-scope")!).render(
+  <QueryClientProvider client={cache}>
+    <App />
+  </QueryClientProvider>,
+);

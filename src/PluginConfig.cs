@@ -218,7 +218,7 @@ public static class PluginConfig
         PreferredPort = config.Bind(
             "WebApi",
             "PreferredPort",
-            4397,
+            4396,
             "本机 HTTP API 首选端口（被占用时自动退回系统分配空闲端口）"
         );
 

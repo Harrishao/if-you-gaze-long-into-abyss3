@@ -1,0 +1,198 @@
+html,
+body,
+#abyss-scope {
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  background: #10111a;
+}
+button,
+select {
+  cursor: pointer;
+}
+button:disabled,
+select:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--key);
+  outline-offset: 1px;
+}
+#abyss-scope {
+  & [hidden] {
+    display: none !important;
+  }
+  & .ac-window {
+    scrollbar-width: thin;
+    scrollbar-color: var(--edge2) transparent;
+    user-select: none;
+  }
+  & .ac-window input,
+  & .ac-window .ac-focus,
+  & .ac-window .ac-alert {
+    user-select: text;
+  }
+  & .ac-title .ac-space {
+    align-self: stretch;
+  }
+  & .ac-title .ac-brand b {
+    pointer-events: none;
+  }
+  & .ac-connection i {
+    display: block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--soft);
+  }
+  & .ac-connection i[data-online="true"] {
+    background: var(--mint);
+  }
+  & .ac-window .ac-controls button {
+    width: 40px;
+    height: var(--bar);
+    border-radius: 0;
+  }
+  & .ac-window[data-theme="game"] .ac-controls button:last-child {
+    color: #63ffef;
+  }
+  & .ac-window .ac-controls button:last-child:hover {
+    background: #b8344e;
+    color: white;
+  }
+  & .ac-alert {
+    padding: 7px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--gold);
+    background: var(--block);
+    overflow-wrap: anywhere;
+  }
+  & .ac-alert button {
+    margin-left: auto;
+    color: var(--ink);
+    white-space: nowrap;
+    background: var(--field);
+  }
+  & .ac-main {
+    overflow: auto;
+    gap: var(--gap);
+  }
+  & .ac-heading {
+    flex-wrap: wrap;
+  }
+  & .ac-ledger {
+    min-height: 0;
+  }
+  & .ac-items {
+    overflow: auto;
+    flex: 1;
+  }
+  & .ac-item-name {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  & .ac-empty-map {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    flex: 1;
+    flex-direction: column;
+    color: var(--soft);
+    background: var(--mapbg);
+  }
+  & .ac-empty-map > svg {
+    color: var(--key);
+  }
+  & .ac-configbody {
+    overflow: auto;
+    flex: 1;
+    min-height: 0;
+  }
+  & .ac-configbody .ac-empty {
+    min-height: 170px;
+    align-content: center;
+  }
+  & .ac-expanded .ac-switches,
+  & .ac-configtitle {
+    flex-shrink: 0;
+  }
+  & fieldset.ac-edit {
+    margin: 0;
+    border-width: 0 0 1px;
+  }
+  & .ac-idrow,
+  .ac-iteminput {
+    flex-wrap: wrap;
+  }
+  & .ac-iteminput strong {
+    font-size: 12px;
+    max-width: 130px;
+    overflow-wrap: anywhere;
+  }
+  & .ac-idrow .ac-itemid {
+    width: 105px;
+    max-width: 100%;
+  }
+  & .ac-equipment {
+    order: 1;
+    flex-basis: 100%;
+    padding-block: 3px;
+  }
+  & .ac-equipment button {
+    font-size: 12px;
+    background: var(--field);
+  }
+  & .ac-equipment button[aria-pressed="true"] {
+    color: var(--onkey);
+    background: var(--key);
+  }
+  & .ac-group .ac-group .ac-group .ac-branches {
+    margin: 0;
+    padding-left: 5px;
+  }
+  & .ac-group .ac-group .ac-group .ac-group {
+    padding-inline: 2px;
+  }
+  & .ac-window .ac-danger {
+    color: var(--le);
+  }
+  & .ac-drops small[data-hit="true"] {
+    color: var(--mint);
+    font-weight: 600;
+  }
+  & .ac-drops small {
+    overflow-wrap: anywhere;
+  }
+  & .ac-window .ac-try .ac-verdict {
+    white-space: nowrap;
+  }
+  & .ac-edit input[aria-invalid="true"] {
+    border-color: var(--le);
+  }
+  @container app (max-width:578px) {
+    & .ac-desk {
+      grid-template-rows: auto;
+    }
+    & .ac-stats {
+      min-height: 400px;
+    }
+    & .ac-zoom .ac-chart {
+      min-height: 720px;
+    }
+  }
+  @container app (min-width:1100px) {
+    & .ac-desk {
+      grid-template-columns: 380px minmax(0, 1fr);
+    }
+    & .ac-zoom {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

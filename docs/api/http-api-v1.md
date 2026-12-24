@@ -1,6 +1,6 @@
 # IfYouGazeLongIntoAbyss3 本地 HTTP API v1
 
-本协议供后续 **Tauri + React** 前端连接游戏内插件使用。
+本协议供 [Abyss Copilot 桌面端](../../tauri-console/README.md) 连接游戏内插件使用。
 
 ## 1. 服务发现与跨域
 - **默认监听地址**：`http://127.0.0.1:4396/api/v1/`（可在 BepInEx 配置 `[WebApi] PreferredPort` 修改；端口冲突时自动退回系统分配端口，`AllowLan=true` 时监听 `0.0.0.0`）。
