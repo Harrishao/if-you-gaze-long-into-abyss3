@@ -1322,6 +1322,11 @@
     stroke: var(--mint);
     stroke-width: 2.6;
   }
+  & .ac-wires .ac-planned {
+    stroke: var(--gold);
+    stroke-width: 2.4;
+    stroke-dasharray: 6 3;
+  }
   & .ac-wires .ac-related {
     stroke: var(--glint);
     stroke-width: 1.9;
@@ -1371,8 +1376,14 @@
     transform: rotate(-45deg);
     stroke-width: 2.6;
   }
-  & :is(.kind-box, .kind-heal, .kind-shop) .ac-token {
+  & :is(.kind-box, .kind-heal, .kind-shop, .kind-altar) .ac-token {
     border-radius: 29%;
+  }
+  & .kind-roulette .ac-token {
+    border-style: dashed;
+  }
+  & .kind-other .ac-token {
+    border-radius: 22%;
   }
   & .kind-shell .ac-token {
     width: calc(var(--size) + 5px);
@@ -1414,6 +1425,12 @@
   & .ac-current .ac-token svg {
     stroke-width: 2.4;
   }
+  & .ac-planned-node .ac-token {
+    border-color: var(--gold);
+    box-shadow:
+      0 0 0 2px var(--mapbg),
+      0 0 0 3px color-mix(in srgb, var(--gold) 82%, transparent);
+  }
   & .ac-node[aria-pressed="true"]:not(.ac-current) .ac-token {
     border-color: var(--kind);
     box-shadow:
@@ -1426,11 +1443,12 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--kind) 20%, var(--mapbg));
   }
   & .ac-key {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 9px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 14px;
     border-top: 1px solid var(--edge);
-    padding: 14px var(--tilepad);
+    padding: 12px var(--tilepad);
     background: var(--panel);
   }
   & .ac-key span {
@@ -1448,9 +1466,196 @@
   }
   & .ac-focus {
     min-height: 87px;
+    max-height: 240px;
+    overflow-y: auto;
     border-top: 1px solid var(--edge);
     padding: 10px var(--tilepad) 12px;
     background: linear-gradient(100deg, color-mix(in srgb, var(--key) 4%, var(--panel)), var(--panel));
+  }
+  & .ac-map-mode {
+    padding: 2px;
+  }
+  & .ac-map-mode button {
+    font-size: 11px;
+    padding: 2px 8px;
+    min-height: 22px;
+  }
+  & .ac-telemetry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 7px var(--tilepad);
+    border-bottom: 1px solid var(--edge);
+    font-size: 11px;
+    color: var(--soft);
+    background: color-mix(in srgb, var(--block) 52%, transparent);
+  }
+  & .ac-telemetry b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  & .ac-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+  & .ac-pill-warn {
+    color: var(--le);
+    background: color-mix(in srgb, var(--le) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--le) 45%, transparent);
+  }
+  & .ac-pill-warn b {
+    color: var(--le);
+  }
+  & .ac-plan-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 8px;
+    padding: 6px var(--tilepad);
+    border-bottom: 1px solid var(--edge);
+    font-size: 11px;
+    color: var(--gold);
+    background: color-mix(in srgb, var(--gold) 10%, transparent);
+  }
+  & .ac-plan-bar b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  & .ac-plan-warn {
+    color: var(--le);
+    background: color-mix(in srgb, var(--le) 12%, transparent);
+  }
+  & .ac-choice-note {
+    margin-top: 6px;
+    padding: 5px 8px;
+    border-radius: var(--small);
+    background: color-mix(in srgb, var(--gold) 10%, transparent);
+    border-left: 2px solid var(--gold);
+    font-size: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: baseline;
+  }
+  & .ac-choice-note b {
+    color: var(--gold);
+  }
+  & .ac-detail-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+  & .ac-detail-item {
+    padding: 6px 8px;
+    border-radius: var(--small);
+    background: var(--block);
+    border: 1px solid var(--edge);
+    display: grid;
+    gap: 2px;
+  }
+  & .ac-detail-recommended {
+    border-color: color-mix(in srgb, var(--gold) 65%, var(--edge));
+    background: color-mix(in srgb, var(--gold) 8%, var(--block));
+  }
+  & .ac-detail-disabled {
+    opacity: 0.62;
+  }
+  & .ac-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+  }
+  & .ac-detail-sub {
+    opacity: 0.85;
+  }
+  & .ac-soldout {
+    text-decoration: line-through;
+  }
+  & .ac-price {
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 12px;
+    color: var(--gold);
+  }
+  & .ac-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--small);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  & .ac-badge-plan {
+    color: var(--gold);
+    background: color-mix(in srgb, var(--gold) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  }
+  & .ac-badge-roulette {
+    color: var(--violet);
+    background: color-mix(in srgb, var(--violet) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--violet) 45%, transparent);
+  }
+  & .ac-badge-sl {
+    color: var(--mint);
+    background: color-mix(in srgb, var(--mint) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--mint) 45%, transparent);
+  }
+  & .ac-badge-disabled {
+    color: var(--le);
+    background: color-mix(in srgb, var(--le) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--le) 35%, transparent);
+  }
+  & .ac-navconfig {
+    margin-top: 8px;
+    padding: 9px var(--tilepad);
+    display: grid;
+    gap: 7px;
+  }
+  & .ac-navconfig-row {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  & .ac-navconfig-label {
+    font-size: 12px;
+    color: var(--soft);
+    white-space: nowrap;
+  }
+  & .ac-quick-group {
+    display: inline-flex;
+    gap: 4px;
+  }
+  & .ac-window .ac-quick-btn,
+  & .ac-window .ac-smart-btn {
+    min-height: 26px;
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+  & .ac-window .ac-quick-btn[aria-pressed="true"],
+  & .ac-window .ac-smart-btn[aria-pressed="true"] {
+    color: var(--key);
+    background: var(--wash);
+    border-color: color-mix(in srgb, var(--key) 55%, var(--edge));
+  }
+  & .ac-triple-input {
+    width: 56px;
+    height: 26px;
+    text-align: center;
+    padding: 0 4px;
+  }
+  & .ac-alert-warn {
+    color: var(--le);
+    border-bottom: 1px solid color-mix(in srgb, var(--le) 32%, transparent);
+  }
+  & .ac-alert-info {
+    color: var(--mint);
   }
   & .ac-focus-head {
     min-height: 30px;
@@ -1584,8 +1789,7 @@
   }
   @container mapbox (min-width:470px) {
     & .ac-key {
-      grid-template-columns: repeat(6, 1fr);
-      padding-block: 17px;
+      padding-block: 14px;
     }
     & .ac-net {
       --axis: 54px;

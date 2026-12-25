@@ -7,7 +7,7 @@ import { WindowBar } from "./WindowBar";
 import { MapPane } from "./MapPane";
 import { Statistics } from "./Statistics";
 import { RulePanel } from "./Rules";
-import { Context, RunNotice, Switches } from "./ui";
+import { Context, NavConfigBar, RunNotice, Switches } from "./ui";
 import { usePlugin } from "./plugin";
 import "./console.css";
 import "./desktop.css";
@@ -60,6 +60,7 @@ function App() {
           <div className="ac-left" hidden={zoom}>
             <div className="ac-stack">
               <Switches plugin={plugin} />
+              <NavConfigBar plugin={plugin} />
             </div>
             <Statistics plugin={plugin} />
             {(["sl", "code"] as const).map((key) => (
@@ -74,7 +75,13 @@ function App() {
               </button>
             ))}
           </div>
-          <MapPane expanded={zoom} expand={setZoom} />
+          <MapPane
+            apiMap={plugin.navMap.data}
+            mode={plugin.navMode}
+            onModeChange={plugin.setNavMode}
+            expanded={zoom}
+            expand={setZoom}
+          />
         </div>
       </main>
       <main className="ac-content ac-expanded" hidden={!page}>

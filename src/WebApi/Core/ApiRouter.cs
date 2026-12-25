@@ -86,6 +86,11 @@ public sealed class ApiRouter
                 return HandleAbyssSl(method, path, segments, request.Body);
             }
 
+            if (segments.Length >= 4 && IsSeg(segments[2], "abyss-nav"))
+            {
+                return HandleAbyssNav(method, path, segments, request.Query, request.Body);
+            }
+
             if (segments.Length >= 4 && IsSeg(segments[2], "loot"))
             {
                 return HandleLoot(method, path, segments, request.Query, request.Body);
@@ -298,6 +303,168 @@ public sealed class ApiRouter
 
                 return Created(copied!);
             }
+        }
+
+        return Error(404, $"Route not found: {method} {path}");
+    }
+
+    private ApiResponse HandleAbyssNav(
+        string method,
+        string path,
+        string[] segments,
+        IReadOnlyDictionary<string, string> query,
+        string body)
+    {
+        if (segments.Length == 4 && IsSeg(segments[3], "status"))
+        {
+            return method == "GET" ? Ok(_backend.GetAbyssNavStatus()) : MethodNotAllowed(method, path);
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "settings"))
+        {
+            if (method != "PUT")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            bool? enabled = null;
+            int? tripleTicketStartFloor = null;
+            bool? enableSmartTripleTicket = null;
+            int? targetFloorLimit = null;
+            bool clearTargetFloorLimit = false;
+
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                using JsonDocument doc = JsonDocument.Parse(body);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return Error(400, "Request body must be a JSON object.");
+                }
+
+                foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+                {
+                    if (string.Equals(prop.Name, "enabled", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (prop.Value.ValueKind == JsonValueKind.True)
+                        {
+                            enabled = true;
+                        }
+                        else if (prop.Value.ValueKind == JsonValueKind.False)
+                        {
+                            enabled = false;
+                        }
+                        else if (prop.Value.ValueKind == JsonValueKind.Null)
+                        {
+                            enabled = null;
+                        }
+                        else
+                        {
+                            return Error(400, "Field 'enabled' must be a boolean.");
+                        }
+                    }
+                    else if (string.Equals(prop.Name, "enableSmartTripleTicket", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (prop.Value.ValueKind == JsonValueKind.True)
+                        {
+                            enableSmartTripleTicket = true;
+                        }
+                        else if (prop.Value.ValueKind == JsonValueKind.False)
+                        {
+                            enableSmartTripleTicket = false;
+                        }
+                        else if (prop.Value.ValueKind == JsonValueKind.Null)
+                        {
+                            enableSmartTripleTicket = null;
+                        }
+                        else
+                        {
+                            return Error(400, "Field 'enableSmartTripleTicket' must be a boolean.");
+                        }
+                    }
+                    else if (string.Equals(prop.Name, "tripleTicketStartFloor", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (prop.Value.ValueKind == JsonValueKind.Null)
+                        {
+                            tripleTicketStartFloor = null;
+                        }
+                        else if (prop.Value.ValueKind == JsonValueKind.Number &&
+                                 prop.Value.TryGetInt32(out int parsedStartFloor) &&
+                                 parsedStartFloor >= 1 &&
+                                 parsedStartFloor <= 500)
+                        {
+                            tripleTicketStartFloor = parsedStartFloor;
+                        }
+                        else
+                        {
+                            return Error(400, "Field 'tripleTicketStartFloor' must be an integer between 1 and 500.");
+                        }
+                    }
+                    else if (string.Equals(prop.Name, "targetFloorLimit", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (prop.Value.ValueKind == JsonValueKind.Null)
+                        {
+                            targetFloorLimit = null;
+                            clearTargetFloorLimit = true;
+                        }
+                        else if (prop.Value.ValueKind == JsonValueKind.Number &&
+                                 prop.Value.TryGetInt32(out int parsedLimit) &&
+                                 parsedLimit >= 1 &&
+                                 parsedLimit <= 500)
+                        {
+                            targetFloorLimit = parsedLimit;
+                            clearTargetFloorLimit = false;
+                        }
+                        else
+                        {
+                            return Error(400, "Field 'targetFloorLimit' must be an integer between 1 and 500, or null.");
+                        }
+                    }
+                }
+            }
+
+            return Ok(_backend.UpdateAbyssNavSettings(
+                enabled,
+                tripleTicketStartFloor,
+                enableSmartTripleTicket,
+                targetFloorLimit,
+                clearTargetFloorLimit));
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "pause"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            PauseAbyssNavRequest? req = string.IsNullOrWhiteSpace(body)
+                ? null
+                : Deserialize<PauseAbyssNavRequest>(body);
+            string reason = string.IsNullOrWhiteSpace(req?.Reason)
+                ? "通过 API 暂停自动寻路"
+                : req!.Reason!.Trim();
+            return Ok(_backend.PauseAbyssNav(reason));
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "map"))
+        {
+            if (method != "GET")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            AbyssMode? mode = null;
+            if (query.TryGetValue("mode", out string? modeRaw) && !string.IsNullOrWhiteSpace(modeRaw))
+            {
+                if (!AbyssModeExtensions.TryParseMode(modeRaw.Trim(), out AbyssMode parsedMode))
+                {
+                    return Error(400, $"Invalid mode '{modeRaw}'. Expected 'nether1' or 'nether2'.");
+                }
+
+                mode = parsedMode;
+            }
+
+            return Ok(_backend.GetAbyssNavMap(mode));
         }
 
         return Error(404, $"Route not found: {method} {path}");

@@ -63,8 +63,222 @@ export interface AbyssStatus {
   lastEvaluation: Evaluation | null;
 }
 export type Settings = Partial<Pick<AbyssStatus, "enabled" | "defeatProtectionEnabled">>;
+export type AbyssNavState =
+  | "idle"
+  | "running"
+  | "yieldingToSl"
+  | "pausedNoRoute"
+  | "pausedNeedCodePicker"
+  | "pausedWaitingBoost"
+  | "pausedOutOfTickets"
+  | "pausedTargetFloorReached"
+  | "pausedUnsupportedMode"
+  | "pausedError";
+
+export const navStateLabels: Record<string, string> = {
+  idle: "待命",
+  running: "寻路中",
+  yieldingtosl: "等待自动 SL",
+  pausednoroute: "无可行路线",
+  pausedneedcodepicker: "待选代码",
+  pausedwaitingboost: "等待多倍",
+  pausedoutoftickets: "门票不足",
+  pausedtargetfloorreached: "已达目标层",
+  pausedunsupportedmode: "不支持的模式",
+  pausederror: "异常暂停",
+};
+
+export function normalizeNavState(state?: string | null): string {
+  return (state ?? "").trim().toLowerCase();
+}
+
+export function navStateLabel(state?: string | null): string {
+  const key = normalizeNavState(state);
+  return navStateLabels[key] ?? (state || "待命");
+}
+
+export function isNavPausedState(state?: string | null): boolean {
+  return normalizeNavState(state).startsWith("paused");
+}
+
+export interface AbyssNavStatus {
+  enabled: boolean;
+  state: string;
+  statusMessage: string;
+  activeMode: Mode | null;
+  tripleTicketStartFloor: number;
+  enableSmartTripleTicket: boolean;
+  targetFloorLimit: number | null;
+  floorLevel: number | null;
+  erosionPoint: number | null;
+  maxErosionPoint: number | null;
+  isErosionAnomalous: boolean;
+  aliveCount: number;
+  partyMemberCount: number;
+  minAliveHpPercent: number | null;
+  maxAliveHpPercent: number | null;
+  usedTicket: number | null;
+  effectiveMultiplier: number;
+  canNetherBoost: boolean | null;
+  ticketCount: number | null;
+  availablePlayCount: number | null;
+  netherGold: number | null;
+  treasureKey: number | null;
+  hasFeasiblePlan: boolean;
+  planSummary: string | null;
+}
+
+export type AbyssNavSettings = Partial<
+  Pick<
+    AbyssNavStatus,
+    "enabled" | "tripleTicketStartFloor" | "enableSmartTripleTicket" | "targetFloorLimit"
+  >
+>;
+
+export interface ApiPartyMember {
+  partyIndex: number;
+  characterId: Id;
+  partyPosition: number;
+  isAlive: boolean;
+  hpPercent: number | null;
+  power: number;
+}
+
+export interface ApiTelemetry {
+  floorLevel: number | null;
+  floorIndex: number | null;
+  erosionPoint: number | null;
+  maxErosionPoint: number | null;
+  isErosionAnomalous: boolean;
+  erosionSource: string | null;
+  partyMembers: ApiPartyMember[];
+  aliveCount: number;
+  minAliveHpPercent: number | null;
+  maxAliveHpPercent: number | null;
+  avgAliveHpPercent: number | null;
+  netherGold: number | null;
+  treasureKey: number | null;
+  ticketCount: number | null;
+  freeStack: number | null;
+  availablePlayCount: number | null;
+  usedTicket: number | null;
+  effectiveMultiplier: number;
+  canNetherBoost: boolean | null;
+  hasErosionReduceCode30024: boolean;
+  hasErosionEnhanceCode40024: boolean;
+  diagnostics: string[];
+}
+
+export interface ApiEventOption {
+  partId: Id;
+  slotIndex: number;
+  selectText: string;
+  effectText: string;
+  officialSummaryText: string;
+  targetType1: number;
+  targetType2: number;
+  targetType3: number;
+  param1: number;
+  param2: number;
+  param3: number;
+  contentType: number;
+  contentId: Id;
+  amount: number;
+  isRoulette: boolean;
+  rouletteSuccessRateText: string | null;
+  isSelectable: boolean;
+  notEnoughText: string | null;
+}
+
+export interface ApiShopItem {
+  shopContentId: Id;
+  slotIndex: number;
+  contentType: number;
+  contentId: Id;
+  name: string;
+  price: number;
+  currencyType: number;
+  rarity: number;
+  amount: number;
+  isEquipmentBag: boolean;
+  equipmentType: number | null;
+  bagRank: number | null;
+  isAppraisalLens: boolean;
+  soldOut: boolean;
+  matchesSlRule: boolean;
+}
+
+export interface ApiMapNode {
+  nodeKey: string;
+  mapFloorId: Id;
+  extendId: Id;
+  floorLevel: number;
+  floorIndex: number;
+  floorPosition: number;
+  rawFloorType: number;
+  nodeType: string | number;
+  isUnlocked: boolean;
+  isVisited: boolean;
+  isCurrent: boolean;
+  codeDropRatio: number | null;
+  nextKeys: string[];
+  detailSummary: string;
+  eventId: Id | null;
+  eventOptions: ApiEventOption[];
+  shopItems: ApiShopItem[];
+}
+
+export interface ApiNodeChoicePlan {
+  nodeKey: string;
+  nodeType: string | number;
+  chosenKind: string;
+  optionPartId: Id | null;
+  optionSlotIndex: number | null;
+  shopPurchaseIds: Id[];
+  reason: string;
+  projectedErosion: number | null;
+  projectedAliveCount: number | null;
+  projectedRisk: number | null;
+}
+
+export interface ApiRoutePlan {
+  available: boolean;
+  mode: Mode;
+  isFeasible: boolean;
+  failureReason: string | null;
+  strongScore: number;
+  normalScore: number;
+  strongEnemyCount: number;
+  normalBattleCount: number;
+  shopMatchedBuyCount: number;
+  keyedTreasureCount: number;
+  effectiveMultiplier: number;
+  endErosion: number | null;
+  endAliveCount: number | null;
+  endMinAliveHp: number | null;
+  pathRisk: number;
+  pathNodeKeys: string[];
+  nodeChoices: ApiNodeChoicePlan[];
+  diagnostics: string[];
+}
+
+export interface ApiMapSnapshot {
+  available: boolean;
+  mode: Mode;
+  floorLevel: number | null;
+  currentNodeKey: string | null;
+  startFloorLevel: number | null;
+  maxTotalFloorSize: number | null;
+  visitedNodeKeys: string[];
+  telemetry: ApiTelemetry | null;
+  nodes: ApiMapNode[];
+  plan: ApiRoutePlan | null;
+  error: string | null;
+}
+
 export interface Status {
   abyssSl: AbyssStatus;
+  abyssNav?: AbyssNavStatus;
   loot: {
     captureEnabled: boolean;
     statsEnabled: boolean;

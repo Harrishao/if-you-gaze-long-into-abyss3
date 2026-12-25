@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { api, discover, decode } from "../src/api";
-import { makeRule, type Id } from "../src/model";
+import { makeRule, isNavPausedState, navStateLabel, type Id } from "../src/model";
 
 afterEach(() => vi.unstubAllGlobals());
 const respond = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
@@ -44,4 +44,36 @@ it("surfaces validation details and never automatically replays a mutation", asy
   vi.stubGlobal("fetch", call);
   await expect(api(4396).save("nether2", makeRule())).rejects.toThrow(/bad condition/);
   expect(call).toHaveBeenCalledOnce();
+});
+it("wires abyss-nav status, settings, pause, and map endpoints with BigInt preservation", async () => {
+  const call = vi
+    .fn()
+    .mockResolvedValueOnce(respond({ enabled: false, state: "idle" }))
+    .mockResolvedValueOnce(respond({ enabled: true, state: "running", tripleTicketStartFloor: 100 }))
+    .mockResolvedValueOnce(respond({ enabled: false, state: "idle" }))
+    .mockResolvedValueOnce(
+      new Response(
+        '{"available":true,"mode":"nether2","nodes":[{"nodeKey":"1.0","mapFloorId":9223372036854775807}]}',
+        { status: 200 },
+      ),
+    );
+  vi.stubGlobal("fetch", call);
+  const client = api(4396);
+  await client.navStatus();
+  await client.navSettings({ enabled: true, tripleTicketStartFloor: 100, enableSmartTripleTicket: true });
+  await client.navPause();
+  const map = await client.navMap("nether2");
+  expect(call.mock.calls[0][0]).toBe("http://127.0.0.1:4396/api/v1/abyss-nav/status");
+  expect(call.mock.calls[1][1]).toMatchObject({
+    method: "PUT",
+    body: '{"enabled":true,"tripleTicketStartFloor":100,"enableSmartTripleTicket":true}',
+  });
+  expect(call.mock.calls[2][0]).toBe("http://127.0.0.1:4396/api/v1/abyss-nav/pause");
+  expect(call.mock.calls[2][1]).toMatchObject({ method: "POST" });
+  expect(call.mock.calls[3][0]).toBe("http://127.0.0.1:4396/api/v1/abyss-nav/map?mode=nether2");
+  expect(map.nodes[0].mapFloorId).toBe(9223372036854775807n);
+  expect(navStateLabel("PausedNeedCodePicker")).toBe("待选代码");
+  expect(navStateLabel("yieldingToSl")).toBe("等待自动 SL");
+  expect(isNavPausedState("pausedNoRoute")).toBe(true);
+  expect(isNavPausedState("running")).toBe(false);
 });

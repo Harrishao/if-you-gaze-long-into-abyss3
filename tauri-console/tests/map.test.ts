@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
-import { exampleMap, layout, type MapSnapshot } from "../src/mapModel";
+import { describe, expect, it } from "vitest";
+import { exampleMap, fromApiMap, layout, mapNodeKind, type MapSnapshot } from "../src/mapModel";
+import type { ApiMapNode, ApiMapSnapshot } from "../src/model";
 
 it("preserves supplied links and all nodes even beyond six columns", () => {
   const data: MapSnapshot = {
@@ -29,4 +30,361 @@ it("draws only the past trail as visited", () => {
   const graph = layout(exampleMap(), false);
   expect(graph.edges.filter((e) => e.traversed)).toHaveLength(4);
   expect(graph.levels).toHaveLength(10);
+});
+
+function makeApiNode(overrides: Partial<ApiMapNode>): ApiMapNode {
+  return {
+    nodeKey: overrides.nodeKey ?? "0.0",
+    mapFloorId: overrides.mapFloorId ?? 1,
+    extendId: overrides.extendId ?? 0,
+    floorLevel: overrides.floorLevel ?? 1,
+    floorIndex: overrides.floorIndex ?? 0,
+    floorPosition: overrides.floorPosition ?? 0,
+    rawFloorType: overrides.rawFloorType ?? 1,
+    nodeType: overrides.nodeType ?? "battle",
+    isUnlocked: overrides.isUnlocked ?? true,
+    isVisited: overrides.isVisited ?? false,
+    isCurrent: overrides.isCurrent ?? false,
+    codeDropRatio: overrides.codeDropRatio ?? null,
+    nextKeys: overrides.nextKeys ?? [],
+    detailSummary: overrides.detailSummary ?? "",
+    eventId: overrides.eventId ?? null,
+    eventOptions: overrides.eventOptions ?? [],
+    shopItems: overrides.shopItems ?? [],
+  };
+}
+
+describe("fromApiMap", () => {
+  it("returns undefined for unavailable or empty snapshots", () => {
+    expect(fromApiMap(undefined)).toBeUndefined();
+    expect(fromApiMap(null)).toBeUndefined();
+    expect(
+      fromApiMap({
+        available: false,
+        mode: "nether1",
+        floorLevel: null,
+        currentNodeKey: null,
+        startFloorLevel: null,
+        maxTotalFloorSize: null,
+        visitedNodeKeys: [],
+        telemetry: null,
+        nodes: [makeApiNode({ nodeKey: "91.0", floorLevel: 91 })],
+        plan: null,
+        error: "not in dungeon",
+      }),
+    ).toBeUndefined();
+    expect(
+      fromApiMap({
+        available: true,
+        mode: "nether1",
+        floorLevel: 91,
+        currentNodeKey: null,
+        startFloorLevel: 91,
+        maxTotalFloorSize: 10,
+        visitedNodeKeys: [],
+        telemetry: null,
+        nodes: [],
+        plan: null,
+        error: null,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("maps a 10-floor nether1 graph, sorts nodes, highlights planned edges, and attaches nodeChoices", () => {
+    const nodes: ApiMapNode[] = [];
+    for (let f = 9; f >= 0; f--) {
+      const level = 91 + f;
+      const nextKeys = f < 9 ? [`${level + 1}.0`, `${level + 1}.1`] : [];
+      if (f === 0) {
+        nodes.push(
+          makeApiNode({
+            nodeKey: `${level}.0`,
+            floorLevel: level,
+            floorPosition: 0,
+            floorIndex: 0,
+            nodeType: "battle",
+            isVisited: true,
+            nextKeys: [`${level + 1}.0`, `${level + 1}.1`],
+          }),
+        );
+      } else if (f === 9) {
+        nodes.push(
+          makeApiNode({
+            nodeKey: `${level}.0`,
+            floorLevel: level,
+            floorPosition: 0,
+            floorIndex: 0,
+            nodeType: "battleBoss",
+            detailSummary: "层主",
+          }),
+        );
+      } else {
+        // Intentionally insert out of floorPosition order to verify sorting.
+        nodes.push(
+          makeApiNode({
+            nodeKey: `${level}.1`,
+            floorLevel: level,
+            floorPosition: 2,
+            floorIndex: 1,
+            nodeType: f % 2 === 0 ? "battleMiniBoss" : "battle",
+            isCurrent: f === 1,
+            nextKeys: f === 8 ? [`${level + 1}.0`] : nextKeys,
+          }),
+          makeApiNode({
+            nodeKey: `${level}.0`,
+            floorLevel: level,
+            floorPosition: 1,
+            floorIndex: 0,
+            nodeType: f === 4 ? "recovery" : f === 6 ? "treasure" : "event",
+            nextKeys: f === 8 ? [`${level + 1}.0`] : nextKeys,
+          }),
+        );
+      }
+    }
+    const pathNodeKeys = [
+      "91.0",
+      "92.1",
+      "93.1",
+      "94.1",
+      "95.0",
+      "96.1",
+      "97.0",
+      "98.1",
+      "99.1",
+      "100.0",
+    ];
+    const apiSnapshot: ApiMapSnapshot = {
+      available: true,
+      mode: "nether1",
+      floorLevel: 92,
+      currentNodeKey: "92.1",
+      startFloorLevel: 91,
+      maxTotalFloorSize: 10,
+      visitedNodeKeys: ["91.0"],
+      telemetry: {
+        floorLevel: 92,
+        floorIndex: 1,
+        erosionPoint: 35,
+        maxErosionPoint: 100,
+        isErosionAnomalous: false,
+        erosionSource: "runtime",
+        partyMembers: [
+          { partyIndex: 0, characterId: 1001, partyPosition: 0, isAlive: true, hpPercent: 95, power: 10000 },
+          { partyIndex: 1, characterId: 1002, partyPosition: 1, isAlive: true, hpPercent: 42, power: 9000 },
+        ],
+        aliveCount: 2,
+        minAliveHpPercent: 42,
+        maxAliveHpPercent: 95,
+        avgAliveHpPercent: 68.5,
+        netherGold: 120,
+        treasureKey: 2,
+        ticketCount: 5,
+        freeStack: 1,
+        availablePlayCount: 6,
+        usedTicket: 3,
+        effectiveMultiplier: 3,
+        canNetherBoost: true,
+        hasErosionReduceCode30024: false,
+        hasErosionEnhanceCode40024: false,
+        diagnostics: [],
+      },
+      nodes,
+      plan: {
+        available: true,
+        mode: "nether1",
+        isFeasible: true,
+        failureReason: null,
+        strongScore: 180,
+        normalScore: 60,
+        strongEnemyCount: 4,
+        normalBattleCount: 2,
+        shopMatchedBuyCount: 0,
+        keyedTreasureCount: 1,
+        effectiveMultiplier: 3,
+        endErosion: 70,
+        endAliveCount: 2,
+        endMinAliveHp: 42,
+        pathRisk: 1.5,
+        pathNodeKeys,
+        nodeChoices: [
+          {
+            nodeKey: "95.0",
+            nodeType: "recovery",
+            chosenKind: "recover",
+            optionPartId: 5001n,
+            optionSlotIndex: 0,
+            shopPurchaseIds: [],
+            reason: "降低侵蚀度以稳过后续强敌",
+            projectedErosion: 20,
+            projectedAliveCount: 2,
+            projectedRisk: 0.4,
+          },
+        ],
+        diagnostics: [],
+      },
+      error: null,
+    };
+
+    const mapped = fromApiMap(apiSnapshot);
+    expect(mapped).toBeDefined();
+    expect(mapped!.mode).toBe("nether1");
+    expect(mapped!.currentId).toBe("92.1");
+    expect(mapped!.visited).toEqual(["91.0"]);
+    expect(mapped!.floors).toHaveLength(10);
+    expect(mapped!.floors[0].level).toBe(91);
+    expect(mapped!.floors[9].level).toBe(100);
+    expect(mapped!.floors[9].nodes[0].kind).toBe("shell");
+    // floor 92 nodes sorted by floorPosition ASC
+    expect(mapped!.floors[1].nodes.map((n) => n.id)).toEqual(["92.0", "92.1"]);
+    // attached nodeChoice
+    expect(mapped!.floors[4].nodes[0].plannedChoice?.reason).toBe("降低侵蚀度以稳过后续强敌");
+    expect(mapped!.floors[4].nodes[0].plannedChoice?.optionPartId).toBe(5001n);
+
+    const graph = layout(mapped!, false);
+    expect(graph.edges.filter((e) => e.traversed)).toHaveLength(1);
+    const plannedEdges = graph.edges.filter((e) => e.planned);
+    expect(plannedEdges).toHaveLength(9);
+    expect(plannedEdges.map((e) => `${e.a.id}->${e.b.id}`)).toEqual(
+      pathNodeKeys.slice(0, -1).map((k, i) => `${k}->${pathNodeKeys[i + 1]}`),
+    );
+  });
+
+  it("maps nether2 roulette and greedAltar nodes with officialSummaryText, roulette rate, and SL shop items", () => {
+    const apiSnapshot: ApiMapSnapshot = {
+      available: true,
+      mode: "nether2",
+      floorLevel: 12,
+      currentNodeKey: "12.0",
+      startFloorLevel: 11,
+      maxTotalFloorSize: 3,
+      visitedNodeKeys: ["11.0"],
+      telemetry: null,
+      nodes: [
+        makeApiNode({
+          nodeKey: "11.0",
+          floorLevel: 11,
+          floorPosition: 0,
+          nodeType: "default",
+          nextKeys: ["12.0", "12.1", "12.2"],
+        }),
+        makeApiNode({
+          nodeKey: "12.0",
+          floorLevel: 12,
+          floorPosition: 0,
+          nodeType: "Roulette",
+          isCurrent: true,
+          eventId: 9223372036854775001n,
+          eventOptions: [
+            {
+              partId: 9223372036854775101n,
+              slotIndex: 0,
+              selectText: "转动轮盘",
+              effectText: "fallback effect",
+              officialSummaryText: "成功获得随机强化",
+              targetType1: 1,
+              targetType2: 0,
+              targetType3: 0,
+              param1: 10,
+              param2: 0,
+              param3: 0,
+              contentType: 0,
+              contentId: 0,
+              amount: 1,
+              isRoulette: true,
+              rouletteSuccessRateText: "65%",
+              isSelectable: true,
+              notEnoughText: null,
+            },
+          ],
+          nextKeys: ["13.0"],
+        }),
+        makeApiNode({
+          nodeKey: "12.1",
+          floorLevel: 12,
+          floorPosition: 1,
+          nodeType: "greedAltar",
+          eventOptions: [
+            {
+              partId: 2002,
+              slotIndex: 0,
+              selectText: "献祭生命",
+              effectText: "失去 30% HP",
+              officialSummaryText: "消耗生命换取大量金币",
+              targetType1: 2,
+              targetType2: 0,
+              targetType3: 0,
+              param1: 30,
+              param2: 0,
+              param3: 0,
+              contentType: 0,
+              contentId: 0,
+              amount: 0,
+              isRoulette: false,
+              rouletteSuccessRateText: null,
+              isSelectable: false,
+              notEnoughText: "HP不足",
+            },
+          ],
+          nextKeys: ["13.0"],
+        }),
+        makeApiNode({
+          nodeKey: "12.2",
+          floorLevel: 12,
+          floorPosition: 2,
+          nodeType: "shop",
+          shopItems: [
+            {
+              shopContentId: 9007199254740993n,
+              slotIndex: 0,
+              contentType: 31,
+              contentId: 110001,
+              name: "鉴定透镜",
+              price: 80,
+              currencyType: 1,
+              rarity: 3,
+              amount: 1,
+              isEquipmentBag: false,
+              equipmentType: null,
+              bagRank: null,
+              isAppraisalLens: true,
+              soldOut: false,
+              matchesSlRule: true,
+            },
+          ],
+          nextKeys: ["13.0"],
+        }),
+        makeApiNode({
+          nodeKey: "13.0",
+          floorLevel: 13,
+          floorPosition: 0,
+          nodeType: 10,
+        }),
+      ],
+      plan: null,
+      error: null,
+    };
+
+    const mapped = fromApiMap(apiSnapshot)!;
+    expect(mapped.floors[0].nodes[0].kind).toBe("other");
+    const floor12 = mapped.floors[1].nodes;
+    expect(floor12.map((n) => n.kind)).toEqual(["roulette", "altar", "shop"]);
+    expect(floor12[0].eventOptions?.[0]).toMatchObject({
+      officialSummaryText: "成功获得随机强化",
+      isRoulette: true,
+      rouletteSuccessRateText: "65%",
+    });
+    expect(floor12[1].eventOptions?.[0]).toMatchObject({
+      isSelectable: false,
+      notEnoughText: "HP不足",
+    });
+    expect(floor12[2].shopItems?.[0]).toMatchObject({
+      shopContentId: 9007199254740993n,
+      name: "鉴定透镜",
+      matchesSlRule: true,
+    });
+    expect(mapped.floors[2].nodes[0].kind).toBe("altar");
+    expect(mapNodeKind(9)).toBe("roulette");
+    expect(mapNodeKind(3)).toBe("elite");
+    expect(mapNodeKind("Unknown")).toBe("other");
+  });
 });

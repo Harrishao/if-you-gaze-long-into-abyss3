@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BepInEx.Configuration;
+using IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
 using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Automation.Unity;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
@@ -64,6 +65,7 @@ public class Behaviour : MonoBehaviour
     private void OnApplicationQuit()
     {
         LocalApiServer.Stop();
+        AbyssNavRuntimeHost.Shutdown();
         AbyssSlRuntimeHost.Shutdown();
         LootRuntimeHost.Shutdown();
     }
@@ -76,6 +78,7 @@ public class Behaviour : MonoBehaviour
         }
 
         LocalApiServer.Stop();
+        AbyssNavRuntimeHost.Shutdown();
         AbyssSlRuntimeHost.Shutdown();
         LootRuntimeHost.Shutdown();
 
@@ -118,6 +121,7 @@ public class Behaviour : MonoBehaviour
         LocalApiServer.PumpMainThread();
         LootRuntimeHost.PumpMainThread();
         AbyssSlRuntimeHost.TickMainThread(unscaledDt);
+        AbyssNavRuntimeHost.TickMainThread(unscaledDt);
 
         if (_toastTimer > 0f)
         {

@@ -1,6 +1,7 @@
 using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
+using IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Unity;
 using IfYouGazeLongIntoAbyss3.WebApi.Unity;
@@ -23,6 +24,7 @@ public class Plugin : BasePlugin
 
         LootRuntimeHost.Initialize();
         AbyssSlRuntimeHost.Initialize();
+        AbyssNavRuntimeHost.Initialize();
 
         ClassInjector.RegisterTypeInIl2Cpp<Behaviour>();
         AddComponent<Behaviour>();

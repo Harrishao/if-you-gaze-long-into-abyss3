@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 using IfYouGazeLongIntoAbyss3.WebApi.Core;
@@ -147,13 +148,157 @@ public class ApiRouterTests : IDisposable
         Assert.True(err.Details!.Count >= 2);
     }
 
+    [Fact]
+    public void Status_IncludesAbyssNavSnapshot()
+    {
+        ApiResponse resp = _router.Handle(new ApiRequest("GET", "/api/v1/status", EmptyQuery(), ""));
+        Assert.Equal(200, resp.StatusCode);
+
+        using JsonDocument doc = JsonDocument.Parse(resp.BodyJson);
+        Assert.True(doc.RootElement.TryGetProperty("abyssNav", out JsonElement nav));
+        Assert.Equal(JsonValueKind.Object, nav.ValueKind);
+        Assert.Equal(90, nav.GetProperty("tripleTicketStartFloor").GetInt32());
+        Assert.True(nav.GetProperty("enableSmartTripleTicket").GetBoolean());
+
+        PluginStatusResponse parsed = JsonSerializer.Deserialize<PluginStatusResponse>(resp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.NotNull(parsed.AbyssNav);
+        Assert.Equal(90, parsed.AbyssNav.TripleTicketStartFloor);
+    }
+
+    [Fact]
+    public void AbyssNavStatus_ReturnsSnapshotAndRejectsNonGet()
+    {
+        ApiResponse ok = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/status", EmptyQuery(), ""));
+        Assert.Equal(200, ok.StatusCode);
+        AbyssNavStatusSnapshot snap = JsonSerializer.Deserialize<AbyssNavStatusSnapshot>(ok.BodyJson, SlJsonOptions.Compact)!;
+        Assert.False(snap.Enabled);
+        Assert.Equal(90, snap.TripleTicketStartFloor);
+        Assert.True(snap.EnableSmartTripleTicket);
+        Assert.Null(snap.TargetFloorLimit);
+
+        ApiResponse methodNotAllowed = _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/status", EmptyQuery(), ""));
+        Assert.Equal(405, methodNotAllowed.StatusCode);
+    }
+
+    [Fact]
+    public void AbyssNavSettings_DistinguishesAbsentVsNullTargetFloorLimitAndValidates()
+    {
+        ApiResponse updateResp = _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/abyss-nav/settings",
+            EmptyQuery(),
+            """{"enabled":true,"tripleTicketStartFloor":95,"enableSmartTripleTicket":false,"targetFloorLimit":120}"""));
+        Assert.Equal(200, updateResp.StatusCode);
+        AbyssNavStatusSnapshot updated = JsonSerializer.Deserialize<AbyssNavStatusSnapshot>(updateResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.True(updated.Enabled);
+        Assert.Equal(95, updated.TripleTicketStartFloor);
+        Assert.False(updated.EnableSmartTripleTicket);
+        Assert.Equal(120, updated.TargetFloorLimit);
+        Assert.False(_backend.LastClearTargetFloorLimit);
+
+        // Absent targetFloorLimit must preserve existing value (clearTargetFloorLimit = false).
+        ApiResponse partialResp = _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/abyss-nav/settings",
+            EmptyQuery(),
+            """{"enabled":false}"""));
+        Assert.Equal(200, partialResp.StatusCode);
+        AbyssNavStatusSnapshot partial = JsonSerializer.Deserialize<AbyssNavStatusSnapshot>(partialResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.False(partial.Enabled);
+        Assert.Equal(120, partial.TargetFloorLimit);
+        Assert.False(_backend.LastClearTargetFloorLimit);
+
+        // Explicit null targetFloorLimit must clear existing value (clearTargetFloorLimit = true).
+        ApiResponse clearResp = _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/abyss-nav/settings",
+            EmptyQuery(),
+            """{"targetFloorLimit":null}"""));
+        Assert.Equal(200, clearResp.StatusCode);
+        AbyssNavStatusSnapshot cleared = JsonSerializer.Deserialize<AbyssNavStatusSnapshot>(clearResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Null(cleared.TargetFloorLimit);
+        Assert.True(_backend.LastClearTargetFloorLimit);
+
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/settings", EmptyQuery(), """{"tripleTicketStartFloor":0}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/settings", EmptyQuery(), """{"tripleTicketStartFloor":501}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/settings", EmptyQuery(), """{"targetFloorLimit":0}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/settings", EmptyQuery(), """{"targetFloorLimit":501}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/settings", EmptyQuery(), """{"enabled":"yes"}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/settings", EmptyQuery(), """{"tripleTicketStartFloor":90.5}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/settings", EmptyQuery(), "[]")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/settings", EmptyQuery(), "null")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/settings", EmptyQuery(), "{invalid")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/settings", EmptyQuery(), "")).StatusCode);
+    }
+
+    [Fact]
+    public void AbyssNavPause_SupportsDefaultAndCustomReason()
+    {
+        ApiResponse defaultResp = _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/pause", EmptyQuery(), ""));
+        Assert.Equal(200, defaultResp.StatusCode);
+        AbyssNavStatusSnapshot defaultSnap = JsonSerializer.Deserialize<AbyssNavStatusSnapshot>(defaultResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal("通过 API 暂停自动寻路", _backend.LastPauseReason);
+        Assert.Equal("通过 API 暂停自动寻路", defaultSnap.StatusMessage);
+
+        ApiResponse emptyObjResp = _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/pause", EmptyQuery(), "{}"));
+        Assert.Equal(200, emptyObjResp.StatusCode);
+        Assert.Equal("通过 API 暂停自动寻路", _backend.LastPauseReason);
+
+        ApiResponse customResp = _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/pause", EmptyQuery(), """{"reason":"手动接管"}"""));
+        Assert.Equal(200, customResp.StatusCode);
+        AbyssNavStatusSnapshot customSnap = JsonSerializer.Deserialize<AbyssNavStatusSnapshot>(customResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal("手动接管", _backend.LastPauseReason);
+        Assert.Equal("手动接管", customSnap.StatusMessage);
+
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/pause", EmptyQuery(), "{invalid")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/pause", EmptyQuery(), "")).StatusCode);
+    }
+
+    [Fact]
+    public void AbyssNavMap_ValidatesModeQueryAndRejectsNonGet()
+    {
+        ApiResponse noMode = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/map", EmptyQuery(), ""));
+        Assert.Equal(200, noMode.StatusCode);
+        Assert.Null(_backend.LastMapRequestedMode);
+
+        var q1 = EmptyQuery();
+        q1["mode"] = "nether1";
+        ApiResponse m1 = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/map", q1, ""));
+        Assert.Equal(200, m1.StatusCode);
+        Assert.Equal(AbyssMode.Nether1, _backend.LastMapRequestedMode);
+        AbyssMapSnapshot snap1 = JsonSerializer.Deserialize<AbyssMapSnapshot>(m1.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal(AbyssMode.Nether1, snap1.Mode);
+
+        var q2 = EmptyQuery();
+        q2["mode"] = "nether2";
+        ApiResponse m2 = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/map", q2, ""));
+        Assert.Equal(200, m2.StatusCode);
+        Assert.Equal(AbyssMode.Nether2, _backend.LastMapRequestedMode);
+        AbyssMapSnapshot snap2 = JsonSerializer.Deserialize<AbyssMapSnapshot>(m2.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal(AbyssMode.Nether2, snap2.Mode);
+
+        var badQ = EmptyQuery();
+        badQ["mode"] = "nether9";
+        Assert.Equal(400, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/map", badQ, "")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/map", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(404, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/unknown", EmptyQuery(), "")).StatusCode);
+    }
+
     private sealed class FakeBackend : IApiBackend
     {
         private readonly AbyssSlRulesStore _store;
         private readonly LootStatsAggregator _stats = new();
         private bool _enabled;
         private bool _defeatProtection = true;
+        private bool _navEnabled;
+        private int _tripleTicketStartFloor = 90;
+        private bool _enableSmartTripleTicket = true;
+        private int? _targetFloorLimit;
+        private string _navStatusMessage = string.Empty;
         public string? LastClearedBucket { get; private set; }
+        public bool LastClearTargetFloorLimit { get; private set; }
+        public string? LastPauseReason { get; private set; }
+        public AbyssMode? LastMapRequestedMode { get; private set; }
 
         public FakeBackend(string rulesPath)
         {
@@ -161,7 +306,7 @@ public class ApiRouterTests : IDisposable
         }
 
         public HealthResponse GetHealth() => new() { PluginName = "Test", Version = "0.1.0" };
-        public PluginStatusResponse GetStatus() => new() { ActiveScene = "Home", AbyssSl = BuildSlStatus() };
+        public PluginStatusResponse GetStatus() => new() { ActiveScene = "Home", AbyssSl = BuildSlStatus(), AbyssNav = BuildNavStatus() };
         public ResolvedItemDto ResolveItem(long contentId, int? contentType) => new() { ContentId = contentId, ContentType = contentType ?? 31, Name = "鉴定透镜" };
 
         public AbyssSlStatusDto UpdateAbyssSlSettings(bool? enabled, bool? defeatProtectionEnabled)
@@ -172,6 +317,49 @@ public class ApiRouterTests : IDisposable
         }
 
         public AbyssSlStatusDto AbortAbyssSl() => BuildSlStatus();
+
+        public AbyssNavStatusSnapshot GetAbyssNavStatus() => BuildNavStatus();
+
+        public AbyssNavStatusSnapshot UpdateAbyssNavSettings(
+            bool? enabled,
+            int? tripleTicketStartFloor,
+            bool? enableSmartTripleTicket,
+            int? targetFloorLimit,
+            bool clearTargetFloorLimit)
+        {
+            if (enabled.HasValue) _navEnabled = enabled.Value;
+            if (tripleTicketStartFloor.HasValue) _tripleTicketStartFloor = tripleTicketStartFloor.Value;
+            if (enableSmartTripleTicket.HasValue) _enableSmartTripleTicket = enableSmartTripleTicket.Value;
+            LastClearTargetFloorLimit = clearTargetFloorLimit;
+            if (clearTargetFloorLimit)
+            {
+                _targetFloorLimit = null;
+            }
+            else if (targetFloorLimit.HasValue)
+            {
+                _targetFloorLimit = targetFloorLimit.Value;
+            }
+
+            return BuildNavStatus();
+        }
+
+        public AbyssNavStatusSnapshot PauseAbyssNav(string? reason)
+        {
+            _navEnabled = false;
+            LastPauseReason = reason;
+            _navStatusMessage = reason ?? string.Empty;
+            return BuildNavStatus();
+        }
+
+        public AbyssMapSnapshot GetAbyssNavMap(AbyssMode? mode)
+        {
+            LastMapRequestedMode = mode;
+            return new AbyssMapSnapshot
+            {
+                Available = true,
+                Mode = mode ?? AbyssMode.Nether1
+            };
+        }
         public AbyssSlRulesDocument GetRulesDocument() => _store.GetSnapshot();
         public bool ReplaceRules(AbyssMode mode, IReadOnlyList<SlRule> rules, out List<string> errors) => _store.ReplaceRules(mode, rules, out errors);
         public bool AddRule(AbyssMode mode, SlRule rule, out SlRule? created, out List<string> errors) => _store.AddRule(mode, rule, out created, out errors);
@@ -214,6 +402,16 @@ public class ApiRouterTests : IDisposable
         public void ClearLootStats(string? bucket) { LastClearedBucket = bucket; _stats.Clear(bucket); }
 
         private AbyssSlStatusDto BuildSlStatus() => new() { Enabled = _enabled, DefeatProtectionEnabled = _defeatProtection };
+
+        private AbyssNavStatusSnapshot BuildNavStatus() => new()
+        {
+            Enabled = _navEnabled,
+            State = AbyssNavState.Idle,
+            StatusMessage = _navStatusMessage,
+            TripleTicketStartFloor = _tripleTicketStartFloor,
+            EnableSmartTripleTicket = _enableSmartTripleTicket,
+            TargetFloorLimit = _targetFloorLimit
+        };
     }
 }
 

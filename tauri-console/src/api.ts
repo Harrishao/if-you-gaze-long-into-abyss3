@@ -1,7 +1,10 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { parse, stringify } from "lossless-json";
 import type {
+  AbyssNavSettings,
+  AbyssNavStatus,
   AbyssStatus,
+  ApiMapSnapshot,
   Bucket,
   Capture,
   Catalog,
@@ -104,6 +107,12 @@ export function api(port: number) {
       request<Evaluation>(port, "abyss-sl/evaluate-preview", "POST", { captureId, rules }, signal),
     settings: (patch: Settings) => request<AbyssStatus>(port, "abyss-sl/settings", "PUT", patch),
     abort: () => request<AbyssStatus>(port, "abyss-sl/abort", "POST"),
+    navStatus: (signal?: AbortSignal) => get<AbyssNavStatus>("abyss-nav/status", signal),
+    navSettings: (patch: AbyssNavSettings) =>
+      request<AbyssNavStatus>(port, "abyss-nav/settings", "PUT", patch),
+    navPause: () => request<AbyssNavStatus>(port, "abyss-nav/pause", "POST"),
+    navMap: (mode?: Mode, signal?: AbortSignal) =>
+      get<ApiMapSnapshot>("abyss-nav/map" + (mode ? "?mode=" + encodeURIComponent(mode) : ""), signal),
     toggleRule: (m: Mode, id: string, enabled: boolean) =>
       request<Rule>(port, route(m, id) + "/enabled", "PATCH", { enabled }),
     copy: (m: Mode, id: string, targetMode: Mode) =>

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
+using IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
@@ -35,6 +37,7 @@ public sealed class PluginApiBackend : IApiBackend
         {
             ActiveScene = AbyssSlRuntimeHost.SafeActiveSceneName(),
             AbyssSl = BuildAbyssSlStatus(),
+            AbyssNav = AbyssNavRuntimeHost.GetStatusSnapshot(),
             Loot = new LootStatusDto
             {
                 CaptureEnabled = PluginConfig.EnableLootCapture.Value,
@@ -100,6 +103,26 @@ public sealed class PluginApiBackend : IApiBackend
         AbyssSlRuntimeHost.Abort("通过 API 手动中止返回地图");
         return BuildAbyssSlStatus();
     }
+
+    public AbyssNavStatusSnapshot GetAbyssNavStatus() => AbyssNavRuntimeHost.GetStatusSnapshot();
+
+    public AbyssNavStatusSnapshot UpdateAbyssNavSettings(
+        bool? enabled,
+        int? tripleTicketStartFloor,
+        bool? enableSmartTripleTicket,
+        int? targetFloorLimit,
+        bool clearTargetFloorLimit) =>
+        AbyssNavRuntimeHost.UpdateSettings(
+            enabled,
+            tripleTicketStartFloor,
+            enableSmartTripleTicket,
+            targetFloorLimit,
+            clearTargetFloorLimit);
+
+    public AbyssNavStatusSnapshot PauseAbyssNav(string? reason) =>
+        AbyssNavRuntimeHost.Pause(string.IsNullOrWhiteSpace(reason) ? "通过 API 暂停自动寻路" : reason.Trim());
+
+    public AbyssMapSnapshot GetAbyssNavMap(AbyssMode? mode) => AbyssNavRuntimeHost.GetMapSnapshot(mode);
 
     public AbyssSlRulesDocument GetRulesDocument() => AbyssSlRuntimeHost.GetRulesDocument();
 

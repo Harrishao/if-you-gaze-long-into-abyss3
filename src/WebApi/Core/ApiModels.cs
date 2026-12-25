@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 
@@ -70,6 +71,7 @@ public sealed class PluginStatusResponse
 {
     public string ActiveScene { get; set; } = string.Empty;
     public AbyssSlStatusDto AbyssSl { get; set; } = new();
+    public AbyssNavStatusSnapshot AbyssNav { get; set; } = new();
     public LootStatusDto Loot { get; set; } = new();
     public AutomationStatusDto Automation { get; set; } = new();
 }
@@ -134,6 +136,11 @@ public sealed class UpdateAbyssSlSettingsRequest
     public bool? DefeatProtectionEnabled { get; set; }
 }
 
+public sealed class PauseAbyssNavRequest
+{
+    public string? Reason { get; set; }
+}
+
 public sealed class ReplaceRulesRequest
 {
     public List<SlRule>? Rules { get; set; }
@@ -187,6 +194,16 @@ public interface IApiBackend
 
     AbyssSlStatusDto UpdateAbyssSlSettings(bool? enabled, bool? defeatProtectionEnabled);
     AbyssSlStatusDto AbortAbyssSl();
+
+    AbyssNavStatusSnapshot GetAbyssNavStatus();
+    AbyssNavStatusSnapshot UpdateAbyssNavSettings(
+        bool? enabled,
+        int? tripleTicketStartFloor,
+        bool? enableSmartTripleTicket,
+        int? targetFloorLimit,
+        bool clearTargetFloorLimit);
+    AbyssNavStatusSnapshot PauseAbyssNav(string? reason);
+    AbyssMapSnapshot GetAbyssNavMap(AbyssMode? mode);
 
     AbyssSlRulesDocument GetRulesDocument();
     bool ReplaceRules(AbyssMode mode, IReadOnlyList<SlRule> rules, out List<string> errors);

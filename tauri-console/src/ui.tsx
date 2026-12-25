@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigation2, RefreshCw, ShieldCheck } from "lucide-react";
 import { message, type Plugin } from "./plugin";
-import { decisions, modes } from "./model";
+import { decisions, isNavPausedState, modes, navStateLabel, normalizeNavState } from "./model";
 
 interface ToggleProps {
   active: boolean;
@@ -72,28 +72,46 @@ export function Toggle({ active, label, onToggle, ...props }: ToggleProps) {
 }
 
 export function Switches({ plugin }: { plugin: Plugin }) {
-  const { status, controls, online } = plugin;
+  const { status, controls, navControls, online } = plugin;
   const sl = status?.abyssSl;
+  const nav = status?.abyssNav;
+  const navState = normalizeNavState(nav?.state);
+  const navInfo = !online
+    ? "未连接"
+    : !nav
+      ? "待接入"
+      : nav.enabled || isNavPausedState(navState) || (navState && navState !== "idle")
+        ? navStateLabel(nav.state)
+        : "已关闭";
   const rows = [
     {
       name: "自动 SL",
       Icon: RefreshCw,
       on: sl?.enabled,
       info: sl?.enabled ? "已开启" : "已关闭",
+      pending: controls.isPending,
       change: () => controls.mutate({ enabled: !sl?.enabled }),
     },
-    { name: "自动寻路", Icon: Navigation2, on: false, info: "待接入" },
+    {
+      name: "自动寻路",
+      Icon: Navigation2,
+      on: !!nav?.enabled,
+      info: navInfo,
+      pending: navControls.isPending,
+      change: nav ? () => navControls.mutate({ enabled: !nav.enabled }) : undefined,
+    },
     {
       name: "战败保护",
       Icon: ShieldCheck,
       on: sl?.defeatProtectionEnabled,
       info: "含超时",
+      pending: controls.isPending,
       change: () => controls.mutate({ defeatProtectionEnabled: !sl?.defeatProtectionEnabled }),
     },
   ];
   return (
     <div className="ac-sheet ac-switches">
-      {rows.map(({ name, Icon, on, info, change }) => (
+      {rows.map(({ name, Icon, on, info, pending, change }) => (
         <div key={name} className={"ac-line" + (on ? " ac-live" : "")}>
           <span className="ac-ficon">
             <Icon size={20} />
@@ -106,7 +124,7 @@ export function Switches({ plugin }: { plugin: Plugin }) {
           <Toggle
             active={!!on}
             label={name}
-            disabled={!online || !change || controls.isPending}
+            disabled={!online || !change || pending}
             onToggle={change}
           />
         </div>
@@ -115,9 +133,91 @@ export function Switches({ plugin }: { plugin: Plugin }) {
   );
 }
 
+export function NavConfigBar({ plugin }: { plugin: Plugin }) {
+  const { online, status, navControls } = plugin;
+  const nav = status?.abyssNav;
+  const [floorDraft, setFloorDraft] = useState(nav ? String(nav.tripleTicketStartFloor) : "90");
+
+  useEffect(() => {
+    if (nav) setFloorDraft(String(nav.tripleTicketStartFloor));
+  }, [nav?.tripleTicketStartFloor]);
+
+  if (!online || !nav) return null;
+
+  const commitFloor = (raw: string) => {
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 500) {
+      setFloorDraft(String(nav.tripleTicketStartFloor));
+      return;
+    }
+    if (parsed !== nav.tripleTicketStartFloor) {
+      navControls.mutate({ tripleTicketStartFloor: parsed });
+    }
+  };
+
+  return (
+    <div className="ac-sheet ac-navconfig" aria-label="寻路参数">
+      <div className="ac-line ac-navconfig-row">
+        <label className="ac-navconfig-label" htmlFor="ac-triple-floor">
+          三倍票起始层
+        </label>
+        <div className="ac-quick-group" role="group" aria-label="快捷起始层">
+          {[90, 100].map((floor) => (
+            <button
+              key={floor}
+              type="button"
+              className="ac-outline ac-quick-btn"
+              aria-pressed={nav.tripleTicketStartFloor === floor}
+              disabled={navControls.isPending}
+              onClick={() => navControls.mutate({ tripleTicketStartFloor: floor })}
+            >
+              {floor}
+            </button>
+          ))}
+        </div>
+        <input
+          id="ac-triple-floor"
+          type="number"
+          className="ac-num ac-triple-input"
+          min={1}
+          max={500}
+          value={floorDraft}
+          disabled={navControls.isPending}
+          onChange={(e) => setFloorDraft(e.target.value)}
+          onBlur={() => commitFloor(floorDraft)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              commitFloor(floorDraft);
+              e.currentTarget.blur();
+            }
+          }}
+        />
+      </div>
+      <div className="ac-line ac-navconfig-row">
+        <button
+          type="button"
+          className="ac-outline ac-smart-btn"
+          aria-pressed={nav.enableSmartTripleTicket}
+          disabled={navControls.isPending}
+          onClick={() => navControls.mutate({ enableSmartTripleTicket: !nav.enableSmartTripleTicket })}
+        >
+          智能三倍票：{nav.enableSmartTripleTicket ? "开" : "关"}
+        </button>
+        <span className="ac-space" />
+        <small>
+          {nav.floorLevel != null ? `${nav.floorLevel} 层 · ` : ""}
+          {nav.effectiveMultiplier}x
+        </small>
+      </div>
+    </div>
+  );
+}
+
 export function Context({ plugin }: { plugin: Plugin }) {
   const { online, status } = plugin;
   const sl = status?.abyssSl;
+  const nav = status?.abyssNav;
+  const navState = normalizeNavState(nav?.state);
   const last = sl?.lastEvaluation;
   if (!online) return <small>等待游戏连接</small>;
   if (sl?.isNetherBattleActive && sl.activeMode)
@@ -127,24 +227,57 @@ export function Context({ plugin }: { plugin: Plugin }) {
         <b>{modes[sl.activeMode]} · 战斗中</b>
       </div>
     );
-  return last?.mode ? (
-    <div className="ac-line ac-preview" title={last.reason}>
-      上次判定 · {modes[last.mode]} {last.floorLevel != null ? last.floorLevel + " 层" : ""} ·{" "}
-      {decisions[last.decision]}
-    </div>
-  ) : (
-    <small>等待深渊战斗</small>
-  );
+  if (nav && navState === "running")
+    return (
+      <div className="ac-line ac-preview">
+        <i />
+        <b>
+          {nav.activeMode ? modes[nav.activeMode] + " · " : ""}
+          {nav.floorLevel != null ? nav.floorLevel + " 层 · " : ""}
+          寻路中
+        </b>
+      </div>
+    );
+  if (nav && navState === "yieldingtosl")
+    return (
+      <div className="ac-line ac-preview">
+        <i />
+        <b>等待自动 SL</b>
+      </div>
+    );
+  if (last?.mode)
+    return (
+      <div className="ac-line ac-preview" title={last.reason}>
+        上次判定 · {modes[last.mode]} {last.floorLevel != null ? last.floorLevel + " 层" : ""} ·{" "}
+        {decisions[last.decision]}
+      </div>
+    );
+  if (nav?.floorLevel != null)
+    return (
+      <small>
+        {nav.activeMode ? modes[nav.activeMode] + " · " : ""}
+        {nav.floorLevel} 层 · {navStateLabel(nav.state)}
+      </small>
+    );
+  return <small>等待深渊战斗</small>;
 }
 
 export function RunNotice({ plugin }: { plugin: Plugin }) {
-  const { online, status, controls } = plugin;
+  const { online, status, controls, navControls } = plugin;
   const sl = status?.abyssSl;
+  const nav = status?.abyssNav;
   if (controls.error)
     return (
       <div role="alert" className="ac-alert">
         {message(controls.error)}
         <button onClick={() => controls.reset()}>关闭</button>
+      </div>
+    );
+  if (navControls.error)
+    return (
+      <div role="alert" className="ac-alert">
+        {message(navControls.error)}
+        <button onClick={() => navControls.reset()}>关闭</button>
       </div>
     );
   if (!online || !sl) return null;
@@ -157,6 +290,48 @@ export function RunNotice({ plugin }: { plugin: Plugin }) {
         </button>
       </div>
     );
+  if (nav) {
+    const navState = normalizeNavState(nav.state);
+    if (isNavPausedState(navState))
+      return (
+        <div role="alert" className="ac-alert ac-alert-warn">
+          自动寻路已暂停（{navStateLabel(nav.state)}）
+          {nav.statusMessage ? "：" + nav.statusMessage : ""}
+          {" · 可开关「自动寻路」重新启动"}
+          {nav.enabled ? (
+            <button disabled={navControls.isPending} onClick={() => navControls.mutate("pause")}>
+              暂停开关
+            </button>
+          ) : (
+            <button
+              disabled={navControls.isPending}
+              onClick={() => navControls.mutate({ enabled: true })}
+            >
+              重新开启
+            </button>
+          )}
+        </div>
+      );
+    if (navState === "yieldingtosl")
+      return (
+        <div role="status" className="ac-alert">
+          {nav.statusMessage || "自动寻路已让位给自动 SL"}
+          <button disabled={navControls.isPending} onClick={() => navControls.mutate("pause")}>
+            暂停寻路
+          </button>
+        </div>
+      );
+    if (navState === "running")
+      return (
+        <div role="status" className="ac-alert ac-alert-info">
+          {nav.floorLevel != null ? nav.floorLevel + " 层 · " : ""}
+          {nav.statusMessage || "自动寻路运行中"}
+          <button disabled={navControls.isPending} onClick={() => navControls.mutate("pause")}>
+            暂停寻路
+          </button>
+        </div>
+      );
+  }
   if (sl.enabled && !status.loot.captureEnabled)
     return (
       <div role="alert" className="ac-alert">
