@@ -150,7 +150,7 @@
   - 返回 `AbyssNavStatusSnapshot`：
     - `enabled` (`bool`), `state` (`idle` | `running` | `yieldingToSl` | `pausedNoRoute` | `pausedNeedCodePicker` | `pausedWaitingBoost` | `pausedOutOfTickets` | `pausedTargetFloorReached` | `pausedUnsupportedMode` | `pausedError`), `statusMessage` (`string`), `activeMode` (`"nether1" | "nether2" | null`)
     - `tripleTicketStartFloor` (`int`, 默认 `90`), `enableSmartTripleTicket` (`bool`, 默认 `true`), `targetFloorLimit` (`int | null`)
-    - `floorLevel` (`int | null`), `erosionPoint` (`int | null`), `maxErosionPoint` (`int | null`), `isErosionAnomalous` (`bool`)
+    - `floorLevel` (`int | null`), `erosionPoint` (`int | null`), `maxErosionPoint` (`int | null`, `nether1` 固定为 `100`、`nether2` 为 `null`), `isErosionAnomalous` (`bool`)；地图遥测 `telemetry` 另含 `peakErosionPoint` (`int | null`，对应游戏 `max_erosion_point` 本轮历史峰值，非上限)
     - `aliveCount` (`int`), `partyMemberCount` (`int`), `minAliveHpPercent` (`double | null`), `maxAliveHpPercent` (`double | null`)
     - `usedTicket` (`int | null`), `effectiveMultiplier` (`int`), `canNetherBoost` (`bool | null`), `ticketCount` (`int | null`), `availablePlayCount` (`int | null`), `netherGold` (`int | null`), `treasureKey` (`int | null`)
     - `hasFeasiblePlan` (`bool`), `planSummary` (`string | null`)

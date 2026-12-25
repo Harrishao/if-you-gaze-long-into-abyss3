@@ -75,13 +75,7 @@ function App() {
               </button>
             ))}
           </div>
-          <MapPane
-            apiMap={plugin.navMap.data}
-            mode={plugin.navMode}
-            onModeChange={plugin.setNavMode}
-            expanded={zoom}
-            expand={setZoom}
-          />
+          <MapPane apiMap={plugin.navMap.data} expanded={zoom} expand={setZoom} />
         </div>
       </main>
       <main className="ac-content ac-expanded" hidden={!page}>

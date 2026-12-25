@@ -204,6 +204,7 @@ public interface IApiBackend
         bool clearTargetFloorLimit);
     AbyssNavStatusSnapshot PauseAbyssNav(string? reason);
     AbyssMapSnapshot GetAbyssNavMap(AbyssMode? mode);
+    AbyssCodeCatalogSnapshot GetAbyssCodeCatalog(bool exportToDisk);
 
     AbyssSlRulesDocument GetRulesDocument();
     bool ReplaceRules(AbyssMode mode, IReadOnlyList<SlRule> rules, out List<string> errors);

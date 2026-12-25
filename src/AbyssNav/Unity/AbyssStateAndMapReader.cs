@@ -235,13 +235,15 @@ public static class AbyssStateAndMapReader
         }
 
         // Erosion point: NetherModel primary, NetherData fallback ONLY when NetherModel is null.
-        // Never clamp and never read UI text.
+        // Game's max_erosion_point / MaxErosionPoint is the run's historical peak erosion, NOT the cap.
+        // Nether1 uses a fixed cap of 100; Nether2 has no 100 cap.
+        AbyssMode mode = ToAbyssMode(netherType);
         if (netherModel != null)
         {
             try
             {
                 snapshot.ErosionPoint = netherModel.ErosionPoint;
-                snapshot.MaxErosionPoint = netherModel.MaxErosionPoint;
+                snapshot.PeakErosionPoint = netherModel.MaxErosionPoint;
                 snapshot.ErosionSource = "NetherModel";
             }
             catch (Exception ex)
@@ -254,7 +256,7 @@ public static class AbyssStateAndMapReader
             try
             {
                 snapshot.ErosionPoint = netherData.ErosionPoint;
-                snapshot.MaxErosionPoint = netherData.MaxErosionPoint;
+                snapshot.PeakErosionPoint = netherData.MaxErosionPoint;
                 snapshot.ErosionSource = "NetherData";
             }
             catch (Exception ex)
@@ -263,15 +265,17 @@ public static class AbyssStateAndMapReader
             }
         }
 
-        snapshot.IsErosionAnomalous =
-            snapshot.ErosionPoint.HasValue &&
-            (snapshot.ErosionPoint.Value < 0 ||
-             (snapshot.MaxErosionPoint.HasValue && snapshot.ErosionPoint.Value > snapshot.MaxErosionPoint.Value));
+        snapshot.MaxErosionPoint = AbyssNavHelpers.ResolveMaxErosionPoint(mode);
+        snapshot.IsErosionAnomalous = AbyssNavHelpers.IsErosionAnomalous(
+            mode,
+            snapshot.ErosionPoint,
+            snapshot.MaxErosionPoint);
 
         if (snapshot.IsErosionAnomalous)
         {
+            string limitText = snapshot.MaxErosionPoint?.ToString() ?? "∞";
             snapshot.Diagnostics.Add(
-                $"侵蚀度异常: {snapshot.ErosionPoint}/{snapshot.MaxErosionPoint} (source={snapshot.ErosionSource})");
+                $"侵蚀度异常: {snapshot.ErosionPoint}/{limitText} (source={snapshot.ErosionSource})");
         }
 
         // Party members & HP stats.

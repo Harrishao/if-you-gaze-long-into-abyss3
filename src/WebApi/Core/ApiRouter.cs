@@ -467,6 +467,24 @@ public sealed class ApiRouter
             return Ok(_backend.GetAbyssNavMap(mode));
         }
 
+        if (segments.Length == 5 && IsSeg(segments[3], "codes") && IsSeg(segments[4], "catalog"))
+        {
+            if (method != "GET")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            bool exportToDisk = false;
+            if (query.TryGetValue("export", out string? exportRaw) && !string.IsNullOrWhiteSpace(exportRaw))
+            {
+                string trimmed = exportRaw.Trim();
+                exportToDisk = string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase) ||
+                               string.Equals(trimmed, "1", StringComparison.Ordinal);
+            }
+
+            return Ok(_backend.GetAbyssCodeCatalog(exportToDisk));
+        }
+
         return Error(404, $"Route not found: {method} {path}");
     }
 

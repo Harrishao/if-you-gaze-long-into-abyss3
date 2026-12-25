@@ -232,3 +232,209 @@ test("theme panel keeps independent window and map glass settings", async ({ pag
   await page.getByRole("button", { name: "查看示例地图" }).click();
   await expect(page.locator(".ac-net")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 });
+
+test("map header omits mode switcher and nav config card uses compact game-styled controls at 630 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 630, height: 1050 });
+  const nav = {
+    enabled: false,
+    state: "idle",
+    statusMessage: "",
+    activeMode: "nether1",
+    tripleTicketStartFloor: 90,
+    enableSmartTripleTicket: true,
+    targetFloorLimit: null,
+    floorLevel: 58,
+    erosionPoint: 50,
+    maxErosionPoint: 100,
+    isErosionAnomalous: false,
+    aliveCount: 10,
+    partyMemberCount: 10,
+    minAliveHpPercent: 90,
+    maxAliveHpPercent: 100,
+    usedTicket: 1,
+    effectiveMultiplier: 1,
+    canNetherBoost: true,
+    ticketCount: 5,
+    availablePlayCount: 5,
+    netherGold: 315,
+    treasureKey: 0,
+    hasFeasiblePlan: false,
+    planSummary: null,
+  };
+  const mapSnapshot = {
+    available: true,
+    mode: "nether1",
+    floorLevel: 58,
+    currentNodeKey: "50:1",
+    startFloorLevel: 50,
+    maxTotalFloorSize: 11,
+    visitedNodeKeys: [],
+    telemetry: {
+      floorLevel: 58,
+      floorIndex: 0,
+      erosionPoint: 50,
+      maxErosionPoint: 100,
+      isErosionAnomalous: false,
+      erosionSource: "NetherModel",
+      partyMembers: Array.from({ length: 10 }, (_, i) => ({
+        partyIndex: i,
+        characterId: 1000 + i,
+        partyPosition: i,
+        isAlive: true,
+        hpPercent: i === 0 ? 90 : 100,
+        power: 10000,
+      })),
+      aliveCount: 10,
+      minAliveHpPercent: 90,
+      maxAliveHpPercent: 100,
+      avgAliveHpPercent: 99,
+      netherGold: 315,
+      treasureKey: 0,
+      ticketCount: 5,
+      freeStack: 0,
+      availablePlayCount: 5,
+      usedTicket: 1,
+      effectiveMultiplier: 1,
+      canNetherBoost: true,
+      hasErosionReduceCode30024: false,
+      hasErosionEnhanceCode40024: false,
+      diagnostics: [],
+    },
+    nodes: [
+      {
+        nodeKey: "50:1",
+        mapFloorId: 1,
+        extendId: 0,
+        floorLevel: 50,
+        floorIndex: 0,
+        floorPosition: 0,
+        rawFloorType: 1,
+        nodeType: "battle",
+        isUnlocked: true,
+        isVisited: false,
+        isCurrent: true,
+        codeDropRatio: null,
+        nextKeys: ["60:1"],
+        detailSummary: "",
+        eventId: null,
+        eventOptions: [],
+        shopItems: [],
+      },
+      {
+        nodeKey: "60:1",
+        mapFloorId: 1,
+        extendId: 0,
+        floorLevel: 60,
+        floorIndex: 0,
+        floorPosition: 0,
+        rawFloorType: 2,
+        nodeType: "battleBoss",
+        isUnlocked: false,
+        isVisited: false,
+        isCurrent: false,
+        codeDropRatio: null,
+        nextKeys: [],
+        detailSummary: "",
+        eventId: null,
+        eventOptions: [],
+        shopItems: [],
+      },
+    ],
+    plan: null,
+    error: null,
+  };
+  const mapUrls: string[] = [];
+  const navPatches: unknown[] = [];
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname.slice("/api/v1/".length);
+    const headers = { "Access-Control-Allow-Origin": "*" };
+    if (path === "status") {
+      return route.fulfill({
+        headers,
+        json: { ...(fixtures.status as Record<string, unknown>), abyssNav: nav },
+      });
+    }
+    if (path === "abyss-nav/map") {
+      mapUrls.push(url.pathname + url.search);
+      return route.fulfill({ headers, json: mapSnapshot });
+    }
+    if (path === "abyss-nav/settings") {
+      const patch = req.postDataJSON() as Record<string, unknown>;
+      navPatches.push(patch);
+      Object.assign(nav, patch);
+      return route.fulfill({ headers, json: nav });
+    }
+    return route.fulfill({ headers, json: fixtures[path] ?? {} });
+  });
+
+  await page.goto("/");
+  await expect(page.getByText("已连接", { exact: true })).toBeVisible();
+  await expect(page.locator('.ac-window[data-theme="game"]')).toBeVisible();
+
+  const mapRegion = page.getByRole("region", { name: "地图透视" });
+  await expect(mapRegion.getByLabel("深渊遥测")).toContainText("侵蚀 50/100");
+  await expect(mapRegion.getByRole("group", { name: "深渊模式" })).toHaveCount(0);
+  await expect(mapRegion.getByRole("button", { name: "第一深渊" })).toHaveCount(0);
+  await expect(mapRegion.getByRole("button", { name: "第二深渊" })).toHaveCount(0);
+  await expect.poll(() => mapUrls.length).toBeGreaterThan(0);
+  expect(mapUrls.every((u) => u === "/api/v1/abyss-nav/map")).toBe(true);
+
+  const mapTitle = await bounds(mapRegion.getByRole("heading", { name: "地图透视" }));
+  const floorRange = await bounds(mapRegion.getByText("50–60 层"));
+  const reverseBtn = await bounds(mapRegion.getByRole("button", { name: "反转楼层方向" }));
+  const expandBtn = await bounds(mapRegion.getByRole("button", { name: "展开地图" }));
+  const headerItems = [mapTitle, floorRange, reverseBtn, expandBtn];
+  const titleCenterY = mapTitle.y + mapTitle.height / 2;
+  for (const item of headerItems) {
+    expect(Math.abs(item.y + item.height / 2 - titleCenterY)).toBeLessThan(8);
+  }
+  for (let i = 0; i < headerItems.length - 1; i++) {
+    expect(headerItems[i].x + headerItems[i].width).toBeLessThanOrEqual(headerItems[i + 1].x + 1);
+  }
+
+  const navCard = page.getByLabel("寻路参数");
+  await expect(navCard.locator("input")).toHaveCount(0);
+  await expect(navCard).not.toContainText("58 层");
+  await expect(navCard).not.toContainText("1x");
+
+  const rows = navCard.locator(".ac-navconfig-row");
+  await expect(rows).toHaveCount(2);
+  const row1Box = await bounds(rows.nth(0));
+  const row2Box = await bounds(rows.nth(1));
+  expect(row1Box.y + row1Box.height).toBeLessThanOrEqual(row2Box.y + 1);
+
+  const smartToggle = navCard.getByRole("switch", { name: "智能三倍票" });
+  await expect(rows.nth(0)).toContainText("智能三倍票");
+  await expect(smartToggle).toBeChecked();
+  await smartToggle.click();
+  await expect(smartToggle).not.toBeChecked();
+
+  await expect(rows.nth(1)).toContainText("第一深渊起点");
+  const floorGroup = navCard.getByRole("group", { name: "第一深渊起点" });
+  const btn90 = floorGroup.getByRole("button", { name: "90", exact: true });
+  const btn100 = floorGroup.getByRole("button", { name: "100", exact: true });
+
+  await expect(btn90).toHaveAttribute("aria-pressed", "true");
+  await expect(btn90).toHaveCSS("color", "rgb(22, 42, 63)");
+  await expect(btn90).toHaveCSS("transform", "matrix(0.95, 0, 0, 0.95, 0, 0)");
+  expect(await btn90.evaluate((el) => getComputedStyle(el).getPropertyValue("--face").trim())).toBe("#fcc800");
+  await expect(btn100).toHaveAttribute("aria-pressed", "false");
+  await expect(btn100).toHaveCSS("transform", "none");
+
+  await btn100.click();
+  await expect(btn100).toHaveAttribute("aria-pressed", "true");
+  await expect(btn100).toHaveCSS("color", "rgb(22, 42, 63)");
+  await expect(btn100).toHaveCSS("transform", "matrix(0.95, 0, 0, 0.95, 0, 0)");
+  expect(await btn100.evaluate((el) => getComputedStyle(el).getPropertyValue("--face").trim())).toBe("#fcc800");
+  await expect(btn90).toHaveAttribute("aria-pressed", "false");
+  await expect(btn90).toHaveCSS("transform", "none");
+
+  const b90 = await bounds(btn90);
+  const b100 = await bounds(btn100);
+  expect(b90.x + b90.width).toBeLessThanOrEqual(b100.x);
+  expect(navPatches).toEqual([{ enableSmartTripleTicket: false }, { tripleTicketStartFloor: 100 }]);
+});

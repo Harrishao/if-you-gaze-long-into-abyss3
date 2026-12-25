@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Navigation2, RefreshCw, ShieldCheck } from "lucide-react";
 import { message, type Plugin } from "./plugin";
 import { decisions, isNavPausedState, modes, navStateLabel, normalizeNavState } from "./model";
@@ -136,32 +136,27 @@ export function Switches({ plugin }: { plugin: Plugin }) {
 export function NavConfigBar({ plugin }: { plugin: Plugin }) {
   const { online, status, navControls } = plugin;
   const nav = status?.abyssNav;
-  const [floorDraft, setFloorDraft] = useState(nav ? String(nav.tripleTicketStartFloor) : "90");
-
-  useEffect(() => {
-    if (nav) setFloorDraft(String(nav.tripleTicketStartFloor));
-  }, [nav?.tripleTicketStartFloor]);
 
   if (!online || !nav) return null;
-
-  const commitFloor = (raw: string) => {
-    const parsed = Number.parseInt(raw, 10);
-    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 500) {
-      setFloorDraft(String(nav.tripleTicketStartFloor));
-      return;
-    }
-    if (parsed !== nav.tripleTicketStartFloor) {
-      navControls.mutate({ tripleTicketStartFloor: parsed });
-    }
-  };
 
   return (
     <div className="ac-sheet ac-navconfig" aria-label="寻路参数">
       <div className="ac-line ac-navconfig-row">
-        <label className="ac-navconfig-label" htmlFor="ac-triple-floor">
-          三倍票起始层
-        </label>
-        <div className="ac-quick-group" role="group" aria-label="快捷起始层">
+        <strong className="ac-navconfig-title">智能三倍票</strong>
+        <span className="ac-space" />
+        <Toggle
+          active={nav.enableSmartTripleTicket}
+          label="智能三倍票"
+          disabled={navControls.isPending}
+          onToggle={() =>
+            navControls.mutate({ enableSmartTripleTicket: !nav.enableSmartTripleTicket })
+          }
+        />
+      </div>
+      <div className="ac-line ac-navconfig-row">
+        <span className="ac-navconfig-label">第一深渊起点</span>
+        <span className="ac-space" />
+        <div className="ac-quick-group" role="group" aria-label="第一深渊起点">
           {[90, 100].map((floor) => (
             <button
               key={floor}
@@ -175,39 +170,6 @@ export function NavConfigBar({ plugin }: { plugin: Plugin }) {
             </button>
           ))}
         </div>
-        <input
-          id="ac-triple-floor"
-          type="number"
-          className="ac-num ac-triple-input"
-          min={1}
-          max={500}
-          value={floorDraft}
-          disabled={navControls.isPending}
-          onChange={(e) => setFloorDraft(e.target.value)}
-          onBlur={() => commitFloor(floorDraft)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              commitFloor(floorDraft);
-              e.currentTarget.blur();
-            }
-          }}
-        />
-      </div>
-      <div className="ac-line ac-navconfig-row">
-        <button
-          type="button"
-          className="ac-outline ac-smart-btn"
-          aria-pressed={nav.enableSmartTripleTicket}
-          disabled={navControls.isPending}
-          onClick={() => navControls.mutate({ enableSmartTripleTicket: !nav.enableSmartTripleTicket })}
-        >
-          智能三倍票：{nav.enableSmartTripleTicket ? "开" : "关"}
-        </button>
-        <span className="ac-space" />
-        <small>
-          {nav.floorLevel != null ? `${nav.floorLevel} 层 · ` : ""}
-          {nav.effectiveMultiplier}x
-        </small>
       </div>
     </div>
   );

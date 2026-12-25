@@ -468,4 +468,78 @@ public sealed class AbyssRoutePlannerTests
         AbyssEventOptionSnapshot? pickedNoKey = AbyssRoutePlanner.PickFallbackTreasureOption(treasureOpts, MakeTelemetry(hp: 100.0, erosion: 0, keys: 0));
         Assert.Equal(12, pickedNoKey!.PartId);
     }
+
+    [Fact]
+    public void ResolveMaxErosionAndAnomaly_DistinguishesNether1FixedCapAndNether2NoCap()
+    {
+        Assert.Equal(100, AbyssNavHelpers.Nether1MaxErosionPoint);
+        Assert.Equal(100, AbyssNavHelpers.ResolveMaxErosionPoint(AbyssMode.Nether1));
+        Assert.Null(AbyssNavHelpers.ResolveMaxErosionPoint(AbyssMode.Nether2));
+
+        Assert.True(AbyssNavHelpers.IsErosionAnomalous(AbyssMode.Nether1, -1, 100));
+        Assert.False(AbyssNavHelpers.IsErosionAnomalous(AbyssMode.Nether1, 0, 100));
+        Assert.False(AbyssNavHelpers.IsErosionAnomalous(AbyssMode.Nether1, 50, 100));
+        Assert.False(AbyssNavHelpers.IsErosionAnomalous(AbyssMode.Nether1, 100, 100));
+        Assert.True(AbyssNavHelpers.IsErosionAnomalous(AbyssMode.Nether1, 101, 100));
+        Assert.False(AbyssNavHelpers.IsErosionAnomalous(AbyssMode.Nether1, null, 100));
+
+        Assert.True(AbyssNavHelpers.IsErosionAnomalous(AbyssMode.Nether2, -1, null));
+        Assert.False(AbyssNavHelpers.IsErosionAnomalous(AbyssMode.Nether2, 0, null));
+        Assert.False(AbyssNavHelpers.IsErosionAnomalous(AbyssMode.Nether2, 150, null));
+        Assert.False(AbyssNavHelpers.IsErosionAnomalous(AbyssMode.Nether2, null, null));
+    }
+
+    [Fact]
+    public void Plan_Nether1_UsesFixedMaxErosion100EvenIfTelemetryHasLowerMaxOrPeak()
+    {
+        var telemetryPeak80 = MakeTelemetry(hp: 100.0, erosion: 50, maxErosion: 80);
+        telemetryPeak80.PeakErosionPoint = 80;
+        var longChain = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = telemetryPeak80,
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:2"),
+                MakeNode(92, 2, AbyssNodeType.Battle, isUnlocked: true, nextKeys: "93:3"),
+                MakeNode(93, 3, AbyssNodeType.Battle, nextKeys: "94:4"),
+                MakeNode(94, 4, AbyssNodeType.Battle, nextKeys: "95:5"),
+                MakeNode(95, 5, AbyssNodeType.Battle, nextKeys: "96:6"),
+                MakeNode(96, 6, AbyssNodeType.Battle, nextKeys: "97:7"),
+                MakeNode(97, 7, AbyssNodeType.Battle)
+            }
+        };
+
+        AbyssRoutePlan peakPlan = AbyssRoutePlanner.Plan(longChain);
+        Assert.True(peakPlan.IsFeasible);
+        Assert.Equal(80, peakPlan.EndErosion);
+
+        var telemetryAtPeak = MakeTelemetry(hp: 100.0, erosion: 50, maxErosion: 50);
+        telemetryAtPeak.PeakErosionPoint = 50;
+        var singleBattle = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = telemetryAtPeak,
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:2"),
+                MakeNode(92, 2, AbyssNodeType.Battle, isUnlocked: true)
+            }
+        };
+
+        AbyssRoutePlan atPeakPlan = AbyssRoutePlanner.Plan(singleBattle);
+        Assert.True(atPeakPlan.IsFeasible);
+        Assert.Equal(55, atPeakPlan.EndErosion);
+
+        var telemetryNearCap = MakeTelemetry(hp: 100.0, erosion: 95, maxErosion: 80);
+        telemetryNearCap.PeakErosionPoint = 80;
+        singleBattle.Telemetry = telemetryNearCap;
+
+        AbyssRoutePlan capPlan = AbyssRoutePlanner.Plan(singleBattle);
+        Assert.False(capPlan.IsFeasible);
+    }
 }

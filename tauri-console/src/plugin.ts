@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, discover, ports } from "./api";
-import type { AbyssNavSettings, Mode, Rules, Settings, Status } from "./model";
+import type { AbyssNavSettings, Rules, Settings, Status } from "./model";
 
 export const message = (error: Error) =>
   error instanceof ApiError && error.status !== 504
@@ -54,7 +54,6 @@ export function usePlugin() {
     queryFn: ({ signal }) => client.catalog(signal),
     refetchInterval: (q) => (q.state.status === "error" ? 5000 : false),
   });
-  const [navMode, setNavMode] = useState<Mode | undefined>();
   const stats = useQuery({
     queryKey: [port, "stats"],
     enabled: online,
@@ -62,10 +61,10 @@ export function usePlugin() {
     refetchInterval: 15000,
   });
   const navMap = useQuery({
-    queryKey: [port, "navMap", navMode ?? "auto"],
+    queryKey: [port, "navMap"],
     enabled: online,
     retry: false,
-    queryFn: ({ signal }) => client.navMap(navMode, signal),
+    queryFn: ({ signal }) => client.navMap(undefined, signal),
     refetchInterval: 1500,
   });
   const seen = useRef<string>();
@@ -113,8 +112,6 @@ export function usePlugin() {
     connection,
     controls,
     navControls,
-    navMode,
-    setNavMode,
     navMap,
     rules,
     catalog,

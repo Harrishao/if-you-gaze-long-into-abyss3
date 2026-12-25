@@ -71,7 +71,7 @@
   - `NetherFloorModel` 同时暴露 UI/列表坐标（`FloorLevel` / `FloorIndex`）与服务端 API 坐标（`ApiFloorLevel` / `ApiFloorIndex`）。
   - 此前 `SubViewController.OnFloorClickedEventAsync` 只比对 `FloorIndex` 并对 `floorLevel ± 1` 做容错扫描，导致整层类型错位。
   - 地图快照现严格按 `(netherTypeCode, ApiFloorLevel, ApiFloorIndex)` 精确建索引，且 `NetherContextResolver` 严禁做 `±1` 邻层猜测；若仍无法解析（`Unknown`），会输出仅含上下文 ID（不含掉落明细）的诊断日志，并探测 `MNetherFloorBattles` 的 `id` / `m_nether_battle_stage_id` 对应关系。
-- `UserData.NetherDataStore.GetNetherData(NetherType)` → `Project.User.NetherData`（**禁止**用可能滞留旧 Boss 节点的 `MNetherMapFloorId` 判断 `battleCategory`，仅作 `FloorLevel` / `FloorIndex` 兜底；亦含 `ErosionPoint`、`MaxErosionPoint`、`DifficultyLevel`、`UsedTicket`、`UsedTicketDay`）。
+- `UserData.NetherDataStore.GetNetherData(NetherType)` → `Project.User.NetherData`（**禁止**用可能滞留旧 Boss 节点的 `MNetherMapFloorId` 判断 `battleCategory`，仅作 `FloorLevel` / `FloorIndex` 兜底；亦含 `ErosionPoint`、`MaxErosionPoint`（实为服务端 `max_erosion_point` 本轮历史峰值侵蚀度，映射为 `peakErosionPoint`，**非**上限；`Nether1` 上限固定为 `100`）、`DifficultyLevel`、`UsedTicket`、`UsedTicketDay`）。
 - 场景模型兜底：`Project.Nether.FloorSelection.SubViewController._netherModel`（含 `NetherType`、`MapModel`、`CurrentFloorModel`、`PartyModel.GetValidCharacterModels()`）。
 - 节点类型权威主表：`MNetherMapFloors`（`id` → `type`，对应 `Project.Master.NetherFloorType`：`1=Battle`, `2=BattleBoss`, `3=BattleMiniBoss`, `4=Event`）。
 - 后续阶段（SL / 自动驾驶）可用 API：

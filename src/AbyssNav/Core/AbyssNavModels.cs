@@ -84,6 +84,7 @@ public sealed class AbyssTelemetrySnapshot
     public int? FloorIndex { get; set; }
     public int? ErosionPoint { get; set; }
     public int? MaxErosionPoint { get; set; }
+    public int? PeakErosionPoint { get; set; }
     public bool IsErosionAnomalous { get; set; }
     public string ErosionSource { get; set; } = string.Empty;
     public List<AbyssPartyMemberSnapshot> PartyMembers { get; set; } = new();
@@ -378,6 +379,32 @@ public sealed class AbyssNavCommand
 
 public static class AbyssNavHelpers
 {
+    public const int Nether1MaxErosionPoint = 100;
+
+    public static int? ResolveMaxErosionPoint(AbyssMode mode) =>
+        mode == AbyssMode.Nether1 ? Nether1MaxErosionPoint : null;
+
+    public static bool IsErosionAnomalous(AbyssMode mode, int? erosionPoint, int? maxErosionPoint)
+    {
+        if (!erosionPoint.HasValue)
+        {
+            return false;
+        }
+
+        if (erosionPoint.Value < 0)
+        {
+            return true;
+        }
+
+        if (mode == AbyssMode.Nether1)
+        {
+            int limit = maxErosionPoint is > 0 ? maxErosionPoint.Value : Nether1MaxErosionPoint;
+            return erosionPoint.Value > limit;
+        }
+
+        return false;
+    }
+
     public static string MakeNodeKey(int floorLevel, long mapFloorId) => $"{floorLevel}:{mapFloorId}";
 
     public static (int RiseDelta, int FallDelta) ComputeErosionDeltas(bool has30024, bool has40024)

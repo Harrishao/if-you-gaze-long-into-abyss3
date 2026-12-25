@@ -261,7 +261,9 @@ public sealed class AbyssNavCoordinator
             TargetFloorLimit = _settings.TargetFloorLimit,
             FloorLevel = telemetry?.FloorLevel,
             ErosionPoint = telemetry?.ErosionPoint,
-            MaxErosionPoint = telemetry?.MaxErosionPoint,
+            MaxErosionPoint = activeMode.HasValue
+                ? AbyssNavHelpers.ResolveMaxErosionPoint(activeMode.Value)
+                : telemetry?.MaxErosionPoint,
             IsErosionAnomalous = telemetry?.IsErosionAnomalous ?? false,
             AliveCount = telemetry?.AliveCount ?? 0,
             PartyMemberCount = telemetry?.PartyMembers?.Count ?? 0,

@@ -284,6 +284,37 @@ public class ApiRouterTests : IDisposable
         Assert.Equal(404, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/unknown", EmptyQuery(), "")).StatusCode);
     }
 
+    [Fact]
+    public void AbyssCodeCatalog_SupportsOptionalExportFlagAndRejectsNonGet()
+    {
+        ApiResponse defaultResp = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/catalog", EmptyQuery(), ""));
+        Assert.Equal(200, defaultResp.StatusCode);
+        Assert.False(_backend.LastCatalogExportToDisk);
+        AbyssCodeCatalogSnapshot snap = JsonSerializer.Deserialize<AbyssCodeCatalogSnapshot>(defaultResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.True(snap.Available);
+        Assert.Equal(1, snap.TotalCodes);
+
+        var qTrue = EmptyQuery();
+        qTrue["export"] = "true";
+        ApiResponse exportTrueResp = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/catalog", qTrue, ""));
+        Assert.Equal(200, exportTrueResp.StatusCode);
+        Assert.True(_backend.LastCatalogExportToDisk);
+
+        var qOne = EmptyQuery();
+        qOne["export"] = "1";
+        ApiResponse exportOneResp = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/catalog", qOne, ""));
+        Assert.Equal(200, exportOneResp.StatusCode);
+        Assert.True(_backend.LastCatalogExportToDisk);
+
+        var qFalse = EmptyQuery();
+        qFalse["export"] = "false";
+        ApiResponse exportFalseResp = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/catalog", qFalse, ""));
+        Assert.Equal(200, exportFalseResp.StatusCode);
+        Assert.False(_backend.LastCatalogExportToDisk);
+
+        Assert.Equal(405, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/catalog", EmptyQuery(), "")).StatusCode);
+    }
+
     private sealed class FakeBackend : IApiBackend
     {
         private readonly AbyssSlRulesStore _store;
@@ -299,6 +330,7 @@ public class ApiRouterTests : IDisposable
         public bool LastClearTargetFloorLimit { get; private set; }
         public string? LastPauseReason { get; private set; }
         public AbyssMode? LastMapRequestedMode { get; private set; }
+        public bool LastCatalogExportToDisk { get; private set; }
 
         public FakeBackend(string rulesPath)
         {
@@ -358,6 +390,18 @@ public class ApiRouterTests : IDisposable
             {
                 Available = true,
                 Mode = mode ?? AbyssMode.Nether1
+            };
+        }
+
+        public AbyssCodeCatalogSnapshot GetAbyssCodeCatalog(bool exportToDisk)
+        {
+            LastCatalogExportToDisk = exportToDisk;
+            return new AbyssCodeCatalogSnapshot
+            {
+                Available = true,
+                TotalCodes = 1,
+                ExportedJsonPath = exportToDisk ? "data/abyss-codes-dump.json" : null,
+                ExportedMarkdownPath = exportToDisk ? "data/abyss-codes-dump.md" : null
             };
         }
         public AbyssSlRulesDocument GetRulesDocument() => _store.GetSnapshot();

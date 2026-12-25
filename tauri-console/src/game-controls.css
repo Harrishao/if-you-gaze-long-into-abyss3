@@ -85,6 +85,28 @@
     &.ac-danger { color: #a32248 }
     &.ac-option { --pixel: 4px; font-size: 15px }
     &.ac-outline { padding-inline: 14px; min-height: 34px; font-size: 13px }
+    &.ac-quick-btn {
+      min-width: 44px;
+      min-height: 30px;
+      padding-inline: 10px;
+      font-size: 13px;
+      transform-origin: center;
+      transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+      &[aria-pressed="true"] {
+        --face: #fcc800;
+        --rim: #fcf4cb;
+        --corner: #f5f459;
+        --shadow: #7a3600;
+        color: #162a3f;
+        transform: scale(0.95);
+        z-index: 1;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        & {
+          transition: none;
+        }
+      }
+    }
     &.ac-back { width: 50px; height: 39px; padding-inline: 0 }
     &:is(.ac-copy, .ac-textbtn, .ac-addline button) {
       --pixel: 2px;

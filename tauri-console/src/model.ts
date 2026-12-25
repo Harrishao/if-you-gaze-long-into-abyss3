@@ -149,6 +149,7 @@ export interface ApiTelemetry {
   floorIndex: number | null;
   erosionPoint: number | null;
   maxErosionPoint: number | null;
+  peakErosionPoint?: number | null;
   isErosionAnomalous: boolean;
   erosionSource: string | null;
   partyMembers: ApiPartyMember[];

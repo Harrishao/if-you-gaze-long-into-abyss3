@@ -124,6 +124,8 @@ public sealed class PluginApiBackend : IApiBackend
 
     public AbyssMapSnapshot GetAbyssNavMap(AbyssMode? mode) => AbyssNavRuntimeHost.GetMapSnapshot(mode);
 
+    public AbyssCodeCatalogSnapshot GetAbyssCodeCatalog(bool exportToDisk) => AbyssNavRuntimeHost.GetCodeCatalogSnapshot(exportToDisk);
+
     public AbyssSlRulesDocument GetRulesDocument() => AbyssSlRuntimeHost.GetRulesDocument();
 
     public bool ReplaceRules(AbyssMode mode, IReadOnlyList<SlRule> rules, out List<string> errors) =>

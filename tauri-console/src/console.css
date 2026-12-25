@@ -1472,14 +1472,6 @@
     padding: 10px var(--tilepad) 12px;
     background: linear-gradient(100deg, color-mix(in srgb, var(--key) 4%, var(--panel)), var(--panel));
   }
-  & .ac-map-mode {
-    padding: 2px;
-  }
-  & .ac-map-mode button {
-    font-size: 11px;
-    padding: 2px 8px;
-    min-height: 22px;
-  }
   & .ac-telemetry {
     display: flex;
     flex-wrap: wrap;
@@ -1615,13 +1607,23 @@
   }
   & .ac-navconfig {
     margin-top: 8px;
-    padding: 9px var(--tilepad);
-    display: grid;
-    gap: 7px;
+    padding: 4px var(--tilepad);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
   }
   & .ac-navconfig-row {
-    gap: 6px;
+    min-height: 46px;
+    gap: 8px;
     flex-wrap: wrap;
+  }
+  & .ac-navconfig-row + .ac-navconfig-row {
+    border-top: 1px solid var(--edge);
+  }
+  & .ac-navconfig-title {
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
   }
   & .ac-navconfig-label {
     font-size: 12px;
@@ -1630,25 +1632,29 @@
   }
   & .ac-quick-group {
     display: inline-flex;
-    gap: 4px;
+    align-items: center;
+    gap: 8px;
   }
-  & .ac-window .ac-quick-btn,
-  & .ac-window .ac-smart-btn {
-    min-height: 26px;
-    padding: 2px 8px;
+  & .ac-window .ac-quick-btn {
+    min-width: 42px;
+    min-height: 28px;
+    padding: 2px 10px;
     font-size: 12px;
+    transform-origin: center;
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  & .ac-window .ac-quick-btn[aria-pressed="true"],
-  & .ac-window .ac-smart-btn[aria-pressed="true"] {
+  & .ac-window .ac-quick-btn[aria-pressed="true"] {
     color: var(--key);
     background: var(--wash);
     border-color: color-mix(in srgb, var(--key) 55%, var(--edge));
+    font-weight: 600;
+    transform: scale(0.95);
+    z-index: 1;
   }
-  & .ac-triple-input {
-    width: 56px;
-    height: 26px;
-    text-align: center;
-    padding: 0 4px;
+  @media (prefers-reduced-motion: reduce) {
+    & .ac-window .ac-quick-btn {
+      transition: none;
+    }
   }
   & .ac-alert-warn {
     color: var(--le);

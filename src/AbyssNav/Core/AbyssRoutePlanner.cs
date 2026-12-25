@@ -17,7 +17,7 @@ public static class AbyssRoutePlanner
     public const int BaseBattleErosionGain = 5;
     public const int BaseRecoveryCleanseReduction = 30;
     public const double BaseRecoveryHealPercent = 30.0;
-    public const int DefaultMaxErosion = 100;
+    public const int DefaultMaxErosion = AbyssNavHelpers.Nether1MaxErosionPoint;
     public const int DefaultMaxSearchSteps = 500_000;
     private const double RiskTieTolerance = 1e-9;
 
@@ -1206,7 +1206,7 @@ public static class AbyssRoutePlanner
         }
 
         erosion = telemetry.ErosionPoint.Value;
-        maxErosion = telemetry.MaxErosionPoint is > 0 ? telemetry.MaxErosionPoint.Value : DefaultMaxErosion;
+        maxErosion = DefaultMaxErosion;
         requiredAlive = SoftBarrierRisk.ComputeRequiredAliveCount(alive);
 
         if (SoftBarrierRisk.IsStatePruned(hps, erosion, requiredAlive, maxErosion))

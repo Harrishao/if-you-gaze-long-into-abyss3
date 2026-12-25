@@ -19,7 +19,7 @@ import {
   Target,
 } from "lucide-react";
 import { exampleMap, fromApiMap, layout, type Kind, type MapSnapshot } from "./mapModel";
-import { modes, type ApiMapSnapshot, type ApiTelemetry, type Mode } from "./model";
+import type { ApiMapSnapshot, ApiTelemetry } from "./model";
 
 const symbols: Record<Kind, readonly [string, typeof Sword, string]> = {
   sword: ["普通", Sword, "--fight"],
@@ -64,7 +64,11 @@ function TelemetryStrip({ telemetry }: { telemetry: ApiTelemetry }) {
       </span>
       <span className={telemetry.isErosionAnomalous ? "ac-pill ac-pill-warn" : undefined}>
         {telemetry.isErosionAnomalous && <AlertTriangle size={12} />}
-        侵蚀 <b>{telemetry.erosionPoint ?? "?"}/{telemetry.maxErosionPoint ?? "?"}</b>
+        侵蚀{" "}
+        <b>
+          {telemetry.erosionPoint ?? "?"}
+          {telemetry.maxErosionPoint != null ? `/${telemetry.maxErosionPoint}` : ""}
+        </b>
         {telemetry.isErosionAnomalous ? " 异常" : ""}
       </span>
       <span>
@@ -86,15 +90,11 @@ function TelemetryStrip({ telemetry }: { telemetry: ApiTelemetry }) {
 export function MapPane({
   snapshot,
   apiMap,
-  mode,
-  onModeChange,
   expanded,
   expand,
 }: {
   snapshot?: MapSnapshot;
   apiMap?: ApiMapSnapshot;
-  mode?: Mode;
-  onModeChange?: (mode: Mode | undefined) => void;
   expanded: boolean;
   expand: (b: boolean) => void;
 }) {
@@ -110,7 +110,6 @@ export function MapPane({
   const range = graph?.levels;
   const telemetry = data?.telemetry ?? apiMap?.telemetry ?? null;
   const plan = data?.plan ?? (apiMap?.available ? apiMap.plan : null);
-  const shownMode = mode ?? apiMap?.mode;
   const orderedEdges = useMemo(() => {
     if (!graph) return [];
     const rank = (e: (typeof graph.edges)[number]) => (e.traversed ? 3 : e.planned ? 2 : 0);
@@ -121,20 +120,6 @@ export function MapPane({
       <div className="ac-line ac-graphhead">
         <MapIcon size={17} />
         <h3>地图透视</h3>
-        {onModeChange && (
-          <div className="ac-segment ac-map-mode" role="group" aria-label="深渊模式">
-            {(Object.keys(modes) as Mode[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={shownMode === m}
-                onClick={() => onModeChange(m)}
-              >
-                {modes[m]}
-              </button>
-            ))}
-          </div>
-        )}
         {!liveSnapshot && demo && (
           <button
             className="ac-textbtn"

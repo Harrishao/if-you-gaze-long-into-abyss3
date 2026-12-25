@@ -29,6 +29,7 @@ public static class AbyssNavRuntimeHost
 
     private static bool _initialized;
     private static int _mainThreadId;
+    private static string _dataDir = string.Empty;
     private static string _settingsPath = string.Empty;
     private static AbyssNavCoordinator _coordinator = new(new PauseForManualCodePicker());
     private static AbyssNavStatusSnapshot _latestStatus = new();
@@ -36,6 +37,12 @@ public static class AbyssNavRuntimeHost
     private static float _lastMapRefreshTime = -999f;
     private static long _lastObservedDirtyVersion = -1;
     private static AbyssMode _lastRefreshedMode = AbyssMode.Nether1;
+
+    private const float CodeCatalogProbeIntervalSeconds = 2.0f;
+    private const float CodeCatalogAbilityWaitTimeoutSeconds = 10.0f;
+    private static bool _codeCatalogAutoExported;
+    private static float _lastCodeCatalogProbeTime = -999f;
+    private static float _masterReadySinceTime = -1f;
 
     public static void Initialize()
     {
@@ -51,6 +58,7 @@ public static class AbyssNavRuntimeHost
             string dataDir = !string.IsNullOrWhiteSpace(LootRuntimeHost.DataDirectory)
                 ? LootRuntimeHost.DataDirectory
                 : Path.Combine(Paths.PluginPath, MyPluginInfo.PLUGIN_NAME, "data");
+            _dataDir = dataDir;
             _settingsPath = Path.Combine(dataDir, SettingsFileName);
 
             _coordinator = new AbyssNavCoordinator(new PauseForManualCodePicker());
@@ -86,6 +94,8 @@ public static class AbyssNavRuntimeHost
 
         try
         {
+            TryAutoExportCodeCatalog();
+
             bool inNetherMap = AbyssStateAndMapReader.IsInNetherMapScene(out NetherType? activeMapType);
             NetherType activeType = activeMapType ?? AbyssStateAndMapReader.DetectPreferredNetherType();
             AbyssMode activeMode = AbyssStateAndMapReader.ToAbyssMode(activeType);
@@ -237,6 +247,74 @@ public static class AbyssNavRuntimeHost
                 Mode = mode,
                 Error = "尚未采集到该模式的地图快照"
             };
+        }
+    }
+
+    public static AbyssCodeCatalogSnapshot GetCodeCatalogSnapshot(bool exportToDisk)
+    {
+        AbyssCodeCatalogSnapshot snapshot = AbyssCodeCatalogReader.ReadCatalogSnapshot();
+        if (exportToDisk && snapshot.Available && !string.IsNullOrWhiteSpace(_dataDir))
+        {
+            try
+            {
+                AbyssCodeCatalogReader.ExportToFiles(snapshot, _dataDir);
+                Plugin.Log.LogInfo(
+                    $"[AbyssNav] Exported abyss code catalog: codes={snapshot.TotalCodes}, resolved={snapshot.AbilityResolvedCount}, categorySkills={snapshot.CategorySkills.Count} -> {snapshot.ExportedMarkdownPath}");
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogWarning($"[AbyssNav] Failed to export abyss code catalog: {ex.Message}");
+            }
+        }
+
+        return snapshot;
+    }
+
+    private static void TryAutoExportCodeCatalog()
+    {
+        if (_codeCatalogAutoExported || string.IsNullOrWhiteSpace(_dataDir))
+        {
+            return;
+        }
+
+        float now = Time.unscaledTime;
+        if (now - _lastCodeCatalogProbeTime < CodeCatalogProbeIntervalSeconds)
+        {
+            return;
+        }
+        _lastCodeCatalogProbeTime = now;
+
+        if (!AbyssCodeCatalogReader.IsMasterReady(out bool abilityStoreReady))
+        {
+            return;
+        }
+
+        if (_masterReadySinceTime < 0f)
+        {
+            _masterReadySinceTime = now;
+        }
+
+        if (!abilityStoreReady && now - _masterReadySinceTime < CodeCatalogAbilityWaitTimeoutSeconds)
+        {
+            return;
+        }
+
+        try
+        {
+            AbyssCodeCatalogSnapshot snapshot = AbyssCodeCatalogReader.ReadCatalogSnapshot();
+            if (!snapshot.Available)
+            {
+                return;
+            }
+
+            AbyssCodeCatalogReader.ExportToFiles(snapshot, _dataDir);
+            _codeCatalogAutoExported = true;
+            Plugin.Log.LogInfo(
+                $"[AbyssNav] Exported abyss code catalog: codes={snapshot.TotalCodes}, resolved={snapshot.AbilityResolvedCount}, categorySkills={snapshot.CategorySkills.Count}, abilityStoreReady={snapshot.AbilityStoreReady} -> {snapshot.ExportedMarkdownPath}");
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[AbyssNav] Auto-export abyss code catalog failed: {ex.Message}");
         }
     }
 
