@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatErosionModifierSummary, formatSignedDelta } from "../src/MapPane";
 import { exampleMap, fromApiMap, layout, mapNodeKind, type MapSnapshot } from "../src/mapModel";
 import type { ApiMapNode, ApiMapSnapshot } from "../src/model";
 
@@ -386,5 +387,90 @@ describe("fromApiMap", () => {
     expect(mapNodeKind(9)).toBe("roulette");
     expect(mapNodeKind(3)).toBe("elite");
     expect(mapNodeKind("Unknown")).toBe("other");
+  });
+});
+
+describe("erosion modifier telemetry formatting", () => {
+  it("formats signed deltas cleanly", () => {
+    expect(formatSignedDelta(0)).toBe("+0");
+    expect(formatSignedDelta(-0)).toBe("+0");
+    expect(formatSignedDelta(-5)).toBe("-5");
+    expect(formatSignedDelta(-10)).toBe("-10");
+    expect(formatSignedDelta(5)).toBe("+5");
+    expect(formatSignedDelta(10)).toBe("+10");
+    expect(formatSignedDelta(null)).toBe("?");
+    expect(formatSignedDelta(undefined)).toBe("?");
+    expect(formatSignedDelta(Number.NaN)).toBe("?");
+  });
+
+  it("hides chip when neither resolved flag nor blueNetCount is present", () => {
+    expect(formatErosionModifierSummary({})).toBeNull();
+    expect(
+      formatErosionModifierSummary({
+        hasResolvedErosionModifiers: false,
+        blueNetCount: null,
+        hasBlue5ErosionSkill: false,
+        erosionRiseDelta: -10,
+        erosionFallDelta: 10,
+      }),
+    ).toBeNull();
+  });
+
+  it("formats blue net count, blue5 highlight, and rise/fall deltas", () => {
+    expect(
+      formatErosionModifierSummary({
+        hasResolvedErosionModifiers: true,
+        blueNetCount: 5,
+        hasBlue5ErosionSkill: true,
+        erosionRiseDelta: -10,
+        erosionFallDelta: 10,
+      }),
+    ).toEqual({
+      blueNetText: "蓝净值 5",
+      hasBlue5: true,
+      deltaText: "修正 升-10 降+10",
+      summary: "蓝净值 5 (蓝5) · 修正 升-10 降+10",
+    });
+
+    expect(
+      formatErosionModifierSummary({
+        hasResolvedErosionModifiers: true,
+        blueNetCount: 2,
+        hasBlue5ErosionSkill: false,
+        erosionRiseDelta: 0,
+        erosionFallDelta: 5,
+      }),
+    ).toEqual({
+      blueNetText: "蓝净值 2",
+      hasBlue5: false,
+      deltaText: "修正 升+0 降+5",
+      summary: "蓝净值 2 · 修正 升+0 降+5",
+    });
+
+    expect(
+      formatErosionModifierSummary({
+        hasResolvedErosionModifiers: false,
+        blueNetCount: 3,
+      }),
+    ).toEqual({
+      blueNetText: "蓝净值 3",
+      hasBlue5: false,
+      deltaText: null,
+      summary: "蓝净值 3",
+    });
+
+    expect(
+      formatErosionModifierSummary({
+        hasResolvedErosionModifiers: true,
+        blueNetCount: null,
+        erosionRiseDelta: -5,
+        erosionFallDelta: null,
+      }),
+    ).toEqual({
+      blueNetText: "蓝净值 ?",
+      hasBlue5: false,
+      deltaText: "修正 升-5 降?",
+      summary: "蓝净值 ? · 修正 升-5 降?",
+    });
   });
 });

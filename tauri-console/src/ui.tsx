@@ -139,6 +139,8 @@ export function NavConfigBar({ plugin }: { plugin: Plugin }) {
 
   if (!online || !nav) return null;
 
+  const observeOnly = !!nav.codePickerObserveOnly;
+
   return (
     <div className="ac-sheet ac-navconfig" aria-label="寻路参数">
       <div className="ac-line ac-navconfig-row">
@@ -151,6 +153,21 @@ export function NavConfigBar({ plugin }: { plugin: Plugin }) {
           onToggle={() =>
             navControls.mutate({ enableSmartTripleTicket: !nav.enableSmartTripleTicket })
           }
+        />
+      </div>
+      <div className="ac-line ac-navconfig-row">
+        <div style={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
+          <strong className="ac-navconfig-title">抓码观察模式</strong>
+          {observeOnly && (
+            <small style={{ fontSize: 11, lineHeight: 1.2 }}>仅日志不点击</small>
+          )}
+        </div>
+        <span className="ac-space" />
+        <Toggle
+          active={observeOnly}
+          label="抓码观察模式"
+          disabled={navControls.isPending}
+          onToggle={() => navControls.mutate({ codePickerObserveOnly: !observeOnly })}
         />
       </div>
       <div className="ac-line ac-navconfig-row">
@@ -180,6 +197,8 @@ export function Context({ plugin }: { plugin: Plugin }) {
   const sl = status?.abyssSl;
   const nav = status?.abyssNav;
   const navState = normalizeNavState(nav?.state);
+  const codeTxState = normalizeNavState(nav?.codeTransactionState);
+  const codeTxActive = !!codeTxState && codeTxState !== "idle" && codeTxState !== "paused";
   const last = sl?.lastEvaluation;
   if (!online) return <small>等待游戏连接</small>;
   if (sl?.isNetherBattleActive && sl.activeMode)
@@ -191,12 +210,12 @@ export function Context({ plugin }: { plugin: Plugin }) {
     );
   if (nav && navState === "running")
     return (
-      <div className="ac-line ac-preview">
+      <div className="ac-line ac-preview" title={codeTxActive ? nav.codeTransactionState : undefined}>
         <i />
         <b>
           {nav.activeMode ? modes[nav.activeMode] + " · " : ""}
           {nav.floorLevel != null ? nav.floorLevel + " 层 · " : ""}
-          寻路中
+          {codeTxActive ? "抓码中" : "寻路中"}
         </b>
       </div>
     );
@@ -205,6 +224,17 @@ export function Context({ plugin }: { plugin: Plugin }) {
       <div className="ac-line ac-preview">
         <i />
         <b>等待自动 SL</b>
+      </div>
+    );
+  if (nav && codeTxActive)
+    return (
+      <div className="ac-line ac-preview" title={nav.codeTransactionState}>
+        <i />
+        <b>
+          {nav.activeMode ? modes[nav.activeMode] + " · " : ""}
+          {nav.floorLevel != null ? nav.floorLevel + " 层 · " : ""}
+          抓码中
+        </b>
       </div>
     );
   if (last?.mode)
@@ -225,7 +255,7 @@ export function Context({ plugin }: { plugin: Plugin }) {
 }
 
 export function RunNotice({ plugin }: { plugin: Plugin }) {
-  const { online, status, controls, navControls } = plugin;
+  const { online, status, controls, navControls, resumeCodePicker } = plugin;
   const sl = status?.abyssSl;
   const nav = status?.abyssNav;
   if (controls.error)
@@ -242,6 +272,13 @@ export function RunNotice({ plugin }: { plugin: Plugin }) {
         <button onClick={() => navControls.reset()}>关闭</button>
       </div>
     );
+  if (resumeCodePicker.error)
+    return (
+      <div role="alert" className="ac-alert">
+        {message(resumeCodePicker.error)}
+        <button onClick={() => resumeCodePicker.reset()}>关闭</button>
+      </div>
+    );
   if (!online || !sl) return null;
   if (sl.state !== "Idle" && sl.state !== "idle")
     return (
@@ -254,45 +291,98 @@ export function RunNotice({ plugin }: { plugin: Plugin }) {
     );
   if (nav) {
     const navState = normalizeNavState(nav.state);
+    const observeSummary =
+      nav.codePickerObserveOnly && nav.lastCodePickSummary ? (
+        <div
+          role="status"
+          className="ac-alert"
+          style={{
+            fontSize: 11,
+            color: "var(--soft)",
+            paddingBlock: 4,
+            borderTop: "1px solid var(--edge)",
+          }}
+        >
+          观察模式最近决策：{nav.lastCodePickSummary}
+        </div>
+      ) : null;
     if (isNavPausedState(navState))
       return (
         <div role="alert" className="ac-alert ac-alert-warn">
           自动寻路已暂停（{navStateLabel(nav.state)}）
           {nav.statusMessage ? "：" + nav.statusMessage : ""}
           {" · 可开关「自动寻路」重新启动"}
-          {nav.enabled ? (
-            <button disabled={navControls.isPending} onClick={() => navControls.mutate("pause")}>
-              暂停开关
-            </button>
-          ) : (
-            <button
-              disabled={navControls.isPending}
-              onClick={() => navControls.mutate({ enabled: true })}
-            >
-              重新开启
-            </button>
-          )}
+          <span
+            style={{
+              marginLeft: "auto",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              flexShrink: 0,
+            }}
+          >
+            {navState === "pausedneedcodepicker" && (
+              <button
+                style={{ marginLeft: 0 }}
+                disabled={resumeCodePicker.isPending}
+                onClick={() => resumeCodePicker.mutate()}
+              >
+                恢复抓码
+              </button>
+            )}
+            {nav.enabled ? (
+              <button
+                style={{ marginLeft: 0 }}
+                disabled={navControls.isPending}
+                onClick={() => navControls.mutate("pause")}
+              >
+                暂停开关
+              </button>
+            ) : (
+              <button
+                style={{ marginLeft: 0 }}
+                disabled={navControls.isPending}
+                onClick={() => navControls.mutate({ enabled: true })}
+              >
+                重新开启
+              </button>
+            )}
+          </span>
         </div>
       );
     if (navState === "yieldingtosl")
       return (
-        <div role="status" className="ac-alert">
-          {nav.statusMessage || "自动寻路已让位给自动 SL"}
-          <button disabled={navControls.isPending} onClick={() => navControls.mutate("pause")}>
-            暂停寻路
-          </button>
-        </div>
+        <>
+          <div role="status" className="ac-alert">
+            {nav.statusMessage || "自动寻路已让位给自动 SL"}
+            <button disabled={navControls.isPending} onClick={() => navControls.mutate("pause")}>
+              暂停寻路
+            </button>
+          </div>
+          {observeSummary}
+        </>
       );
     if (navState === "running")
       return (
-        <div role="status" className="ac-alert ac-alert-info">
-          {nav.floorLevel != null ? nav.floorLevel + " 层 · " : ""}
-          {nav.statusMessage || "自动寻路运行中"}
-          <button disabled={navControls.isPending} onClick={() => navControls.mutate("pause")}>
-            暂停寻路
-          </button>
+        <>
+          <div role="status" className="ac-alert ac-alert-info">
+            {nav.floorLevel != null ? nav.floorLevel + " 层 · " : ""}
+            {nav.statusMessage || "自动寻路运行中"}
+            <button disabled={navControls.isPending} onClick={() => navControls.mutate("pause")}>
+              暂停寻路
+            </button>
+          </div>
+          {observeSummary}
+        </>
+      );
+    if (sl.enabled && !status.loot.captureEnabled)
+      return (
+        <div role="alert" className="ac-alert">
+          掉落捕获已关闭，自动 SL 无法获取掉落。
         </div>
       );
+    if (observeSummary) return observeSummary;
+    return null;
   }
   if (sl.enabled && !status.loot.captureEnabled)
     return (

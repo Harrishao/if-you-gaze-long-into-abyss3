@@ -45,6 +45,41 @@ function formatRisk(value: number | null | undefined) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
+export function formatSignedDelta(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "?";
+  const rounded = Math.round(value);
+  return rounded >= 0 ? `+${rounded}` : String(rounded);
+}
+
+export interface ErosionModifierDisplay {
+  blueNetText: string;
+  hasBlue5: boolean;
+  deltaText: string | null;
+  summary: string;
+}
+
+export function formatErosionModifierSummary(
+  telemetry: Pick<
+    ApiTelemetry,
+    | "hasResolvedErosionModifiers"
+    | "blueNetCount"
+    | "hasBlue5ErosionSkill"
+    | "erosionRiseDelta"
+    | "erosionFallDelta"
+  >,
+): ErosionModifierDisplay | null {
+  if (!telemetry.hasResolvedErosionModifiers && telemetry.blueNetCount == null) return null;
+  const blueNetText = `蓝净值 ${telemetry.blueNetCount ?? "?"}`;
+  const hasBlue5 = telemetry.hasBlue5ErosionSkill === true;
+  const hasDeltas = telemetry.erosionRiseDelta != null || telemetry.erosionFallDelta != null;
+  const deltaText = hasDeltas
+    ? `修正 升${formatSignedDelta(telemetry.erosionRiseDelta)} 降${formatSignedDelta(telemetry.erosionFallDelta)}`
+    : null;
+  const summary =
+    blueNetText + (hasBlue5 ? " (蓝5)" : "") + (deltaText ? ` · ${deltaText}` : "");
+  return { blueNetText, hasBlue5, deltaText, summary };
+}
+
 function TelemetryStrip({ telemetry }: { telemetry: ApiTelemetry }) {
   const totalMembers = telemetry.partyMembers?.length || telemetry.aliveCount;
   const hpRange =
@@ -56,6 +91,7 @@ function TelemetryStrip({ telemetry }: { telemetry: ApiTelemetry }) {
         : formatPercent(telemetry.minAliveHpPercent);
   const boostText =
     telemetry.canNetherBoost === true ? "可用" : telemetry.canNetherBoost === false ? "已用" : "未知";
+  const erosionMod = formatErosionModifierSummary(telemetry);
   return (
     <div className="ac-telemetry" aria-label="深渊遥测">
       <span>
@@ -71,6 +107,32 @@ function TelemetryStrip({ telemetry }: { telemetry: ApiTelemetry }) {
         </b>
         {telemetry.isErosionAnomalous ? " 异常" : ""}
       </span>
+      {erosionMod && (
+        <span
+          className="ac-pill"
+          style={{
+            gap: 5,
+            background: "color-mix(in srgb, var(--key) 12%, transparent)",
+            border: "1px solid color-mix(in srgb, var(--key) 32%, transparent)",
+          }}
+          title={erosionMod.summary}
+        >
+          <span>
+            蓝净值 <b>{telemetry.blueNetCount ?? "?"}</b>
+          </span>
+          {erosionMod.hasBlue5 && (
+            <span className="ac-badge ac-badge-sl" style={{ paddingBlock: 0 }}>
+              蓝5
+            </span>
+          )}
+          {erosionMod.deltaText && (
+            <span>
+              · 修正 升<b>{formatSignedDelta(telemetry.erosionRiseDelta)}</b> 降
+              <b>{formatSignedDelta(telemetry.erosionFallDelta)}</b>
+            </span>
+          )}
+        </span>
+      )}
       <span>
         倍率 <b>{telemetry.effectiveMultiplier}x</b>
       </span>
