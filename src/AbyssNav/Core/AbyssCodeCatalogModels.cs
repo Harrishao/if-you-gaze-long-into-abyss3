@@ -48,6 +48,7 @@ public sealed class AbyssCodeEntryDto
     public int Power { get; set; }
     public string AssetId { get; set; } = string.Empty;
     public int MaxLevel { get; set; }
+    public int? RuntimeMaxLevel { get; set; }
     public List<AbyssCodeLevelEffectDto> LevelEffects { get; set; } = new();
     public AbyssCodeAbilityDetailDto? Ability { get; set; }
 }
@@ -78,6 +79,11 @@ public sealed class AbyssCodeAbilityDetailDto
     public List<AbyssCodeBuffParamDto> Buffs { get; set; } = new();
     public List<string> EffectTags { get; set; } = new();
     public string? ExtraDetail { get; set; }
+    public int? LinkedBuffTypeValue { get; set; }
+    public string? LinkedBuffTypeName { get; set; }
+    public float? ManaEnergy { get; set; }
+    public int? SkillChargePermille { get; set; }
+    public int? CrestGrantCount { get; set; }
 }
 
 public sealed class AbyssCodeScopeFilterDto
@@ -102,6 +108,10 @@ public sealed class AbyssCodeSituationDto
     public int? Count { get; set; }
     public int? ProbabilityPerMille { get; set; }
     public string Summary { get; set; } = string.Empty;
+    public bool? SpecifyBuffType { get; set; }
+    public int? BuffTypeValue { get; set; }
+    public string? BuffTypeName { get; set; }
+    public int? StackCount { get; set; }
 }
 
 public sealed class AbyssCodeBuffParamDto
@@ -112,6 +122,7 @@ public sealed class AbyssCodeBuffParamDto
     public int? FixedPermille { get; set; }
     public int? FixedValue { get; set; }
     public int? AbnormalPermille { get; set; }
+    public int? GrantStackCount { get; set; }
     public string? TargetFilterSummary { get; set; }
     public string? RangeSummary { get; set; }
 }

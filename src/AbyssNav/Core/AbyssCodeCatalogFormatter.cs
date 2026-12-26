@@ -336,12 +336,16 @@ public static class AbyssCodeCatalogFormatter
                 string situationText = c.Ability != null ? FormatSituations(c.Ability.Situations) : "-";
                 string effectText = c.Ability != null ? FormatAbilityEffectCompact(c.Ability) : "-";
 
+                string maxLvText = c.RuntimeMaxLevel.HasValue && c.RuntimeMaxLevel.Value != c.MaxLevel
+                    ? $"{c.MaxLevel} (rt:{c.RuntimeMaxLevel.Value})"
+                    : c.MaxLevel.ToString();
+
                 sb.Append("| ").Append(c.Id)
                   .Append(" | ").Append(EscapeCell(rarity))
                   .Append(" | ").Append(EscapeCell(codeType))
                   .Append(" | ").Append(EscapeCell(c.Name))
                   .Append(" | ").Append(c.Power)
-                  .Append(" | ").Append(c.MaxLevel)
+                  .Append(" | ").Append(maxLvText)
                   .Append(" | ").Append(EscapeCell(effectTypeText))
                   .Append(" | ").Append(EscapeCell(scopeText))
                   .Append(" | ").Append(EscapeCell(situationText))
@@ -432,6 +436,21 @@ public static class AbyssCodeCatalogFormatter
             {
                 detail.Add($"p={s.ProbabilityPerMille}‰");
             }
+            if (s.SpecifyBuffType == true)
+            {
+                string buffLabel = !string.IsNullOrWhiteSpace(s.BuffTypeName)
+                    ? s.BuffTypeName
+                    : (s.BuffTypeValue.HasValue ? s.BuffTypeValue.Value.ToString() : "?");
+                detail.Add($"buff={buffLabel}");
+            }
+            else if (s.SpecifyBuffType == false)
+            {
+                detail.Add("buff=any");
+            }
+            if (s.StackCount.HasValue && s.StackCount.Value > 0)
+            {
+                detail.Add($"stack={s.StackCount.Value}");
+            }
 
             parts.Add(detail.Count > 0 ? $"{s.TypeName}({string.Join(", ", detail)})" : s.TypeName);
         }
@@ -450,6 +469,28 @@ public static class AbyssCodeCatalogFormatter
         if (!string.IsNullOrWhiteSpace(ab.ExtraDetail))
         {
             parts.Add(ab.ExtraDetail);
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(ab.LinkedBuffTypeName) || ab.LinkedBuffTypeValue.HasValue)
+            {
+                string linked = !string.IsNullOrWhiteSpace(ab.LinkedBuffTypeName)
+                    ? ab.LinkedBuffTypeName
+                    : ab.LinkedBuffTypeValue!.Value.ToString();
+                parts.Add($"linkedBuff={linked}");
+            }
+            if (ab.ManaEnergy.HasValue)
+            {
+                parts.Add($"energy={ab.ManaEnergy.Value:0.##}");
+            }
+            if (ab.SkillChargePermille.HasValue)
+            {
+                parts.Add($"charge={ab.SkillChargePermille.Value}‰");
+            }
+            if (ab.CrestGrantCount.HasValue && (ab.Buffs == null || ab.Buffs.Count == 0))
+            {
+                parts.Add($"crestStack={ab.CrestGrantCount.Value}");
+            }
         }
 
         if (ab.Buffs != null && ab.Buffs.Count > 0)
@@ -472,6 +513,7 @@ public static class AbyssCodeCatalogFormatter
                 if (b.FixedPermille.HasValue) nums.Add($"fix={b.FixedPermille}‰");
                 if (b.FixedValue.HasValue) nums.Add($"val={b.FixedValue}");
                 if (b.AbnormalPermille.HasValue) nums.Add($"abn={b.AbnormalPermille}‰");
+                if (b.GrantStackCount.HasValue) nums.Add($"stack={b.GrantStackCount.Value}");
                 if (!string.IsNullOrWhiteSpace(b.RangeSummary)) nums.Add($"range=[{b.RangeSummary}]");
                 if (!string.IsNullOrWhiteSpace(b.TargetFilterSummary)) nums.Add($"filter={b.TargetFilterSummary}");
 

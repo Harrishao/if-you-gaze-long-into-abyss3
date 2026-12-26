@@ -198,4 +198,142 @@ public class AbyssCodeCatalogFormatterTests
         int idx10028 = md.IndexOf("| 10028 |", idxNether1, StringComparison.Ordinal);
         Assert.True(idx10001 >= 0 && idx10028 > idx10001);
     }
+
+    [Fact]
+    public void FormatMarkdown_StructuredSituationRuntimeMaxLevelAndNumericFallbacks_RenderCorrectly()
+    {
+        var snap = new AbyssCodeCatalogSnapshot
+        {
+            Available = true,
+            TotalCodes = 4,
+            AbilityResolvedCount = 4,
+            Codes = new List<AbyssCodeEntryDto>
+            {
+                new()
+                {
+                    Id = 120001,
+                    NetherId = 2,
+                    ModeKey = "nether2",
+                    Category = 1,
+                    CodeType = 1,
+                    Rarity = 1,
+                    Name = "点火驱动",
+                    EffectType = 1,
+                    MaxLevel = 5,
+                    RuntimeMaxLevel = 4,
+                    Ability = new AbyssCodeAbilityDetailDto
+                    {
+                        ScopeType = "AbilityScopePlayerSide",
+                        Situations = new List<AbyssCodeSituationDto>
+                        {
+                            new()
+                            {
+                                TypeName = "BattleSituationReceiveBuff",
+                                SpecifyBuffType = true,
+                                BuffTypeValue = 10000001,
+                                BuffTypeName = "CrestPassion",
+                                StackCount = 1
+                            },
+                            new()
+                            {
+                                TypeName = "BattleSituationSpendBuff",
+                                SpecifyBuffType = false,
+                                BuffTypeValue = 10000001,
+                                BuffTypeName = "CrestPassion"
+                            }
+                        },
+                        EffectClass = "AbilityEffectParameterBuff",
+                        Buffs = new List<AbyssCodeBuffParamDto>
+                        {
+                            new()
+                            {
+                                BuffTypeValue = 10000001,
+                                BuffTypeName = "CrestPassion",
+                                GrantStackCount = 2
+                            }
+                        }
+                    }
+                },
+                new()
+                {
+                    Id = 120014,
+                    NetherId = 2,
+                    ModeKey = "nether2",
+                    Category = 1,
+                    CodeType = 1,
+                    Rarity = 2,
+                    Name = "烈焰之刃・改",
+                    EffectType = 1,
+                    MaxLevel = 3,
+                    RuntimeMaxLevel = 3,
+                    Ability = new AbyssCodeAbilityDetailDto
+                    {
+                        ScopeType = "AbilityScopePlayerSide",
+                        EffectClass = "AbilityEffectStackLinkedBuff",
+                        ExtraDetail = null,
+                        LinkedBuffTypeValue = 10000001,
+                        LinkedBuffTypeName = "CrestPassion"
+                    }
+                },
+                new()
+                {
+                    Id = 30022,
+                    NetherId = 1,
+                    ModeKey = "nether1",
+                    Category = 3,
+                    CodeType = 1,
+                    Rarity = 3,
+                    Name = "法力创世・真",
+                    EffectType = 1,
+                    MaxLevel = 2,
+                    RuntimeMaxLevel = null,
+                    Ability = new AbyssCodeAbilityDetailDto
+                    {
+                        ScopeType = "AbilityScopePlayerSide",
+                        EffectClass = "AbilityEffectChargeMana",
+                        ExtraDetail = null,
+                        ManaEnergy = 4f
+                    }
+                },
+                new()
+                {
+                    Id = 130016,
+                    NetherId = 2,
+                    ModeKey = "nether2",
+                    Category = 3,
+                    CodeType = 1,
+                    Rarity = 2,
+                    Name = "纯净触发・改",
+                    EffectType = 1,
+                    MaxLevel = 5,
+                    Ability = new AbyssCodeAbilityDetailDto
+                    {
+                        ScopeType = "AbilityScopePlayerSide",
+                        EffectClass = "AbilityEffectSkillCharge",
+                        ExtraDetail = null,
+                        SkillChargePermille = 30
+                    }
+                }
+            }
+        };
+
+        string md = AbyssCodeCatalogFormatter.FormatMarkdown(snap);
+
+        // RuntimeMaxLevel rendered only when different from MaxLevel
+        Assert.Contains("| 5 (rt:4) |", md);
+        Assert.Contains("| 3 |", md);
+        Assert.DoesNotContain("rt:3", md);
+
+        // Situations respect SpecifyBuffType
+        Assert.Contains("BattleSituationReceiveBuff(buff=CrestPassion, stack=1)", md);
+        Assert.Contains("BattleSituationSpendBuff(buff=any)", md);
+
+        // Buff GrantStackCount
+        Assert.Contains("CrestPassion(stack=2)", md);
+
+        // Structured fallbacks when ExtraDetail is null
+        Assert.Contains("linkedBuff=CrestPassion", md);
+        Assert.Contains("energy=4", md);
+        Assert.Contains("charge=30‰", md);
+    }
 }

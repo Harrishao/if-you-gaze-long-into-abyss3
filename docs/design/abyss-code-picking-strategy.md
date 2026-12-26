@@ -625,14 +625,17 @@ flowchart TD
 
 ## 9. 分阶段实施路线图与验收标准
 
-### Phase 0：只读实机观测前置（在自动执行前补齐事实）
-- 补全 `AbyssCodeCatalogReader` 的 T5 结构化字段（`SpecifyBuffType`、`BuffTypeValue`、`BuffTypeName`、`StackCount`、`LinkedBuffTypeValue`、`ManaEnergy`、`SkillChargePermille`、`CrestGrantCount`）并重导 `abyss-codes-dump.json`。
-- 增加轻量只读观测日志（不点击任何按钮），采集并确认以下 5 项运行时真相：
-  1. **`nether1` 重复获取同代码**：记录前后 `Amount`、`NetherCodeLevel`、持有条目数与 `AbyssCodeCurrentInfoViewModel.Current / Max`。
-  2. **`nether2` R/SR/SSR 运行时等级上限**：记录 `GetNetherCodeMaxLevel`、`GetNetherCodeGrantPreviewLevel` 与 `CanLevelUpNetherCode`。
-  3. **分类收益计算规则**：同步打印 `CreateBenefitLevelSumByCategoryFromPossessedCodes` 字典原值、`GetExclusiveBenefitLevelRaw`、`GetExclusiveBenefitLevel` 及多等级蓝卡/获取 `Happening` 前后的变化。
-  4. **蓝 5 + `30024` 叠加对照（修正无效的 `+5` 战斗测试）**：因基础战斗侵蚀仅 `+5` 时 `max(0, 5-5)` 与 `max(0, 5-10)` 均为 `0`，**必须改用高侵蚀下的净化回复（`-35` vs `-40`）或增幅 `> 5` 的事件**做四组对照（无修正 / 仅 `30024` / 仅蓝 5 / 两者兼有）。
-  5. **`nether2` `140024` 真实方向**：观察各可达等级下，侵蚀 `< 100` 与 `>= 100` 时的实际侵蚀变化方向。
+### Phase 0：只读实机观测前置（务实拆分：必做 + 可跳过）
+- **必做（零随机性，可直接完成）**：
+  1. 补全 `AbyssCodeCatalogReader` 的 T5 结构化字段（`SpecifyBuffType`、`BuffTypeValue`、`BuffTypeName`、`StackCount`、`LinkedBuffTypeValue`、`ManaEnergy`、`SkillChargePermille`、`CrestGrantCount`）与 `RuntimeMaxLevel`（调用 `NetherUtility.GetNetherCodeMaxLevel`），开机自动重导全量 206 条 `abyss-codes-dump.json`。
+  2. 接入轻量被动去重只读日志 `AbyssCodeObserver`（零干预，正常游玩时自动采样持有/分类收益与选卡弹窗状态，不要求刻意刷局）。
+- **可跳过 / 随缘被动观测（高随机性，不阻塞进入 Phase 1/2）**：
+  - `nether1` 重复获取同代码后的 `Amount`、`NetherCodeLevel`、持有条目数与 `Current / Max`；
+  - `nether2` R/SR/SSR 运行时 `GetNetherCodeMaxLevel`、`GetNetherCodeGrantPreviewLevel` 与 `CanLevelUpNetherCode`；
+  - 分类收益规则（`CreateBenefitLevelSumByCategoryFromPossessedCodes` 字典原值、`GetExclusiveBenefitLevelRaw`、`GetExclusiveBenefitLevel` 及多等级蓝卡/`Happening` 变化）；
+  - 蓝 5 + `30024` 四组高侵蚀净化对照（`-35` vs `-40`；若未来主动验证，仍不可使用仅 `+5` 的战斗）；
+  - `nether2` `140024` 各可达等级在侵蚀 `< 100` 与 `>= 100` 时的真实方向。
+  - 上述项在日常游玩遇到时由 `AbyssCodeObserver` 自动记录；运行时代码防御性直接调用游戏 `NetherUtility` 接口。
 
 ### Phase 1：纯 C# 核心层、事务状态机与寻路侵蚀联动（强制 TDD）
 - 实现 §5.2 列出的全部纯 C# 核心模块与 `AbyssRoutePlanner` 4 处侵蚀联动改造。
@@ -664,14 +667,16 @@ flowchart TD
 
 ### Phase 3：Tauri 前端与实机验收清单
 - 实现 `tauri-console` 代码策略面板，通过 Vitest 与 Vite 构建。
-- **10 项实机验收清单**：
-  1. **`AbyssCodeSelectPopup` 两步选卡与 `AppButton` 节流**：确认真实按钮路径 `_abyssCodeDetailView._thumbnail._button` 选中后 `IsSelected == true`，且领取按钮在 500ms 节流与 `_touchGuardRoot` 解除后稳定生效。
-  2. **重随动画时间线与防重入**：记录点击 `_rerollButton` 后 `_touchGuardRoot`、`RemainingReroll` 与 `_selectableMNetherCodeIds` 刷新时机，确认连续重随无误领旧卡。
-  3. **`AbyssCodeListPopup` 页签同步**：跨分类切换页签时，验证 `popup.CurrentIndex` 与 `popup._tabGroupView.CurrentIndex` 同步更新后再点击缩略图。
-  4. **替换二次确认 ID 双核验**：确认 `AbyssCodeReplacePopupController._beforeMNetherCodeId` 与 `_afterMNetherCodeId` 严格匹配计划后再确认。
-  5. **直接授予 / 溢出替换入口**：触发无前置 `CodeSelectPopup` 的 `AbyssCodeListPopup(Replace)`，验证独立重算并完成替换。
-  6. **无领取结果窗完成路径**：确认 `showAbyssCodeReceivedPopup == false` 时状态机可凭持有变更正常收尾并推进。
-  7. **`Nether2` 强制 `Happening` 与 `_allowHappeningAsReplaceSource`**：确认权限状态准确识别，并验证允许删负面时优先清除负面码、不允许删时绝不选中负面码。
-  8. **未知 / `Normal` / `Change` 弹窗防穿透**：在 `CodeSelectPopup` 之上打开 `AbyssCodeListPopup(Normal)` 或 `AbyssCodeBuffListPopup`，验证不会穿透点击背后的选卡窗口。
-  9. **`Nether2` 独立自动抓码**：确认 `profiles.nether2.enabled == true` 时自动选卡/升级/替换正常工作，且地图自动寻路仍维持 `PausedUnsupportedMode`。
-  10. **蓝 5 + `30024` 净化叠加与缓存刷新**：在高侵蚀净化（`-35` vs `-40`）场景确认实际侵蚀减少值，并验证替换掉 `30024` 后地图路线立即重新规划。
+- **实机验收清单（按复现成本拆分）**：
+  - **核心必验（5 项，低随机性、易复现）**：
+    1. **`AbyssCodeSelectPopup` 两步选卡与 `AppButton` 节流**：确认真实按钮路径 `_abyssCodeDetailView._thumbnail._button` 选中后 `IsSelected == true`，且领取按钮在 500ms 节流与 `_touchGuardRoot` 解除后稳定生效。
+    2. **重随一次时间线与防重入**：记录点击 `_rerollButton` 后 `_touchGuardRoot`、`RemainingReroll` 与 `_selectableMNetherCodeIds` 刷新时机，确认重随过程无误领旧卡。
+    3. **满槽替换页签同步与二次确认 ID 双核验**：跨分类切换页签时验证 `popup.CurrentIndex` 与 `popup._tabGroupView.CurrentIndex` 同步更新后再点击缩略图，并确认 `AbyssCodeReplacePopupController._beforeMNetherCodeId` 与 `_afterMNetherCodeId` 严格匹配计划。
+    4. **未知 / `Normal` / `Change` 弹窗防穿透**：在 `CodeSelectPopup` 之上打开 `AbyssCodeListPopup(Normal)` 或 `AbyssCodeBuffListPopup`，验证不会穿透点击背后的选卡窗口。
+    5. **`Nether2` 独立自动抓码**：确认 `profiles.nether2.enabled == true` 时自动选卡/升级/替换正常工作，且地图自动寻路仍维持 `PausedUnsupportedMode`。
+  - **可选 / 随缘观测（5 项，高随机性，允许跳过）**：
+    6. **直接授予 / 溢出替换入口**：遇到无前置 `CodeSelectPopup` 的 `AbyssCodeListPopup(Replace)` 时，验证独立重算并完成替换。
+    7. **无领取结果窗完成路径**：遇到 `showAbyssCodeReceivedPopup == false` 时，确认状态机可凭持有变更正常收尾并推进。
+    8. **`Nether2` 强制 `Happening` 与 `_allowHappeningAsReplaceSource`**：遇到时确认权限状态准确识别，允许删负面时优先清除负面码、不允许删时绝不选中负面码。
+    9. **蓝 5 + `30024` 净化叠加与缓存刷新**：遇到高侵蚀净化（`-35` vs `-40`）场景时核对实际侵蚀减少值，并确认替换掉 `30024` 后地图路线立即重新规划。
+    10. **`140024` 满级实测**：遇到时确认实际等级上限与侵蚀变化方向。

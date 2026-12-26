@@ -217,6 +217,7 @@ public static class AbyssCodeCatalogReader
                     Power = row.power,
                     AssetId = row.asset_id ?? string.Empty,
                     MaxLevel = maxLevel,
+                    RuntimeMaxLevel = SafeGetRuntimeMaxLevel(row.id),
                     LevelEffects = levelEffects,
                     Ability = ability
                 });
@@ -690,6 +691,47 @@ public static class AbyssCodeCatalogReader
             return dto;
         }
 
+        BattleSituationReceiveBuff? receiveBuff = sit.TryCast<BattleSituationReceiveBuff>();
+        if (receiveBuff != null)
+        {
+            dto.SpecifyBuffType = receiveBuff._specifyBuffType;
+            if (receiveBuff._specifyBuffType)
+            {
+                BuffType bt = receiveBuff._buffType;
+                dto.BuffTypeValue = (int)bt;
+                dto.BuffTypeName = FormatBuffTypeName(bt);
+            }
+            dto.StackCount = receiveBuff._stackCount;
+            return dto;
+        }
+
+        BattleSituationSpendBuff? spendBuff = sit.TryCast<BattleSituationSpendBuff>();
+        if (spendBuff != null)
+        {
+            dto.SpecifyBuffType = spendBuff._specifyBuffType;
+            if (spendBuff._specifyBuffType)
+            {
+                BuffType bt = spendBuff._buffType;
+                dto.BuffTypeValue = (int)bt;
+                dto.BuffTypeName = FormatBuffTypeName(bt);
+            }
+            return dto;
+        }
+
+        BattleSituationActivateForceChainAssignedOnlyOnStart? fcAssigned = sit.TryCast<BattleSituationActivateForceChainAssignedOnlyOnStart>();
+        if (fcAssigned != null)
+        {
+            dto.SpecifyBuffType = fcAssigned._specifyBuffType;
+            if (fcAssigned._specifyBuffType)
+            {
+                BuffType bt = fcAssigned._buffType;
+                dto.BuffTypeValue = (int)bt;
+                dto.BuffTypeName = FormatBuffTypeName(bt);
+            }
+            dto.StackCount = fcAssigned._stackCount;
+            return dto;
+        }
+
         return dto;
     }
 
@@ -702,6 +744,7 @@ public static class AbyssCodeCatalogReader
         if (paramBuff != null)
         {
             ExtractBuffList(paramBuff.Buffs, detail.Buffs);
+            PopulateCrestGrantCount(detail);
             return;
         }
 
@@ -709,6 +752,7 @@ public static class AbyssCodeCatalogReader
         if (passiveBuff != null)
         {
             ExtractBuffList(passiveBuff.Buffs, detail.Buffs);
+            PopulateCrestGrantCount(detail);
             return;
         }
 
@@ -751,7 +795,10 @@ public static class AbyssCodeCatalogReader
         AbilityEffectStackLinkedBuff? stackLinked = effect.TryCast<AbilityEffectStackLinkedBuff>();
         if (stackLinked != null)
         {
-            detail.ExtraDetail = $"linkedBuff={stackLinked.LinkedBuffType}";
+            BuffType linked = stackLinked.LinkedBuffType;
+            detail.LinkedBuffTypeValue = (int)linked;
+            detail.LinkedBuffTypeName = FormatBuffTypeName(linked);
+            detail.ExtraDetail = $"linkedBuff={linked}";
             ExtractBuffList(stackLinked.Buffs, detail.Buffs);
             return;
         }
@@ -759,7 +806,10 @@ public static class AbyssCodeCatalogReader
         AbilityEffectStackSumLinkedBuff? stackSumLinked = effect.TryCast<AbilityEffectStackSumLinkedBuff>();
         if (stackSumLinked != null)
         {
-            detail.ExtraDetail = $"linkedBuff={stackSumLinked.LinkedBuffType}, ref={stackSumLinked.StackSumReferenceTarget}, step={stackSumLinked.StacksPerStep}";
+            BuffType linked = stackSumLinked.LinkedBuffType;
+            detail.LinkedBuffTypeValue = (int)linked;
+            detail.LinkedBuffTypeName = FormatBuffTypeName(linked);
+            detail.ExtraDetail = $"linkedBuff={linked}, ref={stackSumLinked.StackSumReferenceTarget}, step={stackSumLinked.StacksPerStep}";
             ExtractBuffList(stackSumLinked.Buffs, detail.Buffs);
             return;
         }
@@ -802,6 +852,7 @@ public static class AbyssCodeCatalogReader
         AbilityEffectChargeMana? chargeMana = effect.TryCast<AbilityEffectChargeMana>();
         if (chargeMana != null)
         {
+            detail.ManaEnergy = chargeMana.Energy;
             detail.ExtraDetail = $"energy={chargeMana.Energy:0.##}";
             return;
         }
@@ -809,6 +860,7 @@ public static class AbyssCodeCatalogReader
         AbilityEffectSkillCharge? skillCharge = effect.TryCast<AbilityEffectSkillCharge>();
         if (skillCharge != null)
         {
+            detail.SkillChargePermille = skillCharge.ChargePermille;
             detail.ExtraDetail = $"charge={skillCharge.ChargePermille}‰";
             return;
         }
@@ -949,6 +1001,19 @@ public static class AbyssCodeCatalogReader
 
         try
         {
+            CrestBuffParameterReferenceBase? crestRef = buff.parameterReference?.TryCast<CrestBuffParameterReferenceBase>();
+            if (crestRef != null)
+            {
+                dto.GrantStackCount = crestRef.grantStackCount;
+            }
+        }
+        catch
+        {
+            // Ignore non-crest parameter reference.
+        }
+
+        try
+        {
             BuffTargetFilter? filter = buff.BuffTargetFilter;
             if (filter != null)
             {
@@ -962,6 +1027,36 @@ public static class AbyssCodeCatalogReader
 
         return dto;
     }
+
+    private static void PopulateCrestGrantCount(AbyssCodeAbilityDetailDto detail)
+    {
+        for (int i = 0; i < detail.Buffs.Count; i++)
+        {
+            AbyssCodeBuffParamDto b = detail.Buffs[i];
+            if (b.GrantStackCount.HasValue &&
+                (b.BuffTypeValue == (int)BuffType.CrestPassion || b.BuffTypeValue == (int)BuffType.CrestImpact))
+            {
+                detail.CrestGrantCount = b.GrantStackCount.Value;
+                return;
+            }
+        }
+    }
+
+    private static int? SafeGetRuntimeMaxLevel(long codeId)
+    {
+        try
+        {
+            int lv = NetherUtility.GetNetherCodeMaxLevel(codeId);
+            return lv > 0 ? lv : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string FormatBuffTypeName(BuffType bt) =>
+        Enum.IsDefined(typeof(BuffType), bt) ? bt.ToString() : string.Empty;
 
     private static string? SummarizeTargetFilter(BuffTargetFilter filter)
     {

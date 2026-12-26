@@ -385,6 +385,15 @@ public static class AbyssStateAndMapReader
         snapshot.HasErosionReduceCode30024 = SafeHasCode(netherDataStore, 30024L);
         snapshot.HasErosionEnhanceCode40024 = SafeHasCode(netherDataStore, 40024L);
 
+        try
+        {
+            AbyssCodeObserver.ObserveInventoryAndCategoryBenefits(netherType, netherDataStore);
+        }
+        catch
+        {
+            // Passive observer failure must not affect telemetry.
+        }
+
         return snapshot;
     }
 
@@ -1132,6 +1141,15 @@ public static class AbyssStateAndMapReader
     {
         var summaries = new List<string>();
         count = 0;
+        try
+        {
+            AbyssCodeObserver.ObserveCodeSelectPopup(ctrl, popup);
+        }
+        catch
+        {
+            // Passive observer failure must not affect popup snapshots.
+        }
+
         try
         {
             var detailVms = ctrl._model?.DetailViewModels;
