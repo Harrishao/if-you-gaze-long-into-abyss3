@@ -112,12 +112,28 @@ public sealed class PluginApiBackend : IApiBackend
         bool? enableSmartTripleTicket,
         int? targetFloorLimit,
         bool clearTargetFloorLimit) =>
+        UpdateAbyssNavSettings(
+            enabled,
+            tripleTicketStartFloor,
+            enableSmartTripleTicket,
+            targetFloorLimit,
+            clearTargetFloorLimit,
+            codePickerObserveOnly: null);
+
+    public AbyssNavStatusSnapshot UpdateAbyssNavSettings(
+        bool? enabled,
+        int? tripleTicketStartFloor,
+        bool? enableSmartTripleTicket,
+        int? targetFloorLimit,
+        bool clearTargetFloorLimit,
+        bool? codePickerObserveOnly) =>
         AbyssNavRuntimeHost.UpdateSettings(
             enabled,
             tripleTicketStartFloor,
             enableSmartTripleTicket,
             targetFloorLimit,
-            clearTargetFloorLimit);
+            clearTargetFloorLimit,
+            codePickerObserveOnly);
 
     public AbyssNavStatusSnapshot PauseAbyssNav(string? reason) =>
         AbyssNavRuntimeHost.Pause(string.IsNullOrWhiteSpace(reason) ? "通过 API 暂停自动寻路" : reason.Trim());
@@ -125,6 +141,72 @@ public sealed class PluginApiBackend : IApiBackend
     public AbyssMapSnapshot GetAbyssNavMap(AbyssMode? mode) => AbyssNavRuntimeHost.GetMapSnapshot(mode);
 
     public AbyssCodeCatalogSnapshot GetAbyssCodeCatalog(bool exportToDisk) => AbyssNavRuntimeHost.GetCodeCatalogSnapshot(exportToDisk);
+
+    public AbyssCodePolicyDocument GetAbyssCodePolicy() => AbyssNavRuntimeHost.GetCodePolicyDocument();
+
+    public bool SaveAbyssCodePolicy(
+        AbyssCodePolicyDocument document,
+        out AbyssCodePolicyDocument? saved,
+        out List<string> errors,
+        out List<string> warnings) =>
+        AbyssNavRuntimeHost.SaveCodePolicyDocument(document, out saved, out errors, out warnings);
+
+    public AbyssCodePolicyProfile GetAbyssCodePolicyProfile(AbyssMode mode) =>
+        AbyssNavRuntimeHost.GetCodePolicyProfile(mode);
+
+    public bool UpdateAbyssCodePolicyProfile(
+        AbyssMode mode,
+        AbyssCodePolicyProfile profile,
+        out AbyssCodePolicyProfile? saved,
+        out List<string> errors,
+        out List<string> warnings) =>
+        AbyssNavRuntimeHost.UpdateCodePolicyProfile(mode, profile, out saved, out errors, out warnings);
+
+    public bool CopyAbyssCodePolicy(
+        AbyssMode sourceMode,
+        AbyssMode targetMode,
+        bool clearLists,
+        out AbyssCodePolicyDocument? savedDoc,
+        out List<string> errors,
+        out List<string> warnings) =>
+        AbyssNavRuntimeHost.CopyCodePolicy(sourceMode, targetMode, clearLists, out savedDoc, out errors, out warnings);
+
+    public List<AbyssCodePolicyPreset> ListAbyssCodePresets() => AbyssNavRuntimeHost.ListCodePresets();
+
+    public bool CreateAbyssCodePreset(
+        AbyssCodePolicyPreset preset,
+        out AbyssCodePolicyPreset? created,
+        out List<string> errors,
+        out List<string> warnings) =>
+        AbyssNavRuntimeHost.CreateCodePreset(preset, out created, out errors, out warnings);
+
+    public bool UpdateAbyssCodePreset(
+        string presetId,
+        AbyssCodePolicyPreset preset,
+        out AbyssCodePolicyPreset? saved,
+        out List<string> errors,
+        out List<string> warnings,
+        out bool notFound) =>
+        AbyssNavRuntimeHost.UpdateCodePreset(presetId, preset, out saved, out errors, out warnings, out notFound);
+
+    public bool DeleteAbyssCodePreset(string presetId) => AbyssNavRuntimeHost.DeleteCodePreset(presetId);
+
+    public bool ApplyAbyssCodePreset(
+        string presetId,
+        AbyssMode targetMode,
+        bool clearLists,
+        out AbyssCodePolicyProfile? applied,
+        out List<string> errors,
+        out List<string> warnings,
+        out bool notFound) =>
+        AbyssNavRuntimeHost.ApplyCodePreset(presetId, targetMode, clearLists, out applied, out errors, out warnings, out notFound);
+
+    public AbyssNavStatusSnapshot ResumeAbyssCodePicker() => AbyssNavRuntimeHost.ResumeCodePicker();
+
+    public AbyssCodeEvaluationResult? EvaluateAbyssCodePreview(
+        CodeEvaluatePreviewRequest request,
+        out List<string> errors) =>
+        AbyssNavRuntimeHost.EvaluateCodePreview(request, out errors);
 
     public AbyssSlRulesDocument GetRulesDocument() => AbyssSlRuntimeHost.GetRulesDocument();
 

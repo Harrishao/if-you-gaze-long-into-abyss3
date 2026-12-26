@@ -272,90 +272,51 @@ public interface IApiBackend
         bool? enableSmartTripleTicket,
         int? targetFloorLimit,
         bool clearTargetFloorLimit);
-    // TEMPORARY Wave 1 default interface implementations so unchanged PluginApiBackend compiles;
-    // Wave 2 runtime-host implements all of these directly and removes the defaults.
     AbyssNavStatusSnapshot UpdateAbyssNavSettings(
         bool? enabled,
         int? tripleTicketStartFloor,
         bool? enableSmartTripleTicket,
         int? targetFloorLimit,
         bool clearTargetFloorLimit,
-        bool? codePickerObserveOnly) =>
-        UpdateAbyssNavSettings(
-            enabled,
-            tripleTicketStartFloor,
-            enableSmartTripleTicket,
-            targetFloorLimit,
-            clearTargetFloorLimit);
+        bool? codePickerObserveOnly);
     AbyssNavStatusSnapshot PauseAbyssNav(string? reason);
     AbyssMapSnapshot GetAbyssNavMap(AbyssMode? mode);
     AbyssCodeCatalogSnapshot GetAbyssCodeCatalog(bool exportToDisk);
 
-    AbyssCodePolicyDocument GetAbyssCodePolicy() => throw new NotImplementedException();
+    AbyssCodePolicyDocument GetAbyssCodePolicy();
     bool SaveAbyssCodePolicy(
         AbyssCodePolicyDocument document,
         out AbyssCodePolicyDocument? saved,
         out List<string> errors,
-        out List<string> warnings)
-    {
-        saved = null;
-        errors = new List<string> { "Not implemented." };
-        warnings = new List<string>();
-        return false;
-    }
-    AbyssCodePolicyProfile GetAbyssCodePolicyProfile(AbyssMode mode) => throw new NotImplementedException();
+        out List<string> warnings);
+    AbyssCodePolicyProfile GetAbyssCodePolicyProfile(AbyssMode mode);
     bool UpdateAbyssCodePolicyProfile(
         AbyssMode mode,
         AbyssCodePolicyProfile profile,
         out AbyssCodePolicyProfile? saved,
         out List<string> errors,
-        out List<string> warnings)
-    {
-        saved = null;
-        errors = new List<string> { "Not implemented." };
-        warnings = new List<string>();
-        return false;
-    }
+        out List<string> warnings);
     bool CopyAbyssCodePolicy(
         AbyssMode sourceMode,
         AbyssMode targetMode,
         bool clearLists,
         out AbyssCodePolicyDocument? savedDoc,
         out List<string> errors,
-        out List<string> warnings)
-    {
-        savedDoc = null;
-        errors = new List<string> { "Not implemented." };
-        warnings = new List<string>();
-        return false;
-    }
-    List<AbyssCodePolicyPreset> ListAbyssCodePresets() => throw new NotImplementedException();
+        out List<string> warnings);
+    List<AbyssCodePolicyPreset> ListAbyssCodePresets();
     bool CreateAbyssCodePreset(
         AbyssCodePolicyPreset preset,
         out AbyssCodePolicyPreset? created,
         out List<string> errors,
-        out List<string> warnings)
-    {
-        created = null;
-        errors = new List<string> { "Not implemented." };
-        warnings = new List<string>();
-        return false;
-    }
+        out List<string> warnings);
     bool UpdateAbyssCodePreset(
         string presetId,
         AbyssCodePolicyPreset preset,
         out AbyssCodePolicyPreset? saved,
         out List<string> errors,
         out List<string> warnings,
-        out bool notFound)
-    {
-        saved = null;
-        errors = new List<string> { "Not implemented." };
-        warnings = new List<string>();
-        notFound = false;
-        return false;
-    }
-    bool DeleteAbyssCodePreset(string presetId) => throw new NotImplementedException();
+        out bool notFound);
+    bool DeleteAbyssCodePreset(string presetId);
     bool ApplyAbyssCodePreset(
         string presetId,
         AbyssMode targetMode,
@@ -363,22 +324,11 @@ public interface IApiBackend
         out AbyssCodePolicyProfile? applied,
         out List<string> errors,
         out List<string> warnings,
-        out bool notFound)
-    {
-        applied = null;
-        errors = new List<string> { "Not implemented." };
-        warnings = new List<string>();
-        notFound = false;
-        return false;
-    }
-    AbyssNavStatusSnapshot ResumeAbyssCodePicker() => throw new NotImplementedException();
+        out bool notFound);
+    AbyssNavStatusSnapshot ResumeAbyssCodePicker();
     AbyssCodeEvaluationResult? EvaluateAbyssCodePreview(
         CodeEvaluatePreviewRequest request,
-        out List<string> errors)
-    {
-        errors = new List<string> { "Not implemented." };
-        return null;
-    }
+        out List<string> errors);
 
     AbyssSlRulesDocument GetRulesDocument();
     bool ReplaceRules(AbyssMode mode, IReadOnlyList<SlRule> rules, out List<string> errors);
