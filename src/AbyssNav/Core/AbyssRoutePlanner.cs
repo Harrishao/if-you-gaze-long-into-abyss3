@@ -177,9 +177,7 @@ public static class AbyssRoutePlanner
             return Infeasible(snapshot.Mode, available: true, "无法定位当前所在节点", multiplier);
         }
 
-        (int riseDelta, int fallDelta) = AbyssNavHelpers.ComputeErosionDeltas(
-            telemetry.HasErosionReduceCode30024,
-            telemetry.HasErosionEnhanceCode40024);
+        (int riseDelta, int fallDelta) = AbyssNavHelpers.ResolveErosionDeltas(telemetry);
 
         var ctx = new SearchContext
         {
@@ -277,9 +275,7 @@ public static class AbyssRoutePlanner
             return null;
         }
 
-        (_, int fallDelta) = AbyssNavHelpers.ComputeErosionDeltas(
-            telemetry!.HasErosionReduceCode30024,
-            telemetry.HasErosionEnhanceCode40024);
+        (_, int fallDelta) = AbyssNavHelpers.ResolveErosionDeltas(telemetry);
         int cleanseReduction = Math.Max(0, BaseRecoveryCleanseReduction + fallDelta);
 
         var restHps = (double[])hps.Clone();
@@ -311,11 +307,9 @@ public static class AbyssRoutePlanner
             return null;
         }
 
-        (int riseDelta, int fallDelta) = AbyssNavHelpers.ComputeErosionDeltas(
-            telemetry!.HasErosionReduceCode30024,
-            telemetry.HasErosionEnhanceCode40024);
+        (int riseDelta, int fallDelta) = AbyssNavHelpers.ResolveErosionDeltas(telemetry);
         int battleGain = Math.Max(0, BaseBattleErosionGain + riseDelta);
-        int? gold = telemetry.NetherGold;
+        int? gold = telemetry!.NetherGold;
         int keys = Math.Max(0, telemetry.TreasureKey ?? 0);
 
         AbyssEventOptionSnapshot? bestBattle = null;
@@ -388,11 +382,9 @@ public static class AbyssRoutePlanner
             return null;
         }
 
-        (int riseDelta, int fallDelta) = AbyssNavHelpers.ComputeErosionDeltas(
-            telemetry!.HasErosionReduceCode30024,
-            telemetry.HasErosionEnhanceCode40024);
+        (int riseDelta, int fallDelta) = AbyssNavHelpers.ResolveErosionDeltas(telemetry);
         int battleGain = Math.Max(0, BaseBattleErosionGain + riseDelta);
-        int? gold = telemetry.NetherGold;
+        int? gold = telemetry!.NetherGold;
         int keys = Math.Max(0, telemetry.TreasureKey ?? 0);
 
         AbyssEventOptionSnapshot? bestKey = null;

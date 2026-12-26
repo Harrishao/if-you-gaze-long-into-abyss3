@@ -47,7 +47,12 @@ public enum AbyssNavPopupKind
     BoostConfirmPopup,
     CodeReceivedPopup,
     HintBoxPopup,
-    ContentAcquiredPopup
+    ContentAcquiredPopup,
+    CodeReplaceListPopup,
+    CodeReplacePopup,
+    CodeReplaceCompletePopup,
+    CodeLevelUpPopup,
+    UnknownBlockingPopup
 }
 
 public enum AbyssNavCommandKind
@@ -65,7 +70,25 @@ public enum AbyssNavCommandKind
     ConfirmContinue,
     CancelContinue,
     ConfirmBoost,
-    DismissPopup
+    DismissPopup,
+    ConfirmCodeReceive,
+    RerollCodeOptions,
+    DeclineCodeSelect,
+    SwitchReplaceTab,
+    SelectReplaceThumbnail,
+    ClickReplaceOnList,
+    ConfirmCodeReplace
+}
+
+public enum AbyssCodeDecisionKind
+{
+    Wait,
+    Pause,
+    Select,
+    Upgrade,
+    Replace,
+    Reroll,
+    Decline
 }
 
 public sealed class AbyssPartyMemberSnapshot
@@ -76,6 +99,8 @@ public sealed class AbyssPartyMemberSnapshot
     public bool IsAlive { get; set; }
     public double? HpPercent { get; set; }
     public int Power { get; set; }
+    public int ElementType { get; set; }
+    public int ManaType { get; set; }
 }
 
 public sealed class AbyssTelemetrySnapshot
@@ -102,6 +127,11 @@ public sealed class AbyssTelemetrySnapshot
     public bool? CanNetherBoost { get; set; }
     public bool HasErosionReduceCode30024 { get; set; }
     public bool HasErosionEnhanceCode40024 { get; set; }
+    public int? BlueNetCount { get; set; }
+    public bool? HasBlue5ErosionSkill { get; set; }
+    public int? ErosionRiseDelta { get; set; }
+    public int? ErosionFallDelta { get; set; }
+    public bool HasResolvedErosionModifiers { get; set; }
     public List<string> Diagnostics { get; set; } = new();
 }
 
@@ -244,6 +274,14 @@ public sealed class AbyssNavStatusSnapshot
     public int? TreasureKey { get; set; }
     public bool HasFeasiblePlan { get; set; }
     public string? PlanSummary { get; set; }
+    public bool CodePickerEnabled { get; set; }
+    public string CodeTransactionState { get; set; } = "Idle";
+    public int? BlueNetCount { get; set; }
+    public bool? HasBlue5ErosionSkill { get; set; }
+    public int? ErosionRiseDelta { get; set; }
+    public int? ErosionFallDelta { get; set; }
+    public bool HasResolvedErosionModifiers { get; set; }
+    public string? LastCodePickSummary { get; set; }
 }
 
 public sealed class AbyssNavSettings
@@ -271,6 +309,85 @@ public sealed class AbyssNavSettingsPatch
     public bool HasTargetFloorLimit { get; set; }
 }
 
+public sealed class AbyssCodeCandidateSnapshot
+{
+    public int SlotIndex { get; set; }
+    public long CodeId { get; set; }
+    public bool IsInteractable { get; set; } = true;
+    public bool IsSelected { get; set; }
+    public bool IsHappening { get; set; }
+    public int OwnedLevel { get; set; }
+    public int GrantPreviewLevel { get; set; } = 1;
+    public bool CanLevelUp { get; set; }
+    public bool? NeedsReplaceBeforeGrant { get; set; }
+    public int? RuntimePowerDelta { get; set; }
+    public long? ReplaceRemoveExcludeCodeId { get; set; }
+    public string Summary { get; set; } = string.Empty;
+}
+
+public sealed class AbyssOwnedCodeSnapshot
+{
+    public long CodeId { get; set; }
+    public int Level { get; set; } = 1;
+    public int MaxLevel { get; set; } = 1;
+    public int Category { get; set; }
+    public bool IsHappening { get; set; }
+    public bool CanRemoveOnReplace { get; set; } = true;
+    public bool IsInteractable { get; set; } = true;
+    public bool IsSelected { get; set; }
+    public int TabIndex { get; set; }
+    public int ModelIndex { get; set; }
+    public int? Power { get; set; }
+}
+
+public sealed class AbyssCodeSelectPopupSnapshot
+{
+    public long PopupInstanceId { get; set; }
+    public AbyssMode Mode { get; set; } = AbyssMode.Nether1;
+    public bool IsReady { get; set; } = true;
+    public bool IsTouchGuardActive { get; set; }
+    public bool CanReceive { get; set; } = true;
+    public bool CanReroll { get; set; }
+    public int RemainingReroll { get; set; }
+    public int RerollSequence { get; set; }
+    public bool CanDecline { get; set; }
+    public bool IsForcedGrant { get; set; }
+    public bool AllowHappeningAsReplaceSource { get; set; }
+    public long? SelectedCodeId { get; set; }
+    public int MaxCodeCount { get; set; }
+    public List<AbyssCodeCandidateSnapshot> Candidates { get; set; } = new();
+    public List<AbyssOwnedCodeSnapshot> OwnedCodes { get; set; } = new();
+    public List<AbyssPartyMemberSnapshot>? PartyMembers { get; set; }
+}
+
+public sealed class AbyssCodeReplaceListPopupSnapshot
+{
+    public long PopupInstanceId { get; set; }
+    public AbyssMode Mode { get; set; } = AbyssMode.Nether1;
+    public bool IsReady { get; set; } = true;
+    public bool IsReplaceMode { get; set; } = true;
+    public long AfterCodeId { get; set; }
+    public int AfterGrantLevel { get; set; } = 1;
+    public bool CanCancelReplace { get; set; }
+    public bool AllowHappeningAsReplaceSource { get; set; }
+    public int CurrentTabIndex { get; set; }
+    public int TabGroupCurrentIndex { get; set; }
+    public long? SelectedRemoveCodeId { get; set; }
+    public bool CanClickReplace { get; set; }
+    public List<AbyssOwnedCodeSnapshot> OwnedCodes { get; set; } = new();
+    public List<AbyssPartyMemberSnapshot>? PartyMembers { get; set; }
+}
+
+public sealed class AbyssCodeReplaceConfirmPopupSnapshot
+{
+    public long PopupInstanceId { get; set; }
+    public AbyssMode? Mode { get; set; }
+    public bool IsReady { get; set; } = true;
+    public long BeforeCodeId { get; set; }
+    public long AfterCodeId { get; set; }
+    public bool CanConfirm { get; set; } = true;
+}
+
 public sealed class AbyssCodePickContext
 {
     public AbyssMode Mode { get; set; } = AbyssMode.Nether1;
@@ -279,32 +396,149 @@ public sealed class AbyssCodePickContext
     public AbyssTelemetrySnapshot? Telemetry { get; set; }
     public int CandidateCount { get; set; }
     public List<string> CandidateSummaries { get; set; } = new();
+    public AbyssCodeSelectPopupSnapshot? SelectSnapshot { get; set; }
+}
+
+public sealed class AbyssCodeReplaceContext
+{
+    public AbyssMode Mode { get; set; } = AbyssMode.Nether1;
+    public long AfterCodeId { get; set; }
+    public int AfterGrantLevel { get; set; } = 1;
+    public bool CanCancelReplace { get; set; }
+    public bool AllowHappeningAsReplaceSource { get; set; }
+    public List<AbyssOwnedCodeSnapshot> OwnedCodes { get; set; } = new();
+    public List<AbyssPartyMemberSnapshot>? PartyMembers { get; set; }
+    public AbyssTelemetrySnapshot? Telemetry { get; set; }
 }
 
 public sealed class AbyssCodePickDecision
 {
+    public AbyssCodeDecisionKind DecisionKind { get; set; }
     public bool ShouldPause { get; set; }
     public int? SelectedIndex { get; set; }
+    public long? SelectedCodeId { get; set; }
+    public long? ReplaceRemoveCodeId { get; set; }
+    public int? ReplaceRemoveTabIndex { get; set; }
+    public int? ReplaceRemoveModelIndex { get; set; }
+    public bool RequiresReplace { get; set; }
+    public double? NetGain { get; set; }
+    public int? PowerDelta { get; set; }
     public string Reason { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+    public List<string> Diagnostics { get; set; } = new();
+
+    public static AbyssCodePickDecision Wait(string reason) => new()
+    {
+        DecisionKind = AbyssCodeDecisionKind.Wait,
+        ShouldPause = false,
+        SelectedIndex = null,
+        Reason = reason,
+        Summary = reason
+    };
 
     public static AbyssCodePickDecision Pause(string reason) => new()
     {
+        DecisionKind = AbyssCodeDecisionKind.Pause,
         ShouldPause = true,
         SelectedIndex = null,
-        Reason = reason
+        Reason = reason,
+        Summary = reason
     };
 
     public static AbyssCodePickDecision Select(int index, string reason) => new()
     {
+        DecisionKind = AbyssCodeDecisionKind.Select,
         ShouldPause = false,
         SelectedIndex = index,
-        Reason = reason
+        Reason = reason,
+        Summary = reason
+    };
+
+    public static AbyssCodePickDecision Upgrade(
+        int index,
+        long codeId,
+        string reason,
+        double? netGain = null,
+        int? powerDelta = null) => new()
+    {
+        DecisionKind = AbyssCodeDecisionKind.Upgrade,
+        ShouldPause = false,
+        SelectedIndex = index,
+        SelectedCodeId = codeId,
+        NetGain = netGain,
+        PowerDelta = powerDelta,
+        Reason = reason,
+        Summary = reason
+    };
+
+    public static AbyssCodePickDecision Replace(
+        int index,
+        long codeId,
+        long removeCodeId,
+        int? removeTabIndex,
+        int? removeModelIndex,
+        string reason,
+        double? netGain = null,
+        int? powerDelta = null) => new()
+    {
+        DecisionKind = AbyssCodeDecisionKind.Replace,
+        ShouldPause = false,
+        SelectedIndex = index,
+        SelectedCodeId = codeId,
+        ReplaceRemoveCodeId = removeCodeId,
+        ReplaceRemoveTabIndex = removeTabIndex,
+        ReplaceRemoveModelIndex = removeModelIndex,
+        RequiresReplace = true,
+        NetGain = netGain,
+        PowerDelta = powerDelta,
+        Reason = reason,
+        Summary = reason
+    };
+
+    public static AbyssCodePickDecision ReplaceTarget(
+        long afterCodeId,
+        long removeCodeId,
+        int removeTabIndex,
+        int removeModelIndex,
+        string reason) => new()
+    {
+        DecisionKind = AbyssCodeDecisionKind.Replace,
+        ShouldPause = false,
+        SelectedIndex = null,
+        SelectedCodeId = afterCodeId,
+        ReplaceRemoveCodeId = removeCodeId,
+        ReplaceRemoveTabIndex = removeTabIndex,
+        ReplaceRemoveModelIndex = removeModelIndex,
+        RequiresReplace = true,
+        Reason = reason,
+        Summary = reason
+    };
+
+    public static AbyssCodePickDecision Reroll(string reason) => new()
+    {
+        DecisionKind = AbyssCodeDecisionKind.Reroll,
+        ShouldPause = false,
+        SelectedIndex = null,
+        Reason = reason,
+        Summary = reason
+    };
+
+    public static AbyssCodePickDecision Decline(string reason) => new()
+    {
+        DecisionKind = AbyssCodeDecisionKind.Decline,
+        ShouldPause = false,
+        SelectedIndex = null,
+        Reason = reason,
+        Summary = reason
     };
 }
 
 public interface IAbyssCodePicker
 {
     AbyssCodePickDecision PickCode(AbyssCodePickContext context);
+
+    AbyssCodePickDecision PickReplaceTarget(AbyssCodeReplaceContext context) =>
+        AbyssCodePickDecision.Pause("未配置替换目标选择器");
 }
 
 public sealed class PauseForManualCodePicker : IAbyssCodePicker
@@ -357,6 +591,11 @@ public sealed class AbyssNavFrameInput
     public List<string>? CodeCandidateSummaries { get; set; }
     public AbyssMapSnapshot? MapSnapshot { get; set; }
     public AbyssSlRulesDocument? SlRules { get; set; }
+    public bool? CodePickerEnabled { get; set; }
+    public AbyssCodeSelectPopupSnapshot? CodeSelectSnapshot { get; set; }
+    public AbyssCodeReplaceListPopupSnapshot? CodeReplaceListSnapshot { get; set; }
+    public AbyssCodeReplaceConfirmPopupSnapshot? CodeReplaceConfirmSnapshot { get; set; }
+    public string? InventorySignature { get; set; }
 }
 
 public sealed class AbyssNavCommand
@@ -368,6 +607,9 @@ public sealed class AbyssNavCommand
     public int? OptionSlotIndex { get; set; }
     public long? ShopContentId { get; set; }
     public int? TargetTicketCount { get; set; }
+    public long? CodeId { get; set; }
+    public long? RemoveCodeId { get; set; }
+    public int? TabIndex { get; set; }
     public string Reason { get; set; } = string.Empty;
 
     public static AbyssNavCommand None(string reason = "") => new()
@@ -420,6 +662,21 @@ public static class AbyssNavHelpers
         }
 
         return (0, 0);
+    }
+
+    public static (int RiseDelta, int FallDelta) ResolveErosionDeltas(AbyssTelemetrySnapshot? telemetry)
+    {
+        if (telemetry != null &&
+            telemetry.HasResolvedErosionModifiers &&
+            telemetry.ErosionRiseDelta.HasValue &&
+            telemetry.ErosionFallDelta.HasValue)
+        {
+            return (telemetry.ErosionRiseDelta.Value, telemetry.ErosionFallDelta.Value);
+        }
+
+        return ComputeErosionDeltas(
+            telemetry?.HasErosionReduceCode30024 == true,
+            telemetry?.HasErosionEnhanceCode40024 == true);
     }
 
     public static AbyssNodeType MapNodeType(int rawFloorType) =>
