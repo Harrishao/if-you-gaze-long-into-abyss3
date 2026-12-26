@@ -8,6 +8,7 @@ public static class PluginConfig
     public static ConfigEntry<bool> EnableDebugDumpHotkey { get; private set; } = null!;
     public static ConfigEntry<KeyCode> DumpUiKey { get; private set; } = null!;
     public static ConfigEntry<KeyCode> TogglePanelKey { get; private set; } = null!;
+    public static ConfigEntry<KeyCode> ToggleConsoleKey { get; private set; } = null!;
 
     public static ConfigEntry<bool> EnableIdleRewards { get; private set; } = null!;
     public static ConfigEntry<bool> EnableHomeGifts { get; private set; } = null!;
@@ -43,6 +44,7 @@ public static class PluginConfig
     public static ConfigEntry<bool> EnableLocalApi { get; private set; } = null!;
     public static ConfigEntry<int> PreferredPort { get; private set; } = null!;
     public static ConfigEntry<bool> AllowLan { get; private set; } = null!;
+    public static ConfigEntry<bool> AutoLaunchConsole { get; private set; } = null!;
 
     public static void Init(ConfigFile config)
     {
@@ -65,6 +67,13 @@ public static class PluginConfig
             "TogglePanelKey",
             KeyCode.Alpha1,
             "显示/隐藏 imgui 控制面板热键（默认主键盘数字1）"
+        );
+
+        ToggleConsoleKey = config.Bind(
+            "Hotkeys",
+            "ToggleConsoleKey",
+            KeyCode.BackQuote,
+            "呼出/收起控制台前端热键（默认 ~ / ` 键，仅配置文件可改，不暴露给前端）"
         );
 
         EnableIdleRewards = config.Bind(
@@ -268,6 +277,13 @@ public static class PluginConfig
             "AllowLan",
             false,
             "是否允许局域网设备访问 HTTP API（默认仅监听 127.0.0.1）"
+        );
+
+        AutoLaunchConsole = config.Bind(
+            "Console",
+            "AutoLaunchConsole",
+            true,
+            "是否在游戏启动加载插件时自动启动控制台前端（仅配置文件可改，不暴露给前端）"
         );
     }
 }

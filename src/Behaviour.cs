@@ -162,6 +162,8 @@ public class Behaviour : MonoBehaviour
             _panelDrag.Cancel();
         }
 
+        ConsoleLauncher.TickToggleHotkey();
+
         if (_panelDrag.IsDragging && !Input.GetMouseButton(0) && !Input.GetMouseButtonUp(0))
         {
             _panelDrag.Cancel();
