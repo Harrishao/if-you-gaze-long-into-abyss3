@@ -125,6 +125,11 @@ public sealed class AbyssNavCoordinator
             }
         }
 
+        if (patch.CodePickerObserveOnly.HasValue)
+        {
+            _settings.CodePickerObserveOnly = patch.CodePickerObserveOnly.Value;
+        }
+
         if (policyChanged)
         {
             ClearPauseLatch();
@@ -440,6 +445,7 @@ public sealed class AbyssNavCoordinator
             HasFeasiblePlan = LastPlan?.IsFeasible == true,
             PlanSummary = LastPlan != null ? AbyssNavHelpers.FormatPlanSummary(LastPlan) : null,
             CodePickerEnabled = _lastCodePickerEnabled,
+            CodePickerObserveOnly = _settings.CodePickerObserveOnly,
             CodeTransactionState = _codeTransaction.State.ToString(),
             BlueNetCount = telemetry?.BlueNetCount,
             HasBlue5ErosionSkill = telemetry?.HasBlue5ErosionSkill,

@@ -275,6 +275,7 @@ public sealed class AbyssNavStatusSnapshot
     public bool HasFeasiblePlan { get; set; }
     public string? PlanSummary { get; set; }
     public bool CodePickerEnabled { get; set; }
+    public bool CodePickerObserveOnly { get; set; }
     public string CodeTransactionState { get; set; } = "Idle";
     public int? BlueNetCount { get; set; }
     public bool? HasBlue5ErosionSkill { get; set; }
@@ -290,13 +291,15 @@ public sealed class AbyssNavSettings
     public int TripleTicketStartFloor { get; set; } = 90;
     public bool EnableSmartTripleTicket { get; set; } = true;
     public int? TargetFloorLimit { get; set; }
+    public bool CodePickerObserveOnly { get; set; }
 
     public AbyssNavSettings Clone() => new()
     {
         Enabled = Enabled,
         TripleTicketStartFloor = TripleTicketStartFloor,
         EnableSmartTripleTicket = EnableSmartTripleTicket,
-        TargetFloorLimit = TargetFloorLimit
+        TargetFloorLimit = TargetFloorLimit,
+        CodePickerObserveOnly = CodePickerObserveOnly
     };
 }
 
@@ -307,6 +310,7 @@ public sealed class AbyssNavSettingsPatch
     public bool? EnableSmartTripleTicket { get; set; }
     public int? TargetFloorLimit { get; set; }
     public bool HasTargetFloorLimit { get; set; }
+    public bool? CodePickerObserveOnly { get; set; }
 }
 
 public sealed class AbyssCodeCandidateSnapshot

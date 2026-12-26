@@ -21,7 +21,9 @@ public class ApiRouterTests : IDisposable
     {
         _tempDir = Path.Combine(Path.GetTempPath(), "iyglia3-api-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_tempDir);
-        _backend = new FakeBackend(Path.Combine(_tempDir, "rules.json"));
+        _backend = new FakeBackend(
+            Path.Combine(_tempDir, "rules.json"),
+            Path.Combine(_tempDir, "code-policy.json"));
         _router = new ApiRouter(_backend);
     }
 
@@ -315,9 +317,454 @@ public class ApiRouterTests : IDisposable
         Assert.Equal(405, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/catalog", EmptyQuery(), "")).StatusCode);
     }
 
+    [Fact]
+    public void AbyssNavSettings_CodePickerObserveOnly_TogglePreserveAndValidate()
+    {
+        ApiResponse enableResp = _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/abyss-nav/settings",
+            EmptyQuery(),
+            """{"codePickerObserveOnly":true}"""));
+        Assert.Equal(200, enableResp.StatusCode);
+        AbyssNavStatusSnapshot enabledSnap = JsonSerializer.Deserialize<AbyssNavStatusSnapshot>(enableResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.True(enabledSnap.CodePickerObserveOnly);
+
+        // Omitting codePickerObserveOnly must preserve existing value.
+        ApiResponse omitResp = _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/abyss-nav/settings",
+            EmptyQuery(),
+            """{"enabled":true}"""));
+        Assert.Equal(200, omitResp.StatusCode);
+        AbyssNavStatusSnapshot omitSnap = JsonSerializer.Deserialize<AbyssNavStatusSnapshot>(omitResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.True(omitSnap.Enabled);
+        Assert.True(omitSnap.CodePickerObserveOnly);
+
+        // Setting false turns it back off.
+        ApiResponse disableResp = _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/abyss-nav/settings",
+            EmptyQuery(),
+            """{"codePickerObserveOnly":false}"""));
+        Assert.Equal(200, disableResp.StatusCode);
+        AbyssNavStatusSnapshot disabledSnap = JsonSerializer.Deserialize<AbyssNavStatusSnapshot>(disableResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.False(disabledSnap.CodePickerObserveOnly);
+
+        // Non-boolean value must fail with 400.
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/settings", EmptyQuery(), """{"codePickerObserveOnly":"true"}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/settings", EmptyQuery(), """{"codePickerObserveOnly":1}""")).StatusCode);
+
+        // Status endpoints expose the flag.
+        ApiResponse statusResp = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/status", EmptyQuery(), ""));
+        Assert.Equal(200, statusResp.StatusCode);
+        using JsonDocument doc = JsonDocument.Parse(statusResp.BodyJson);
+        Assert.True(doc.RootElement.TryGetProperty("codePickerObserveOnly", out JsonElement observeProp));
+        Assert.Equal(JsonValueKind.False, observeProp.ValueKind);
+    }
+
+    [Fact]
+    public void AbyssCodePolicy_GetPutValidationWarningsAndMethods()
+    {
+        ApiResponse getResp = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/policy", EmptyQuery(), ""));
+        Assert.Equal(200, getResp.StatusCode);
+        AbyssCodePolicyDocument initial = JsonSerializer.Deserialize<AbyssCodePolicyDocument>(getResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.True(initial.Profiles.ContainsKey("nether1"));
+        Assert.True(initial.Profiles.ContainsKey("nether2"));
+
+        // Valid write with warning (rerollThreshold < declineThreshold).
+        AbyssCodePolicyDocument warningDoc = initial.Clone();
+        warningDoc.Profiles["nether1"].Effects.Attack = 45.0;
+        warningDoc.Profiles["nether1"].Advanced.RerollThreshold = 1.0;
+        warningDoc.Profiles["nether1"].Advanced.DeclineThreshold = 5.0;
+        string warningJson = JsonSerializer.Serialize(warningDoc, AbyssCodeJsonOptions.Compact);
+
+        ApiResponse putResp = _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/codes/policy", EmptyQuery(), warningJson));
+        Assert.Equal(200, putResp.StatusCode);
+        CodePolicyWriteResponse written = JsonSerializer.Deserialize<CodePolicyWriteResponse>(putResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.Equal(45.0, written.Document.Profiles["nether1"].Effects.Attack);
+        Assert.NotEmpty(written.Warnings);
+
+        // Decreasing levelMultipliers -> 400 with details.
+        AbyssCodePolicyDocument decDoc = initial.Clone();
+        decDoc.Profiles["nether2"].Advanced.LevelMultipliers = new[] { 1.0, 2.5, 2.0, 3.0 };
+        ApiResponse decResp = _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/codes/policy", EmptyQuery(), JsonSerializer.Serialize(decDoc, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(400, decResp.StatusCode);
+        ApiErrorBody decErr = JsonSerializer.Deserialize<ApiErrorBody>(decResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.NotNull(decErr.Details);
+        Assert.Contains(decErr.Details!, d => d.Contains("non-decreasing", StringComparison.OrdinalIgnoreCase));
+
+        // Pin/Ban intersection -> 400 with details.
+        AbyssCodePolicyDocument overlapDoc = initial.Clone();
+        overlapDoc.Profiles["nether1"].PinIds = new List<long> { 10001 };
+        overlapDoc.Profiles["nether1"].BanIds = new List<long> { 10001 };
+        ApiResponse overlapResp = _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/codes/policy", EmptyQuery(), JsonSerializer.Serialize(overlapDoc, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(400, overlapResp.StatusCode);
+        ApiErrorBody overlapErr = JsonSerializer.Deserialize<ApiErrorBody>(overlapResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.NotNull(overlapErr.Details);
+        Assert.Contains(overlapErr.Details!, d => d.Contains("intersect", StringComparison.OrdinalIgnoreCase));
+
+        // Literal NaN in JSON -> 400.
+        string nanJson = warningJson.Replace("\"attack\":45", "\"attack\":NaN", StringComparison.Ordinal);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/codes/policy", EmptyQuery(), nanJson)).StatusCode);
+
+        // Empty body and disallowed methods.
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/codes/policy", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/policy", EmptyQuery(), "{}")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("DELETE", "/api/v1/abyss-nav/codes/policy", EmptyQuery(), "")).StatusCode);
+    }
+
+    [Fact]
+    public void AbyssCodePolicyProfile_GetPutModesAndErrors()
+    {
+        ApiResponse getN1 = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/policy/nether1", EmptyQuery(), ""));
+        Assert.Equal(200, getN1.StatusCode);
+        AbyssCodePolicyProfile n1 = JsonSerializer.Deserialize<AbyssCodePolicyProfile>(getN1.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.True(n1.Enabled);
+
+        ApiResponse getN2 = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/policy/nether2", EmptyQuery(), ""));
+        Assert.Equal(200, getN2.StatusCode);
+        AbyssCodePolicyProfile n2 = JsonSerializer.Deserialize<AbyssCodePolicyProfile>(getN2.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.False(n2.Enabled);
+
+        n2.Effects.SkillDamageUp = 55.0;
+        n2.PinIds = new List<long> { 110001 };
+        n2.AllowedCategories = new List<int>(); // triggers empty category warning
+        ApiResponse putN2 = _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/abyss-nav/codes/policy/nether2",
+            EmptyQuery(),
+            JsonSerializer.Serialize(n2, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(200, putN2.StatusCode);
+        CodePolicyProfileWriteResponse savedN2 = JsonSerializer.Deserialize<CodePolicyProfileWriteResponse>(putN2.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.Equal("nether2", savedN2.Mode);
+        Assert.Equal(55.0, savedN2.Profile.Effects.SkillDamageUp);
+        Assert.Equal(new[] { 110001L }, savedN2.Profile.PinIds);
+        Assert.NotEmpty(savedN2.Warnings);
+
+        // Wrong-mode code ID rejected by catalog validation.
+        n2.PinIds = new List<long> { 10001 }; // nether1 ID
+        ApiResponse wrongModeIdResp = _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/abyss-nav/codes/policy/nether2",
+            EmptyQuery(),
+            JsonSerializer.Serialize(n2, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(400, wrongModeIdResp.StatusCode);
+
+        Assert.Equal(400, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/policy/nether9", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/codes/policy/nether9", EmptyQuery(), "{}")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/abyss-nav/codes/policy/nether1", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/policy/nether1", EmptyQuery(), "{}")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("DELETE", "/api/v1/abyss-nav/codes/policy/nether1", EmptyQuery(), "")).StatusCode);
+    }
+
+    [Fact]
+    public void AbyssCodePolicyCopy_IsolatesListsPreservesEnabledAndRejectsSameMode()
+    {
+        // Seed distinct enabled/pin/ban/weights on nether1 and nether2.
+        AbyssCodePolicyProfile n1 = _backend.GetAbyssCodePolicyProfile(AbyssMode.Nether1);
+        n1.Enabled = true;
+        n1.PinIds = new List<long> { 10001 };
+        n1.BanIds = new List<long> { 40024 };
+        n1.Effects.Attack = 77.0;
+        Assert.True(_backend.UpdateAbyssCodePolicyProfile(AbyssMode.Nether1, n1, out _, out _, out _));
+
+        AbyssCodePolicyProfile n2 = _backend.GetAbyssCodePolicyProfile(AbyssMode.Nether2);
+        n2.Enabled = false;
+        n2.PinIds = new List<long> { 110001 };
+        n2.BanIds = new List<long> { 150001 };
+        n2.Effects.Attack = 10.0;
+        Assert.True(_backend.UpdateAbyssCodePolicyProfile(AbyssMode.Nether2, n2, out _, out _, out _));
+
+        // Same mode / missing / invalid targetMode -> 400.
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/policy/nether1/copy", EmptyQuery(), """{"targetMode":"nether1"}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/policy/nether1/copy", EmptyQuery(), "{}")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/policy/nether1/copy", EmptyQuery(), """{"targetMode":"nether9"}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/policy/nether9/copy", EmptyQuery(), """{"targetMode":"nether2"}""")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/policy/nether1/copy", EmptyQuery(), "")).StatusCode);
+
+        // Cross-mode copy without clearLists preserves target enabled and target pin/ban lists.
+        ApiResponse copyKeepResp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/policy/nether1/copy",
+            EmptyQuery(),
+            """{"targetMode":"nether2","clearLists":false}"""));
+        Assert.Equal(200, copyKeepResp.StatusCode);
+        CodePolicyCopyResponse copyKeep = JsonSerializer.Deserialize<CodePolicyCopyResponse>(copyKeepResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.Equal("nether1", copyKeep.SourceMode);
+        Assert.Equal("nether2", copyKeep.TargetMode);
+        Assert.False(copyKeep.Profile.Enabled);
+        Assert.Equal(77.0, copyKeep.Profile.Effects.Attack);
+        Assert.Equal(new[] { 110001L }, copyKeep.Profile.PinIds);
+        Assert.Equal(new[] { 150001L }, copyKeep.Profile.BanIds);
+
+        // Cross-mode copy with clearLists: true clears target pin/ban lists while still preserving enabled.
+        ApiResponse copyClearResp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/policy/nether1/copy",
+            EmptyQuery(),
+            """{"targetMode":"nether2","clearLists":true}"""));
+        Assert.Equal(200, copyClearResp.StatusCode);
+        CodePolicyCopyResponse copyClear = JsonSerializer.Deserialize<CodePolicyCopyResponse>(copyClearResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.False(copyClear.Profile.Enabled);
+        Assert.Empty(copyClear.Profile.PinIds);
+        Assert.Empty(copyClear.Profile.BanIds);
+        Assert.Equal(77.0, copyClear.Profile.Effects.Attack);
+    }
+
+    [Fact]
+    public void AbyssCodePresets_CrudAndCrossModeApply_FlowEndToEnd()
+    {
+        ApiResponse listInit = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/presets", EmptyQuery(), ""));
+        Assert.Equal(200, listInit.StatusCode);
+        CodePresetsListResponse initialList = JsonSerializer.Deserialize<CodePresetsListResponse>(listInit.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.Equal(initialList.Items.Count, initialList.Count);
+        Assert.NotEmpty(initialList.Items);
+
+        // Create preset tied to nether1.
+        AbyssCodePolicyProfile presetProfile = AbyssCodePolicyDocument.CreateDefaultProfile(AbyssMode.Nether1);
+        presetProfile.PinIds = new List<long> { 10001 };
+        presetProfile.BanIds = new List<long> { 40024 };
+        presetProfile.Effects.DamageUp = 88.0;
+        presetProfile.Advanced.RerollThreshold = 2.0;
+        presetProfile.Advanced.DeclineThreshold = 4.0; // triggers warning
+
+        var newPreset = new AbyssCodePolicyPreset
+        {
+            Id = "preset-n1-burst",
+            Name = "一深渊爆发",
+            Description = "测试预设",
+            SourceMode = "nether1",
+            Profile = presetProfile
+        };
+
+        ApiResponse createResp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/presets",
+            EmptyQuery(),
+            JsonSerializer.Serialize(newPreset, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(201, createResp.StatusCode);
+        CodePresetWriteResponse created = JsonSerializer.Deserialize<CodePresetWriteResponse>(createResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.Equal("preset-n1-burst", created.Preset.Id);
+        Assert.NotEmpty(created.Warnings);
+
+        // Duplicate ID -> 400.
+        ApiResponse dupResp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/presets",
+            EmptyQuery(),
+            JsonSerializer.Serialize(newPreset, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(400, dupResp.StatusCode);
+        ApiErrorBody dupErr = JsonSerializer.Deserialize<ApiErrorBody>(dupResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.NotNull(dupErr.Details);
+
+        // Update preset -> 200; missing -> 404; invalid -> 400.
+        newPreset.Name = "一深渊爆发 v2";
+        ApiResponse updateResp = _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/abyss-nav/codes/presets/preset-n1-burst",
+            EmptyQuery(),
+            JsonSerializer.Serialize(newPreset, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(200, updateResp.StatusCode);
+        CodePresetWriteResponse updated = JsonSerializer.Deserialize<CodePresetWriteResponse>(updateResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.Equal("一深渊爆发 v2", updated.Preset.Name);
+
+        Assert.Equal(404, _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/abyss-nav/codes/presets/does-not-exist",
+            EmptyQuery(),
+            JsonSerializer.Serialize(newPreset, AbyssCodeJsonOptions.Compact))).StatusCode);
+
+        AbyssCodePolicyPreset badPreset = newPreset.Clone();
+        badPreset.Name = "";
+        Assert.Equal(400, _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/abyss-nav/codes/presets/preset-n1-burst",
+            EmptyQuery(),
+            JsonSerializer.Serialize(badPreset, AbyssCodeJsonOptions.Compact))).StatusCode);
+
+        // Prepare nether2 with its own enabled=false and pin/ban lists.
+        AbyssCodePolicyProfile n2 = _backend.GetAbyssCodePolicyProfile(AbyssMode.Nether2);
+        n2.Enabled = false;
+        n2.PinIds = new List<long> { 110001 };
+        n2.BanIds = new List<long> { 150001 };
+        Assert.True(_backend.UpdateAbyssCodePolicyProfile(AbyssMode.Nether2, n2, out _, out _, out _));
+
+        // Cross-mode apply preserves nether2 enabled=false and its lists while warning about skipped nether1 IDs.
+        ApiResponse applyResp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/presets/preset-n1-burst/apply",
+            EmptyQuery(),
+            """{"targetMode":"nether2","clearLists":false}"""));
+        Assert.Equal(200, applyResp.StatusCode);
+        CodePresetApplyResponse applied = JsonSerializer.Deserialize<CodePresetApplyResponse>(applyResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.Equal("preset-n1-burst", applied.PresetId);
+        Assert.Equal("nether2", applied.TargetMode);
+        Assert.False(applied.Profile.Enabled);
+        Assert.Equal(88.0, applied.Profile.Effects.DamageUp);
+        Assert.Equal(new[] { 110001L }, applied.Profile.PinIds);
+        Assert.Equal(new[] { 150001L }, applied.Profile.BanIds);
+        Assert.NotEmpty(applied.Warnings);
+
+        Assert.Equal(404, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/presets/missing/apply", EmptyQuery(), """{"targetMode":"nether2"}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/presets/preset-n1-burst/apply", EmptyQuery(), "{}")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/presets/preset-n1-burst/apply", EmptyQuery(), """{"targetMode":"nether9"}""")).StatusCode);
+
+        // Delete preset -> 200; delete missing -> 404.
+        ApiResponse delResp = _router.Handle(new ApiRequest("DELETE", "/api/v1/abyss-nav/codes/presets/preset-n1-burst", EmptyQuery(), ""));
+        Assert.Equal(200, delResp.StatusCode);
+        Assert.Contains("\"deletedId\":\"preset-n1-burst\"", delResp.BodyJson);
+        Assert.Equal(404, _router.Handle(new ApiRequest("DELETE", "/api/v1/abyss-nav/codes/presets/preset-n1-burst", EmptyQuery(), "")).StatusCode);
+
+        // Method checks across all preset routes.
+        Assert.Equal(405, _router.Handle(new ApiRequest("DELETE", "/api/v1/abyss-nav/codes/presets", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/presets/preset-default-combat", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/presets/preset-default-combat/apply", EmptyQuery(), "")).StatusCode);
+    }
+
+    [Fact]
+    public void AbyssCodeResume_ReturnsSnapshotAndRejectsNonPost()
+    {
+        ApiResponse resp = _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/resume", EmptyQuery(), ""));
+        Assert.Equal(200, resp.StatusCode);
+        Assert.Equal(1, _backend.ResumeCodePickerCallCount);
+        AbyssNavStatusSnapshot snap = JsonSerializer.Deserialize<AbyssNavStatusSnapshot>(resp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.Equal("已恢复自动抓码", snap.StatusMessage);
+
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/resume", EmptyQuery(), "")).StatusCode);
+    }
+
+    [Fact]
+    public void AbyssCodeEvaluatePreview_SupportsCodeIdsCandidatesOverridesAndFlags()
+    {
+        // 1. Default mode (nether1) with codeIds.
+        ApiResponse byIdsResp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/evaluate-preview",
+            EmptyQuery(),
+            """{"codeIds":[10001,10002,40024]}"""));
+        Assert.Equal(200, byIdsResp.StatusCode);
+        AbyssCodeEvaluationResult byIds = JsonSerializer.Deserialize<AbyssCodeEvaluationResult>(byIdsResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.Equal(AbyssCodeDecisionKind.Select, byIds.Decision.DecisionKind);
+        Assert.Equal(10001L, byIds.Decision.SelectedCodeId);
+
+        // 2. Override profile pins 30024 (normally 0 score) without mutating stored policy.
+        AbyssCodePolicyProfile pinOverride = AbyssCodePolicyDocument.CreateDefaultProfile(AbyssMode.Nether1);
+        pinOverride.PinIds = new List<long> { 30024 };
+        var overrideReq = new CodeEvaluatePreviewRequest
+        {
+            Mode = "nether1",
+            Profile = pinOverride,
+            CodeIds = new List<long> { 10001, 30024 }
+        };
+        ApiResponse overrideResp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/evaluate-preview",
+            EmptyQuery(),
+            JsonSerializer.Serialize(overrideReq, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(200, overrideResp.StatusCode);
+        AbyssCodeEvaluationResult overrideEval = JsonSerializer.Deserialize<AbyssCodeEvaluationResult>(overrideResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.Equal(30024L, overrideEval.Decision.SelectedCodeId);
+        Assert.Empty(_backend.GetAbyssCodePolicyProfile(AbyssMode.Nether1).PinIds);
+
+        // 3. Nether2 candidates with owned upgrade + partyMembers + allowHappeningAsReplaceSource.
+        var n2Req = new CodeEvaluatePreviewRequest
+        {
+            Mode = "nether2",
+            Candidates = new List<AbyssCodeCandidateSnapshot>
+            {
+                new() { SlotIndex = 0, CodeId = 110001, OwnedLevel = 1, GrantPreviewLevel = 2, CanLevelUp = true, IsInteractable = true },
+                new() { SlotIndex = 1, CodeId = 110002, OwnedLevel = 0, GrantPreviewLevel = 1, CanLevelUp = false, IsInteractable = true }
+            },
+            OwnedCodes = new List<AbyssOwnedCodeSnapshot>
+            {
+                new() { CodeId = 110001, Level = 1, MaxLevel = 4, Category = 1, TabIndex = 0, ModelIndex = 0 },
+                new() { CodeId = 150001, Level = 1, MaxLevel = 1, Category = 4, IsHappening = true, CanRemoveOnReplace = true, TabIndex = 3, ModelIndex = 0 }
+            },
+            MaxCodeCount = 2,
+            PartyMembers = new List<AbyssPartyMemberSnapshot>
+            {
+                new() { PartyIndex = 0, CharacterId = 1, PartyPosition = 1, IsAlive = true, ElementType = 1, ManaType = 1 }
+            },
+            AllowHappeningAsReplaceSource = true
+        };
+        ApiResponse n2Resp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/evaluate-preview",
+            EmptyQuery(),
+            JsonSerializer.Serialize(n2Req, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(200, n2Resp.StatusCode);
+        AbyssCodeEvaluationResult n2Eval = JsonSerializer.Deserialize<AbyssCodeEvaluationResult>(n2Resp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.True(n2Eval.PartyCoverage.IsSnapshotValid);
+        Assert.Equal(2, n2Eval.Candidates.Count);
+        Assert.Contains(n2Eval.Candidates, c => c.CodeId == 110001 && !c.RequiresReplace);
+
+        // 4. Permission flags: reroll threshold triggers Reroll when canReroll=true; Decline when canReroll=false & canDecline=true & !isForcedGrant.
+        AbyssCodePolicyProfile highThresh = AbyssCodePolicyDocument.CreateDefaultProfile(AbyssMode.Nether1);
+        highThresh.Advanced.RerollThreshold = 500.0;
+        highThresh.Advanced.DeclineThreshold = 500.0;
+        var rerollReq = new CodeEvaluatePreviewRequest
+        {
+            Mode = "nether1",
+            Profile = highThresh,
+            CodeIds = new List<long> { 10002 },
+            CanReroll = true,
+            RemainingReroll = 2,
+            CanDecline = true,
+            IsForcedGrant = false
+        };
+        ApiResponse rerollResp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/evaluate-preview",
+            EmptyQuery(),
+            JsonSerializer.Serialize(rerollReq, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(200, rerollResp.StatusCode);
+        Assert.Equal(AbyssCodeDecisionKind.Reroll, JsonSerializer.Deserialize<AbyssCodeEvaluationResult>(rerollResp.BodyJson, AbyssCodeJsonOptions.Compact)!.Decision.DecisionKind);
+
+        rerollReq.CanReroll = false;
+        rerollReq.RemainingReroll = 0;
+        ApiResponse declineResp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/evaluate-preview",
+            EmptyQuery(),
+            JsonSerializer.Serialize(rerollReq, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(200, declineResp.StatusCode);
+        Assert.Equal(AbyssCodeDecisionKind.Decline, JsonSerializer.Deserialize<AbyssCodeEvaluationResult>(declineResp.BodyJson, AbyssCodeJsonOptions.Compact)!.Decision.DecisionKind);
+
+        rerollReq.IsForcedGrant = true;
+        ApiResponse forcedResp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/evaluate-preview",
+            EmptyQuery(),
+            JsonSerializer.Serialize(rerollReq, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(200, forcedResp.StatusCode);
+        Assert.NotEqual(AbyssCodeDecisionKind.Decline, JsonSerializer.Deserialize<AbyssCodeEvaluationResult>(forcedResp.BodyJson, AbyssCodeJsonOptions.Compact)!.Decision.DecisionKind);
+
+        // 5. Validation failures and method checks.
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/evaluate-preview", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/evaluate-preview", EmptyQuery(), "{}")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/evaluate-preview", EmptyQuery(), """{"codeIds":[],"candidates":[]}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/abyss-nav/codes/evaluate-preview", EmptyQuery(), """{"mode":"nether9","codeIds":[10001]}""")).StatusCode);
+
+        AbyssCodePolicyProfile invalidProfile = AbyssCodePolicyDocument.CreateDefaultProfile(AbyssMode.Nether1);
+        invalidProfile.Advanced.LevelMultipliers = new[] { 3.0, 2.0, 1.0, 4.0 };
+        ApiResponse badProfileResp = _router.Handle(new ApiRequest(
+            "POST",
+            "/api/v1/abyss-nav/codes/evaluate-preview",
+            EmptyQuery(),
+            JsonSerializer.Serialize(new CodeEvaluatePreviewRequest { Mode = "nether1", Profile = invalidProfile, CodeIds = new List<long> { 10001 } }, AbyssCodeJsonOptions.Compact)));
+        Assert.Equal(400, badProfileResp.StatusCode);
+        ApiErrorBody badProfileErr = JsonSerializer.Deserialize<ApiErrorBody>(badProfileResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
+        Assert.NotNull(badProfileErr.Details);
+
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/evaluate-preview", EmptyQuery(), "")).StatusCode);
+    }
+
     private sealed class FakeBackend : IApiBackend
     {
         private readonly AbyssSlRulesStore _store;
+        private readonly AbyssCodePolicyStore _policyStore;
+        private readonly AbyssCodeCatalogSnapshot _catalogSnapshot;
+        private readonly AbyssCodeCatalogIndex _catalogIndex;
         private readonly LootStatsAggregator _stats = new();
         private bool _enabled;
         private bool _defeatProtection = true;
@@ -325,16 +772,21 @@ public class ApiRouterTests : IDisposable
         private int _tripleTicketStartFloor = 90;
         private bool _enableSmartTripleTicket = true;
         private int? _targetFloorLimit;
+        private bool _codePickerObserveOnly;
         private string _navStatusMessage = string.Empty;
         public string? LastClearedBucket { get; private set; }
         public bool LastClearTargetFloorLimit { get; private set; }
         public string? LastPauseReason { get; private set; }
         public AbyssMode? LastMapRequestedMode { get; private set; }
         public bool LastCatalogExportToDisk { get; private set; }
+        public int ResumeCodePickerCallCount { get; private set; }
 
-        public FakeBackend(string rulesPath)
+        public FakeBackend(string rulesPath, string policyPath)
         {
             _store = new AbyssSlRulesStore(rulesPath);
+            _policyStore = new AbyssCodePolicyStore(policyPath);
+            _catalogSnapshot = BuildSyntheticCodeCatalog();
+            _catalogIndex = AbyssCodeCatalogIndex.FromSnapshot(_catalogSnapshot);
         }
 
         public HealthResponse GetHealth() => new() { PluginName = "Test", Version = "0.1.0" };
@@ -357,7 +809,22 @@ public class ApiRouterTests : IDisposable
             int? tripleTicketStartFloor,
             bool? enableSmartTripleTicket,
             int? targetFloorLimit,
-            bool clearTargetFloorLimit)
+            bool clearTargetFloorLimit) =>
+            UpdateAbyssNavSettings(
+                enabled,
+                tripleTicketStartFloor,
+                enableSmartTripleTicket,
+                targetFloorLimit,
+                clearTargetFloorLimit,
+                codePickerObserveOnly: null);
+
+        public AbyssNavStatusSnapshot UpdateAbyssNavSettings(
+            bool? enabled,
+            int? tripleTicketStartFloor,
+            bool? enableSmartTripleTicket,
+            int? targetFloorLimit,
+            bool clearTargetFloorLimit,
+            bool? codePickerObserveOnly)
         {
             if (enabled.HasValue) _navEnabled = enabled.Value;
             if (tripleTicketStartFloor.HasValue) _tripleTicketStartFloor = tripleTicketStartFloor.Value;
@@ -371,6 +838,8 @@ public class ApiRouterTests : IDisposable
             {
                 _targetFloorLimit = targetFloorLimit.Value;
             }
+
+            if (codePickerObserveOnly.HasValue) _codePickerObserveOnly = codePickerObserveOnly.Value;
 
             return BuildNavStatus();
         }
@@ -404,6 +873,273 @@ public class ApiRouterTests : IDisposable
                 ExportedMarkdownPath = exportToDisk ? "data/abyss-codes-dump.md" : null
             };
         }
+
+        public AbyssCodePolicyDocument GetAbyssCodePolicy() => _policyStore.GetSnapshot();
+
+        public bool SaveAbyssCodePolicy(
+            AbyssCodePolicyDocument document,
+            out AbyssCodePolicyDocument? saved,
+            out List<string> errors,
+            out List<string> warnings)
+        {
+            if (_policyStore.SaveDocument(document, _catalogSnapshot, out errors, out warnings))
+            {
+                saved = _policyStore.GetSnapshot();
+                return true;
+            }
+
+            saved = null;
+            return false;
+        }
+
+        public AbyssCodePolicyProfile GetAbyssCodePolicyProfile(AbyssMode mode) =>
+            _policyStore.GetSnapshot().GetProfile(mode);
+
+        public bool UpdateAbyssCodePolicyProfile(
+            AbyssMode mode,
+            AbyssCodePolicyProfile profile,
+            out AbyssCodePolicyProfile? saved,
+            out List<string> errors,
+            out List<string> warnings)
+        {
+            if (_policyStore.UpdateProfile(mode, profile, _catalogSnapshot, out errors, out warnings))
+            {
+                saved = _policyStore.GetSnapshot().GetProfile(mode);
+                return true;
+            }
+
+            saved = null;
+            return false;
+        }
+
+        public bool CopyAbyssCodePolicy(
+            AbyssMode sourceMode,
+            AbyssMode targetMode,
+            bool clearLists,
+            out AbyssCodePolicyDocument? savedDoc,
+            out List<string> errors,
+            out List<string> warnings)
+        {
+            if (_policyStore.CopyProfileWeights(sourceMode, targetMode, clearLists, out errors, out warnings))
+            {
+                savedDoc = _policyStore.GetSnapshot();
+                return true;
+            }
+
+            savedDoc = null;
+            return false;
+        }
+
+        public List<AbyssCodePolicyPreset> ListAbyssCodePresets() => _policyStore.ListPresets();
+
+        public bool CreateAbyssCodePreset(
+            AbyssCodePolicyPreset preset,
+            out AbyssCodePolicyPreset? created,
+            out List<string> errors,
+            out List<string> warnings) =>
+            _policyStore.CreatePreset(preset, _catalogSnapshot, out created, out errors, out warnings);
+
+        public bool UpdateAbyssCodePreset(
+            string presetId,
+            AbyssCodePolicyPreset preset,
+            out AbyssCodePolicyPreset? saved,
+            out List<string> errors,
+            out List<string> warnings,
+            out bool notFound) =>
+            _policyStore.UpdatePreset(presetId, preset, _catalogSnapshot, out saved, out errors, out warnings, out notFound);
+
+        public bool DeleteAbyssCodePreset(string presetId) => _policyStore.DeletePreset(presetId);
+
+        public bool ApplyAbyssCodePreset(
+            string presetId,
+            AbyssMode targetMode,
+            bool clearLists,
+            out AbyssCodePolicyProfile? applied,
+            out List<string> errors,
+            out List<string> warnings,
+            out bool notFound) =>
+            _policyStore.ApplyPresetToMode(presetId, targetMode, _catalogSnapshot, clearLists, out applied, out errors, out warnings, out notFound);
+
+        public AbyssNavStatusSnapshot ResumeAbyssCodePicker()
+        {
+            ResumeCodePickerCallCount++;
+            _navStatusMessage = "已恢复自动抓码";
+            return BuildNavStatus();
+        }
+
+        public AbyssCodeEvaluationResult? EvaluateAbyssCodePreview(
+            CodeEvaluatePreviewRequest request,
+            out List<string> errors)
+        {
+            errors = new List<string>();
+            AbyssMode mode = AbyssMode.Nether1;
+            if (!string.IsNullOrWhiteSpace(request.Mode) && !AbyssModeExtensions.TryParseMode(request.Mode.Trim(), out mode))
+            {
+                errors.Add($"Invalid mode '{request.Mode}'.");
+                return null;
+            }
+
+            AbyssCodePolicyProfile profile;
+            if (request.Profile != null)
+            {
+                AbyssCodePolicyProfile normalized = AbyssCodePolicyValidator.NormalizeProfile(request.Profile);
+                AbyssCodePolicyValidationResult validation = AbyssCodePolicyValidator.ValidateProfile(
+                    mode.ToKey(),
+                    normalized,
+                    _catalogSnapshot);
+                if (!validation.IsValid)
+                {
+                    errors.AddRange(validation.Errors);
+                    return null;
+                }
+
+                profile = normalized;
+            }
+            else
+            {
+                profile = _policyStore.GetSnapshot().GetProfile(mode);
+            }
+
+            var candidates = new List<AbyssCodeCandidateSnapshot>();
+            if (request.Candidates != null && request.Candidates.Count > 0)
+            {
+                for (int i = 0; i < request.Candidates.Count; i++)
+                {
+                    if (request.Candidates[i] != null)
+                    {
+                        candidates.Add(request.Candidates[i]);
+                    }
+                }
+            }
+            else if (request.CodeIds != null)
+            {
+                for (int i = 0; i < request.CodeIds.Count; i++)
+                {
+                    long codeId = request.CodeIds[i];
+                    bool isHappening = _catalogIndex.TryGetCode(mode, codeId, out AbyssCodeEntryDto entry) && entry.CodeType == 2;
+                    candidates.Add(new AbyssCodeCandidateSnapshot
+                    {
+                        SlotIndex = i,
+                        CodeId = codeId,
+                        IsInteractable = true,
+                        IsHappening = isHappening,
+                        GrantPreviewLevel = 1
+                    });
+                }
+            }
+
+            var snapshot = new AbyssCodeSelectPopupSnapshot
+            {
+                Mode = mode,
+                IsReady = true,
+                IsTouchGuardActive = false,
+                CanReceive = true,
+                CanReroll = request.CanReroll,
+                RemainingReroll = request.RemainingReroll,
+                CanDecline = request.CanDecline,
+                IsForcedGrant = request.IsForcedGrant,
+                AllowHappeningAsReplaceSource = request.AllowHappeningAsReplaceSource,
+                MaxCodeCount = request.MaxCodeCount ?? _catalogIndex.GetMaxCodeCount(mode),
+                Candidates = candidates,
+                OwnedCodes = request.OwnedCodes ?? new List<AbyssOwnedCodeSnapshot>(),
+                PartyMembers = request.PartyMembers
+            };
+
+            return AbyssCodeScoringEngine.Evaluate(snapshot, profile, _catalogIndex);
+        }
+
+        private static AbyssCodeCatalogSnapshot BuildSyntheticCodeCatalog() => new()
+        {
+            Available = true,
+            TotalCodes = 9,
+            AbilityResolvedCount = 9,
+            Nethers = new List<AbyssNetherDefinitionDto>
+            {
+                new() { Id = 1, Type = 1, ModeKey = "nether1", Title = "Nether1", MaxCodeCount = 20 },
+                new() { Id = 2, Type = 2, ModeKey = "nether2", Title = "Nether2", MaxCodeCount = 15 }
+            },
+            Codes = new List<AbyssCodeEntryDto>
+            {
+                new()
+                {
+                    Id = 10001, NetherId = 1, ModeKey = "nether1", Name = "N1 DamageUp", CodeType = 1, Category = 1, Power = 100, MaxLevel = 1,
+                    Ability = new AbyssCodeAbilityDetailDto
+                    {
+                        EffectClass = "AbilityEffectBuff", ScopeType = "AbilityScopePlayerSide",
+                        Buffs = new List<AbyssCodeBuffParamDto> { new() { BuffTypeValue = 41, RatePerMille = 150 } }
+                    }
+                },
+                new()
+                {
+                    Id = 10002, NetherId = 1, ModeKey = "nether1", Name = "N1 Attack", CodeType = 1, Category = 2, Power = 80, MaxLevel = 1,
+                    Ability = new AbyssCodeAbilityDetailDto
+                    {
+                        EffectClass = "AbilityEffectBuff", ScopeType = "AbilityScopePlayerSide",
+                        Buffs = new List<AbyssCodeBuffParamDto> { new() { BuffTypeValue = 10, RatePerMille = 120 } }
+                    }
+                },
+                new()
+                {
+                    Id = 30024, NetherId = 1, ModeKey = "nether1", Name = "N1 ErosionReduce", CodeType = 1, Category = 3, EffectType = 7, Param1 = -5, Power = 50, MaxLevel = 1
+                },
+                new()
+                {
+                    Id = 40024, NetherId = 1, ModeKey = "nether1", Name = "N1 ErosionEnhance", CodeType = 1, Category = 4, EffectType = 6, Param1 = 5, Power = 50, MaxLevel = 1
+                },
+                new()
+                {
+                    Id = 50001, NetherId = 1, ModeKey = "nether1", Name = "N1 Happening", CodeType = 2, Category = 4, Power = 0, MaxLevel = 1,
+                    Ability = new AbyssCodeAbilityDetailDto
+                    {
+                        EffectClass = "AbilityEffectBuff", ScopeType = "AbilityScopeEnemySide",
+                        Buffs = new List<AbyssCodeBuffParamDto> { new() { BuffTypeValue = 10, RatePerMille = 100 } }
+                    }
+                },
+                new()
+                {
+                    Id = 110001, NetherId = 2, ModeKey = "nether2", Name = "N2 Attack", CodeType = 1, Category = 1, Power = 120, MaxLevel = 4, RuntimeMaxLevel = 4,
+                    LevelEffects = new List<AbyssCodeLevelEffectDto>
+                    {
+                        new() { Level = 1, Power = 120 },
+                        new() { Level = 2, Power = 180 },
+                        new() { Level = 3, Power = 240 },
+                        new() { Level = 4, Power = 300 }
+                    },
+                    Ability = new AbyssCodeAbilityDetailDto
+                    {
+                        EffectClass = "AbilityEffectBuff", ScopeType = "AbilityScopePlayerSide",
+                        Buffs = new List<AbyssCodeBuffParamDto> { new() { BuffTypeValue = 10, RatePerMille = 100 } }
+                    }
+                },
+                new()
+                {
+                    Id = 110002, NetherId = 2, ModeKey = "nether2", Name = "N2 MaxHp", CodeType = 1, Category = 3, Power = 90, MaxLevel = 2, RuntimeMaxLevel = 2,
+                    LevelEffects = new List<AbyssCodeLevelEffectDto>
+                    {
+                        new() { Level = 1, Power = 90 },
+                        new() { Level = 2, Power = 135 }
+                    },
+                    Ability = new AbyssCodeAbilityDetailDto
+                    {
+                        EffectClass = "AbilityEffectBuff", ScopeType = "AbilityScopePlayerSide",
+                        Buffs = new List<AbyssCodeBuffParamDto> { new() { BuffTypeValue = 80, RatePerMille = 150 } }
+                    }
+                },
+                new()
+                {
+                    Id = 130024, NetherId = 2, ModeKey = "nether2", Name = "N2 ErosionReduce", CodeType = 1, Category = 3, EffectType = 7, Param1 = -5, Power = 60, MaxLevel = 1
+                },
+                new()
+                {
+                    Id = 150001, NetherId = 2, ModeKey = "nether2", Name = "N2 Happening", CodeType = 2, Category = 4, Power = 0, MaxLevel = 1,
+                    Ability = new AbyssCodeAbilityDetailDto
+                    {
+                        EffectClass = "AbilityEffectBuff", ScopeType = "AbilityScopePlayerSide",
+                        Buffs = new List<AbyssCodeBuffParamDto> { new() { BuffTypeValue = 21, RatePerMille = 100 } }
+                    }
+                }
+            }
+        };
         public AbyssSlRulesDocument GetRulesDocument() => _store.GetSnapshot();
         public bool ReplaceRules(AbyssMode mode, IReadOnlyList<SlRule> rules, out List<string> errors) => _store.ReplaceRules(mode, rules, out errors);
         public bool AddRule(AbyssMode mode, SlRule rule, out SlRule? created, out List<string> errors) => _store.AddRule(mode, rule, out created, out errors);
@@ -454,7 +1190,8 @@ public class ApiRouterTests : IDisposable
             StatusMessage = _navStatusMessage,
             TripleTicketStartFloor = _tripleTicketStartFloor,
             EnableSmartTripleTicket = _enableSmartTripleTicket,
-            TargetFloorLimit = _targetFloorLimit
+            TargetFloorLimit = _targetFloorLimit,
+            CodePickerObserveOnly = _codePickerObserveOnly
         };
     }
 }

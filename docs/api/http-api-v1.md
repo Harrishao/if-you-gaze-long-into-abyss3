@@ -154,6 +154,9 @@
     - `aliveCount` (`int`), `partyMemberCount` (`int`), `minAliveHpPercent` (`double | null`), `maxAliveHpPercent` (`double | null`)
     - `usedTicket` (`int | null`), `effectiveMultiplier` (`int`), `canNetherBoost` (`bool | null`), `ticketCount` (`int | null`), `availablePlayCount` (`int | null`), `netherGold` (`int | null`), `treasureKey` (`int | null`)
     - `hasFeasiblePlan` (`bool`), `planSummary` (`string | null`)
+    - `codePickerEnabled` (`bool`, 当前活动模式 `profiles.{mode}.enabled`), `codePickerObserveOnly` (`bool`, 观察模式：仅记录决策日志不实际点击), `codeTransactionState` (`string`, 当前代码事务子状态名称，如 `"Idle"`)
+    - `blueNetCount` (`int | null`), `hasBlue5ErosionSkill` (`bool | null`), `erosionRiseDelta` (`int | null`), `erosionFallDelta` (`int | null`), `hasResolvedErosionModifiers` (`bool`)
+    - `lastCodePickSummary` (`string | null`, 最近一次抓码/升级/重随/放弃/替换决策摘要)
 - `PUT /api/v1/abyss-nav/settings`
   - 仅支持 `PUT`（其他方法返回 `405`）。
   - 请求体（JSON 对象，字段均可选；设置由运行时持久化至插件数据目录 `data/abyss-nav-settings.json`）：
@@ -162,7 +165,8 @@
       "enabled": true,
       "tripleTicketStartFloor": 90,
       "enableSmartTripleTicket": true,
-      "targetFloorLimit": 120
+      "targetFloorLimit": 120,
+      "codePickerObserveOnly": false
     }
     ```
   - 校验与语义：
@@ -171,7 +175,7 @@
       - 省略该字段（如 `{ "enabled": true }`）：保留原有 `targetFloorLimit`；
       - 显式传入 `null`（`{ "targetFloorLimit": null }`）：清空 `targetFloorLimit`；
       - 传入整数：必须为 `1..500`，否则返回 `400`。
-    - `enabled` / `enableSmartTripleTicket` 若提供且非 `null`，必须为布尔值，否则返回 `400`。
+    - `enabled` / `enableSmartTripleTicket` / `codePickerObserveOnly` 若提供且非 `null`，必须为布尔值，否则返回 `400`。
   - 返回更新后的 `AbyssNavStatusSnapshot`。
 - `POST /api/v1/abyss-nav/pause`
   - 仅支持 `POST`（其他方法返回 `405`）。
@@ -181,3 +185,125 @@
   - 仅支持 `GET`（其他方法返回 `405`）。
   - 查询参数 `mode` 可选；若提供则按 `nether1` / `nether2` 校验（也兼容 `1` / `2`），非法值返回 `400`。
   - 返回 `AbyssMapSnapshot`（含 `available`、`mode`、`floorLevel`、`currentNodeKey`、`startFloorLevel`、`maxTotalFloorSize`、`visitedNodeKeys`、`telemetry`、`nodes`、`plan`、`error`）。
+
+### 4.7 深渊代码目录、抓码策略与试算（AbyssNav Codes）
+
+> 所有 `/api/v1/abyss-nav/codes/*` 端点对未允许的 HTTP 方法统一返回 `405`；非法 JSON、非法 `mode` 或校验失败统一返回 `400`（校验错误携带 `details: string[]`）；指定 `presetId` 不存在返回 `404`。
+> `nether1` 与 `nether2` 代码 ID 彼此独立，跨模式复制与跨模式预设应用绝不会把源模式的 `pinIds`/`banIds` 复制进目标模式，且始终保留目标模式原有的 `enabled` 状态。
+
+#### 代码目录（已实现）
+- `GET /api/v1/abyss-nav/codes/catalog?export=true|1`
+  - 方法：`GET`（其他返回 `405`）。
+  - 查询参数：`export` 可选；传 `true` 或 `1` 时将目录导出为 JSON 与 Markdown 文件（`exportedJsonPath` / `exportedMarkdownPath`）。
+  - 响应：`200` `AbyssCodeCatalogSnapshot`（含 `available`、`error`、`capturedAtUtc`、`abilityStoreReady`、`totalCodes`、`abilityResolvedCount`、`exportedJsonPath`、`exportedMarkdownPath`、`nethers`、`codes`、`categorySkills`）。
+
+#### 策略文档与单模式 Profile
+- `GET /api/v1/abyss-nav/codes/policy`
+  - 方法：`GET`（其他返回 `405`）。
+  - 响应：`200` `AbyssCodePolicyDocument`（`{ schemaVersion, updatedAtUtc, profiles: { nether1, nether2 }, presets }`）。
+- `PUT /api/v1/abyss-nav/codes/policy`
+  - 方法：`PUT`（其他返回 `405`）。
+  - 请求体：`AbyssCodePolicyDocument`（必填；非空、合法 JSON、通过 `AbyssCodePolicyValidator` 校验：非 `NaN`/`Infinity`、范围合法、`levelMultipliers` 长度 4 且非递减、`pinIds` 与 `banIds` 无交集且若目录可用须归属对应模式、预设 ID 唯一）。
+  - 响应：
+    - `200` `CodePolicyWriteResponse`: `{ document: AbyssCodePolicyDocument, warnings: string[] }`
+    - `400` 缺少请求体、非法 JSON 或校验失败（含 `details`）。
+- `GET /api/v1/abyss-nav/codes/policy/{mode}`
+  - 方法：`GET`（其他返回 `405`）。
+  - 路径参数：`{mode}` 为 `nether1` 或 `nether2`（兼容 `1` / `2`），非法返回 `400`。
+  - 响应：`200` `AbyssCodePolicyProfile`。
+- `PUT /api/v1/abyss-nav/codes/policy/{mode}`
+  - 方法：`PUT`（其他返回 `405`）。
+  - 路径参数：`{mode}` 为 `nether1` 或 `nether2`，非法返回 `400`。
+  - 请求体：`AbyssCodePolicyProfile`（必填）。
+  - 响应：
+    - `200` `CodePolicyProfileWriteResponse`: `{ mode: "nether1" | "nether2", profile: AbyssCodePolicyProfile, warnings: string[] }`
+    - `400` 非法模式、缺少请求体、非法 JSON 或校验失败（含 `details`）。
+- `POST /api/v1/abyss-nav/codes/policy/{mode}/copy`
+  - 方法：`POST`（其他返回 `405`）。
+  - 路径参数：`{mode}` 为源模式（`nether1` 或 `nether2`），非法返回 `400`。
+  - 请求体：`CopyCodePolicyRequest`
+    ```json
+    {
+      "targetMode": "nether2",
+      "clearLists": false
+    }
+    ```
+    - `targetMode` 必填，且必须与源 `{mode}` 不同（缺失、非法或相同均返回 `400`）。
+    - `clearLists` 可选，默认 `false`（保留目标模式原有 `pinIds` / `banIds`）；为 `true` 时清空目标 `pinIds` / `banIds`。始终保留目标原有 `enabled`。
+  - 响应：
+    - `200` `CodePolicyCopyResponse`: `{ sourceMode, targetMode, profile: AbyssCodePolicyProfile, document: AbyssCodePolicyDocument, warnings: string[] }`
+    - `400` 非法模式/同模式/校验失败。
+
+#### 预设管理
+- `GET /api/v1/abyss-nav/codes/presets`
+  - 方法：`GET`（其他返回 `405`）。
+  - 响应：`200` `CodePresetsListResponse`: `{ count: int, items: AbyssCodePolicyPreset[] }`。
+- `POST /api/v1/abyss-nav/codes/presets`
+  - 方法：`POST`（其他返回 `405`）。
+  - 请求体：`AbyssCodePolicyPreset`（`{ id, name, description, sourceMode: "nether1" | "nether2" | null, profile }`；`id` 必须唯一）。
+  - 响应：
+    - `201` `CodePresetWriteResponse`: `{ preset: AbyssCodePolicyPreset, warnings: string[] }`
+    - `400` 缺少请求体、ID 重复或校验失败（含 `details`）。
+- `PUT /api/v1/abyss-nav/codes/presets/{presetId}`
+  - 方法：`PUT`（其他返回 `405`）。
+  - 请求体：`AbyssCodePolicyPreset`（路径 `presetId` 覆盖体中 `id`）。
+  - 响应：
+    - `200` `CodePresetWriteResponse`: `{ preset: AbyssCodePolicyPreset, warnings: string[] }`
+    - `404` 预设不存在。
+    - `400` 缺少请求体或校验失败（含 `details`）。
+- `DELETE /api/v1/abyss-nav/codes/presets/{presetId}`
+  - 方法：`DELETE`（其他返回 `405`）。
+  - 响应：
+    - `200` `{ ok: true, deletedId: string }`
+    - `404` 预设不存在。
+- `POST /api/v1/abyss-nav/codes/presets/{presetId}/apply`
+  - 方法：`POST`（其他返回 `405`）。
+  - 请求体：`ApplyCodePresetRequest`
+    ```json
+    {
+      "targetMode": "nether2",
+      "clearLists": false
+    }
+    ```
+    - `targetMode` 必填（`nether1` 或 `nether2`），缺失或非法返回 `400`。
+    - 始终保留目标原有 `enabled`；跨模式或无模式预设不会注入不兼容 ID（并按目录过滤并给出 `warnings`），`clearLists: true` 时清空目标 `pinIds`/`banIds`。
+  - 响应：
+    - `200` `CodePresetApplyResponse`: `{ presetId, targetMode, profile: AbyssCodePolicyProfile, warnings: string[] }`
+    - `404` 预设不存在。
+    - `400` 非法 `targetMode`、缺少请求体或校验失败（含 `details`）。
+
+#### 抓码恢复与沙盒试算
+- `POST /api/v1/abyss-nav/codes/resume`
+  - 方法：`POST`（其他返回 `405`）。
+  - 请求体：无（忽略空体）。
+  - 作用：解除 `pausedNeedCodePicker` 暂停锁并重置代码事务状态机，返回更新后的 `AbyssNavStatusSnapshot`。
+  - 响应：`200` `AbyssNavStatusSnapshot`。
+- `POST /api/v1/abyss-nav/codes/evaluate-preview`
+  - 方法：`POST`（其他返回 `405`）。
+  - 请求体：`CodeEvaluatePreviewRequest`（基于缓存的不可变纯 C# 目录快照试算，不写盘、不重解析 IL2CPP 主表）：
+    ```json
+    {
+      "mode": "nether1",
+      "profile": null,
+      "codeIds": [10001, 10002, 40024],
+      "candidates": null,
+      "ownedCodes": [
+        { "codeId": 10001, "level": 1, "maxLevel": 1, "category": 1, "isHappening": false, "canRemoveOnReplace": true, "tabIndex": 0, "modelIndex": 0 }
+      ],
+      "maxCodeCount": 20,
+      "partyMembers": null,
+      "canReroll": false,
+      "remainingReroll": 0,
+      "canDecline": true,
+      "isForcedGrant": false,
+      "allowHappeningAsReplaceSource": false
+    }
+    ```
+    - `mode` 可选，省略或空白时默认 `"nether1"`；非法值返回 `400`。
+    - `profile` 可选；提供时仅用于本次试算覆盖（仍执行校验，非法返回 `400` + `details`），省略时使用当前持久化对应模式 Profile。
+    - `codeIds` 与 `candidates` 至少一项非空，均为空或缺失返回 `400`。
+    - `partyMembers` 可选；省略时运行时回退至当前实时队伍遥测。
+    - 权限开关：`canReroll`（默认 `false`）、`remainingReroll`（默认 `0`）、`canDecline`（默认 `true`）、`isForcedGrant`（默认 `false`）、`allowHappeningAsReplaceSource`（默认 `false`）。
+  - 响应：
+    - `200` `AbyssCodeEvaluationResult`（含 `decision`、`partyCoverage`、`candidates`、`eligibleRemoveTargets`、`fallbackTierUsed`、`usedForcedFallback`、`diagnostics`）。
+    - `400` 缺少请求体、非法 `mode`、候选为空、覆盖 `profile` 校验失败或目录不可用（含 `details`）。

@@ -141,6 +141,76 @@ public sealed class PauseAbyssNavRequest
     public string? Reason { get; set; }
 }
 
+public sealed class CopyCodePolicyRequest
+{
+    public string? TargetMode { get; set; }
+    public bool ClearLists { get; set; }
+}
+
+public sealed class ApplyCodePresetRequest
+{
+    public string? TargetMode { get; set; }
+    public bool ClearLists { get; set; }
+}
+
+public sealed class CodePolicyWriteResponse
+{
+    public AbyssCodePolicyDocument Document { get; set; } = new();
+    public List<string> Warnings { get; set; } = new();
+}
+
+public sealed class CodePolicyProfileWriteResponse
+{
+    public string Mode { get; set; } = string.Empty;
+    public AbyssCodePolicyProfile Profile { get; set; } = new();
+    public List<string> Warnings { get; set; } = new();
+}
+
+public sealed class CodePolicyCopyResponse
+{
+    public string SourceMode { get; set; } = string.Empty;
+    public string TargetMode { get; set; } = string.Empty;
+    public AbyssCodePolicyProfile Profile { get; set; } = new();
+    public AbyssCodePolicyDocument Document { get; set; } = new();
+    public List<string> Warnings { get; set; } = new();
+}
+
+public sealed class CodePresetsListResponse
+{
+    public int Count { get; set; }
+    public List<AbyssCodePolicyPreset> Items { get; set; } = new();
+}
+
+public sealed class CodePresetWriteResponse
+{
+    public AbyssCodePolicyPreset Preset { get; set; } = new();
+    public List<string> Warnings { get; set; } = new();
+}
+
+public sealed class CodePresetApplyResponse
+{
+    public string PresetId { get; set; } = string.Empty;
+    public string TargetMode { get; set; } = string.Empty;
+    public AbyssCodePolicyProfile Profile { get; set; } = new();
+    public List<string> Warnings { get; set; } = new();
+}
+
+public sealed class CodeEvaluatePreviewRequest
+{
+    public string? Mode { get; set; }
+    public AbyssCodePolicyProfile? Profile { get; set; }
+    public List<long>? CodeIds { get; set; }
+    public List<AbyssCodeCandidateSnapshot>? Candidates { get; set; }
+    public List<AbyssOwnedCodeSnapshot>? OwnedCodes { get; set; }
+    public int? MaxCodeCount { get; set; }
+    public List<AbyssPartyMemberSnapshot>? PartyMembers { get; set; }
+    public bool CanReroll { get; set; }
+    public int RemainingReroll { get; set; }
+    public bool CanDecline { get; set; } = true;
+    public bool IsForcedGrant { get; set; }
+    public bool AllowHappeningAsReplaceSource { get; set; }
+}
+
 public sealed class ReplaceRulesRequest
 {
     public List<SlRule>? Rules { get; set; }
@@ -202,9 +272,113 @@ public interface IApiBackend
         bool? enableSmartTripleTicket,
         int? targetFloorLimit,
         bool clearTargetFloorLimit);
+    // TEMPORARY Wave 1 default interface implementations so unchanged PluginApiBackend compiles;
+    // Wave 2 runtime-host implements all of these directly and removes the defaults.
+    AbyssNavStatusSnapshot UpdateAbyssNavSettings(
+        bool? enabled,
+        int? tripleTicketStartFloor,
+        bool? enableSmartTripleTicket,
+        int? targetFloorLimit,
+        bool clearTargetFloorLimit,
+        bool? codePickerObserveOnly) =>
+        UpdateAbyssNavSettings(
+            enabled,
+            tripleTicketStartFloor,
+            enableSmartTripleTicket,
+            targetFloorLimit,
+            clearTargetFloorLimit);
     AbyssNavStatusSnapshot PauseAbyssNav(string? reason);
     AbyssMapSnapshot GetAbyssNavMap(AbyssMode? mode);
     AbyssCodeCatalogSnapshot GetAbyssCodeCatalog(bool exportToDisk);
+
+    AbyssCodePolicyDocument GetAbyssCodePolicy() => throw new NotImplementedException();
+    bool SaveAbyssCodePolicy(
+        AbyssCodePolicyDocument document,
+        out AbyssCodePolicyDocument? saved,
+        out List<string> errors,
+        out List<string> warnings)
+    {
+        saved = null;
+        errors = new List<string> { "Not implemented." };
+        warnings = new List<string>();
+        return false;
+    }
+    AbyssCodePolicyProfile GetAbyssCodePolicyProfile(AbyssMode mode) => throw new NotImplementedException();
+    bool UpdateAbyssCodePolicyProfile(
+        AbyssMode mode,
+        AbyssCodePolicyProfile profile,
+        out AbyssCodePolicyProfile? saved,
+        out List<string> errors,
+        out List<string> warnings)
+    {
+        saved = null;
+        errors = new List<string> { "Not implemented." };
+        warnings = new List<string>();
+        return false;
+    }
+    bool CopyAbyssCodePolicy(
+        AbyssMode sourceMode,
+        AbyssMode targetMode,
+        bool clearLists,
+        out AbyssCodePolicyDocument? savedDoc,
+        out List<string> errors,
+        out List<string> warnings)
+    {
+        savedDoc = null;
+        errors = new List<string> { "Not implemented." };
+        warnings = new List<string>();
+        return false;
+    }
+    List<AbyssCodePolicyPreset> ListAbyssCodePresets() => throw new NotImplementedException();
+    bool CreateAbyssCodePreset(
+        AbyssCodePolicyPreset preset,
+        out AbyssCodePolicyPreset? created,
+        out List<string> errors,
+        out List<string> warnings)
+    {
+        created = null;
+        errors = new List<string> { "Not implemented." };
+        warnings = new List<string>();
+        return false;
+    }
+    bool UpdateAbyssCodePreset(
+        string presetId,
+        AbyssCodePolicyPreset preset,
+        out AbyssCodePolicyPreset? saved,
+        out List<string> errors,
+        out List<string> warnings,
+        out bool notFound)
+    {
+        saved = null;
+        errors = new List<string> { "Not implemented." };
+        warnings = new List<string>();
+        notFound = false;
+        return false;
+    }
+    bool DeleteAbyssCodePreset(string presetId) => throw new NotImplementedException();
+    bool ApplyAbyssCodePreset(
+        string presetId,
+        AbyssMode targetMode,
+        bool clearLists,
+        out AbyssCodePolicyProfile? applied,
+        out List<string> errors,
+        out List<string> warnings,
+        out bool notFound)
+    {
+        applied = null;
+        errors = new List<string> { "Not implemented." };
+        warnings = new List<string>();
+        notFound = false;
+        return false;
+    }
+    AbyssNavStatusSnapshot ResumeAbyssCodePicker() => throw new NotImplementedException();
+    AbyssCodeEvaluationResult? EvaluateAbyssCodePreview(
+        CodeEvaluatePreviewRequest request,
+        out List<string> errors)
+    {
+        errors = new List<string> { "Not implemented." };
+        return null;
+    }
 
     AbyssSlRulesDocument GetRulesDocument();
     bool ReplaceRules(AbyssMode mode, IReadOnlyList<SlRule> rules, out List<string> errors);

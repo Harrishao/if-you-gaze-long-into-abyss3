@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 
@@ -332,6 +333,7 @@ public sealed class ApiRouter
             bool? enableSmartTripleTicket = null;
             int? targetFloorLimit = null;
             bool clearTargetFloorLimit = false;
+            bool? codePickerObserveOnly = null;
 
             if (!string.IsNullOrWhiteSpace(body))
             {
@@ -419,6 +421,25 @@ public sealed class ApiRouter
                             return Error(400, "Field 'targetFloorLimit' must be an integer between 1 and 500, or null.");
                         }
                     }
+                    else if (string.Equals(prop.Name, "codePickerObserveOnly", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (prop.Value.ValueKind == JsonValueKind.True)
+                        {
+                            codePickerObserveOnly = true;
+                        }
+                        else if (prop.Value.ValueKind == JsonValueKind.False)
+                        {
+                            codePickerObserveOnly = false;
+                        }
+                        else if (prop.Value.ValueKind == JsonValueKind.Null)
+                        {
+                            codePickerObserveOnly = null;
+                        }
+                        else
+                        {
+                            return Error(400, "Field 'codePickerObserveOnly' must be a boolean.");
+                        }
+                    }
                 }
             }
 
@@ -427,7 +448,8 @@ public sealed class ApiRouter
                 tripleTicketStartFloor,
                 enableSmartTripleTicket,
                 targetFloorLimit,
-                clearTargetFloorLimit));
+                clearTargetFloorLimit,
+                codePickerObserveOnly));
         }
 
         if (segments.Length == 4 && IsSeg(segments[3], "pause"))
@@ -467,7 +489,23 @@ public sealed class ApiRouter
             return Ok(_backend.GetAbyssNavMap(mode));
         }
 
-        if (segments.Length == 5 && IsSeg(segments[3], "codes") && IsSeg(segments[4], "catalog"))
+        if (segments.Length >= 5 && IsSeg(segments[3], "codes"))
+        {
+            return HandleAbyssNavCodes(method, path, segments, query, body);
+        }
+
+        return Error(404, $"Route not found: {method} {path}");
+    }
+
+    private ApiResponse HandleAbyssNavCodes(
+        string method,
+        string path,
+        string[] segments,
+        IReadOnlyDictionary<string, string> query,
+        string body)
+    {
+        // GET /api/v1/abyss-nav/codes/catalog
+        if (segments.Length == 5 && IsSeg(segments[4], "catalog"))
         {
             if (method != "GET")
             {
@@ -483,6 +521,282 @@ public sealed class ApiRouter
             }
 
             return Ok(_backend.GetAbyssCodeCatalog(exportToDisk));
+        }
+
+        // /api/v1/abyss-nav/codes/policy...
+        if (IsSeg(segments[4], "policy"))
+        {
+            // GET | PUT /api/v1/abyss-nav/codes/policy
+            if (segments.Length == 5)
+            {
+                if (method == "GET")
+                {
+                    return OkCode(_backend.GetAbyssCodePolicy());
+                }
+
+                if (method == "PUT")
+                {
+                    AbyssCodePolicyDocument? doc = DeserializeCode<AbyssCodePolicyDocument>(body);
+                    if (doc == null)
+                    {
+                        return Error(400, "Policy document body is required.");
+                    }
+
+                    if (!_backend.SaveAbyssCodePolicy(doc, out AbyssCodePolicyDocument? saved, out List<string> errors, out List<string> warnings))
+                    {
+                        return Error(400, "Validation failed.", errors);
+                    }
+
+                    return OkCode(new CodePolicyWriteResponse
+                    {
+                        Document = saved ?? doc,
+                        Warnings = warnings
+                    });
+                }
+
+                return MethodNotAllowed(method, path);
+            }
+
+            // GET | PUT /api/v1/abyss-nav/codes/policy/{mode}
+            if (segments.Length == 6)
+            {
+                if (method != "GET" && method != "PUT")
+                {
+                    return MethodNotAllowed(method, path);
+                }
+
+                if (!AbyssModeExtensions.TryParseMode(segments[5], out AbyssMode mode))
+                {
+                    return Error(400, $"Invalid mode '{segments[5]}'. Expected 'nether1' or 'nether2'.");
+                }
+
+                if (method == "GET")
+                {
+                    return OkCode(_backend.GetAbyssCodePolicyProfile(mode));
+                }
+
+                AbyssCodePolicyProfile? profile = DeserializeCode<AbyssCodePolicyProfile>(body);
+                if (profile == null)
+                {
+                    return Error(400, "Policy profile body is required.");
+                }
+
+                if (!_backend.UpdateAbyssCodePolicyProfile(mode, profile, out AbyssCodePolicyProfile? saved, out List<string> errors, out List<string> warnings))
+                {
+                    return Error(400, "Validation failed.", errors);
+                }
+
+                return OkCode(new CodePolicyProfileWriteResponse
+                {
+                    Mode = mode.ToKey(),
+                    Profile = saved ?? profile,
+                    Warnings = warnings
+                });
+            }
+
+            // POST /api/v1/abyss-nav/codes/policy/{mode}/copy
+            if (segments.Length == 7 && IsSeg(segments[6], "copy"))
+            {
+                if (method != "POST")
+                {
+                    return MethodNotAllowed(method, path);
+                }
+
+                if (!AbyssModeExtensions.TryParseMode(segments[5], out AbyssMode sourceMode))
+                {
+                    return Error(400, $"Invalid mode '{segments[5]}'. Expected 'nether1' or 'nether2'.");
+                }
+
+                CopyCodePolicyRequest? req = DeserializeCode<CopyCodePolicyRequest>(body);
+                if (req == null || string.IsNullOrWhiteSpace(req.TargetMode))
+                {
+                    return Error(400, "Field 'targetMode' is required ('nether1' or 'nether2').");
+                }
+
+                if (!AbyssModeExtensions.TryParseMode(req.TargetMode.Trim(), out AbyssMode targetMode))
+                {
+                    return Error(400, $"Invalid targetMode '{req.TargetMode}'. Expected 'nether1' or 'nether2'.");
+                }
+
+                if (targetMode == sourceMode)
+                {
+                    return Error(400, $"targetMode '{targetMode.ToKey()}' must differ from source mode '{sourceMode.ToKey()}'.");
+                }
+
+                if (!_backend.CopyAbyssCodePolicy(sourceMode, targetMode, req.ClearLists, out AbyssCodePolicyDocument? savedDoc, out List<string> errors, out List<string> warnings))
+                {
+                    return Error(400, "Validation failed.", errors);
+                }
+
+                AbyssCodePolicyDocument resultDoc = savedDoc ?? _backend.GetAbyssCodePolicy();
+                return OkCode(new CodePolicyCopyResponse
+                {
+                    SourceMode = sourceMode.ToKey(),
+                    TargetMode = targetMode.ToKey(),
+                    Profile = resultDoc.GetProfile(targetMode),
+                    Document = resultDoc,
+                    Warnings = warnings
+                });
+            }
+
+            return Error(404, $"Route not found: {method} {path}");
+        }
+
+        // /api/v1/abyss-nav/codes/presets...
+        if (IsSeg(segments[4], "presets"))
+        {
+            // GET | POST /api/v1/abyss-nav/codes/presets
+            if (segments.Length == 5)
+            {
+                if (method == "GET")
+                {
+                    List<AbyssCodePolicyPreset> items = _backend.ListAbyssCodePresets();
+                    return OkCode(new CodePresetsListResponse
+                    {
+                        Count = items.Count,
+                        Items = items
+                    });
+                }
+
+                if (method == "POST")
+                {
+                    AbyssCodePolicyPreset? preset = DeserializeCode<AbyssCodePolicyPreset>(body);
+                    if (preset == null)
+                    {
+                        return Error(400, "Preset body is required.");
+                    }
+
+                    if (!_backend.CreateAbyssCodePreset(preset, out AbyssCodePolicyPreset? created, out List<string> errors, out List<string> warnings))
+                    {
+                        return Error(400, "Validation failed.", errors);
+                    }
+
+                    return CreatedCode(new CodePresetWriteResponse
+                    {
+                        Preset = created ?? preset,
+                        Warnings = warnings
+                    });
+                }
+
+                return MethodNotAllowed(method, path);
+            }
+
+            string presetId = segments[5];
+
+            // PUT | DELETE /api/v1/abyss-nav/codes/presets/{presetId}
+            if (segments.Length == 6)
+            {
+                if (method == "PUT")
+                {
+                    AbyssCodePolicyPreset? preset = DeserializeCode<AbyssCodePolicyPreset>(body);
+                    if (preset == null)
+                    {
+                        return Error(400, "Preset body is required.");
+                    }
+
+                    if (!_backend.UpdateAbyssCodePreset(presetId, preset, out AbyssCodePolicyPreset? saved, out List<string> errors, out List<string> warnings, out bool notFound))
+                    {
+                        return Error(notFound ? 404 : 400, notFound ? $"Preset '{presetId}' not found." : "Validation failed.", errors);
+                    }
+
+                    return OkCode(new CodePresetWriteResponse
+                    {
+                        Preset = saved ?? preset,
+                        Warnings = warnings
+                    });
+                }
+
+                if (method == "DELETE")
+                {
+                    if (!_backend.DeleteAbyssCodePreset(presetId))
+                    {
+                        return Error(404, $"Preset '{presetId}' not found.");
+                    }
+
+                    return OkCode(new { ok = true, deletedId = presetId });
+                }
+
+                return MethodNotAllowed(method, path);
+            }
+
+            // POST /api/v1/abyss-nav/codes/presets/{presetId}/apply
+            if (segments.Length == 7 && IsSeg(segments[6], "apply"))
+            {
+                if (method != "POST")
+                {
+                    return MethodNotAllowed(method, path);
+                }
+
+                ApplyCodePresetRequest? req = DeserializeCode<ApplyCodePresetRequest>(body);
+                if (req == null || string.IsNullOrWhiteSpace(req.TargetMode))
+                {
+                    return Error(400, "Field 'targetMode' is required ('nether1' or 'nether2').");
+                }
+
+                if (!AbyssModeExtensions.TryParseMode(req.TargetMode.Trim(), out AbyssMode targetMode))
+                {
+                    return Error(400, $"Invalid targetMode '{req.TargetMode}'. Expected 'nether1' or 'nether2'.");
+                }
+
+                if (!_backend.ApplyAbyssCodePreset(presetId, targetMode, req.ClearLists, out AbyssCodePolicyProfile? applied, out List<string> errors, out List<string> warnings, out bool notFound))
+                {
+                    return Error(notFound ? 404 : 400, notFound ? $"Preset '{presetId}' not found." : "Validation failed.", errors);
+                }
+
+                return OkCode(new CodePresetApplyResponse
+                {
+                    PresetId = presetId,
+                    TargetMode = targetMode.ToKey(),
+                    Profile = applied!,
+                    Warnings = warnings
+                });
+            }
+
+            return Error(404, $"Route not found: {method} {path}");
+        }
+
+        // POST /api/v1/abyss-nav/codes/resume
+        if (segments.Length == 5 && IsSeg(segments[4], "resume"))
+        {
+            return method == "POST" ? OkCode(_backend.ResumeAbyssCodePicker()) : MethodNotAllowed(method, path);
+        }
+
+        // POST /api/v1/abyss-nav/codes/evaluate-preview
+        if (segments.Length == 5 && IsSeg(segments[4], "evaluate-preview"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            CodeEvaluatePreviewRequest? req = DeserializeCode<CodeEvaluatePreviewRequest>(body);
+            if (req == null)
+            {
+                return Error(400, "Request body is required.");
+            }
+
+            AbyssMode mode = AbyssMode.Nether1;
+            if (!string.IsNullOrWhiteSpace(req.Mode) && !AbyssModeExtensions.TryParseMode(req.Mode.Trim(), out mode))
+            {
+                return Error(400, $"Invalid mode '{req.Mode}'. Expected 'nether1' or 'nether2'.");
+            }
+
+            req.Mode = mode.ToKey();
+
+            bool hasCodeIds = req.CodeIds != null && req.CodeIds.Count > 0;
+            bool hasCandidates = req.Candidates != null && req.Candidates.Count > 0;
+            if (!hasCodeIds && !hasCandidates)
+            {
+                return Error(400, "At least one of 'codeIds' or 'candidates' must be non-empty.");
+            }
+
+            AbyssCodeEvaluationResult? result = _backend.EvaluateAbyssCodePreview(req, out List<string> errors);
+            if (result == null)
+            {
+                return Error(400, errors.Count > 0 ? "Validation failed." : "Unable to evaluate code preview.", errors.Count > 0 ? errors : null);
+            }
+
+            return OkCode(result);
         }
 
         return Error(404, $"Route not found: {method} {path}");
@@ -641,6 +955,16 @@ public sealed class ApiRouter
         return JsonSerializer.Deserialize<T>(body, SlJsonOptions.Compact);
     }
 
+    private static T? DeserializeCode<T>(string body) where T : class
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        return JsonSerializer.Deserialize<T>(body, AbyssCodeJsonOptions.Compact);
+    }
+
     private static bool TryGetQueryLong(IReadOnlyDictionary<string, string> query, string key, out long value)
     {
         value = 0;
@@ -672,6 +996,12 @@ public sealed class ApiRouter
 
     private static ApiResponse Created(object payload) =>
         new(201, JsonSerializer.Serialize(payload, SlJsonOptions.Compact));
+
+    private static ApiResponse OkCode(object payload) =>
+        new(200, JsonSerializer.Serialize(payload, AbyssCodeJsonOptions.Compact));
+
+    private static ApiResponse CreatedCode(object payload) =>
+        new(201, JsonSerializer.Serialize(payload, AbyssCodeJsonOptions.Compact));
 
     private static ApiResponse MethodNotAllowed(string method, string path) =>
         Error(405, $"Method {method} is not allowed on {path}.");
