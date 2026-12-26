@@ -34,6 +34,12 @@ public static class PluginConfig
     public static ConfigEntry<float> ReturnReadyBufferSeconds { get; private set; } = null!;
     public static ConfigEntry<float> ReturnTimeoutSeconds { get; private set; } = null!;
 
+    public static ConfigEntry<bool> EnableGeneralSl { get; private set; } = null!;
+    public static ConfigEntry<float> GeneralSlReadyBufferSeconds { get; private set; } = null!;
+    public static ConfigEntry<float> GeneralSlBattleTimeoutSeconds { get; private set; } = null!;
+    public static ConfigEntry<float> GeneralSlRetrySettleSeconds { get; private set; } = null!;
+    public static ConfigEntry<float> GeneralSlRetryTimeoutSeconds { get; private set; } = null!;
+
     public static ConfigEntry<bool> EnableLocalApi { get; private set; } = null!;
     public static ConfigEntry<int> PreferredPort { get; private set; } = null!;
     public static ConfigEntry<bool> AllowLan { get; private set; } = null!;
@@ -206,6 +212,41 @@ public static class PluginConfig
             "ReturnTimeoutSeconds",
             30f,
             "等待战斗场景及区域加载就绪的最大超时秒数"
+        );
+
+        EnableGeneralSl = config.Bind(
+            "GeneralSL",
+            "EnableGeneralSl",
+            false,
+            "是否启用通用 SL（适用于除深渊与教学/试玩关卡外的战斗，未命中时触发战败并自动点击再挑战）"
+        );
+
+        GeneralSlReadyBufferSeconds = config.Bind(
+            "GeneralSL",
+            "GeneralSlReadyBufferSeconds",
+            0.5f,
+            "内部缓冲：战斗就绪后再等待多少秒触发战败（Exploration 期间冻结时间，Disaster 不冻结）"
+        );
+
+        GeneralSlBattleTimeoutSeconds = config.Bind(
+            "GeneralSL",
+            "GeneralSlBattleTimeoutSeconds",
+            30f,
+            "等待战斗场景及战斗就绪的最大超时秒数"
+        );
+
+        GeneralSlRetrySettleSeconds = config.Bind(
+            "GeneralSL",
+            "GeneralSlRetrySettleSeconds",
+            1.2f,
+            "内部缓冲：战败结算再挑战按钮出现并可点击后再等待多少秒点击"
+        );
+
+        GeneralSlRetryTimeoutSeconds = config.Bind(
+            "GeneralSL",
+            "GeneralSlRetryTimeoutSeconds",
+            40f,
+            "等待战败结算及再挑战按钮就绪的最大超时秒数"
         );
 
         EnableLocalApi = config.Bind(

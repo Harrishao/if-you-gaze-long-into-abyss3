@@ -25,7 +25,8 @@ public class ApiRouterTests : IDisposable
         Directory.CreateDirectory(_tempDir);
         _backend = new FakeBackend(
             Path.Combine(_tempDir, "rules.json"),
-            Path.Combine(_tempDir, "code-policy.json"));
+            Path.Combine(_tempDir, "code-policy.json"),
+            Path.Combine(_tempDir, "general-sl-condition.json"));
         _router = new ApiRouter(_backend);
     }
 
@@ -173,9 +174,128 @@ public class ApiRouterTests : IDisposable
         PluginStatusResponse parsed = JsonSerializer.Deserialize<PluginStatusResponse>(resp.BodyJson, SlJsonOptions.Compact)!;
         Assert.NotNull(parsed.AbyssNav);
         Assert.Equal(90, parsed.AbyssNav.TripleTicketStartFloor);
+        Assert.NotNull(parsed.GeneralSl);
+        Assert.True(doc.RootElement.TryGetProperty("generalSl", out JsonElement generalSl));
+        Assert.Equal(JsonValueKind.Object, generalSl.ValueKind);
         Assert.NotNull(parsed.Automation);
         Assert.NotNull(parsed.Automation.Tasks);
         Assert.NotNull(parsed.Automation.RecentActivities);
+    }
+
+    [Fact]
+    public void GeneralSlEndpoints_CoverStatusSettingsConditionAbortPreviewAndValidation()
+    {
+        // Status & method checks
+        ApiResponse statusResp = _router.Handle(new ApiRequest("GET", "/api/v1/general-sl/status", EmptyQuery(), ""));
+        Assert.Equal(200, statusResp.StatusCode);
+        GeneralSlStatusDto initial = JsonSerializer.Deserialize<GeneralSlStatusDto>(statusResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.False(initial.Enabled);
+        Assert.False(initial.HasCondition);
+        Assert.Equal(405, _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/status", EmptyQuery(), "")).StatusCode);
+
+        // Settings
+        ApiResponse enableResp = _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/settings", EmptyQuery(), """{"enabled":true}"""));
+        Assert.Equal(200, enableResp.StatusCode);
+        Assert.True(JsonSerializer.Deserialize<GeneralSlStatusDto>(enableResp.BodyJson, SlJsonOptions.Compact)!.Enabled);
+        Assert.Equal(200, _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/settings", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/settings", EmptyQuery(), """{"enabled":"yes"}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/settings", EmptyQuery(), "[]")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/general-sl/settings", EmptyQuery(), "")).StatusCode);
+
+        // Abort
+        ApiResponse abortResp = _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/abort", EmptyQuery(), """{"reason":"手动停"}"""));
+        Assert.Equal(200, abortResp.StatusCode);
+        Assert.Equal("手动停", _backend.LastGeneralSlAbortReason);
+        ApiResponse abortDefault = _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/abort", EmptyQuery(), ""));
+        Assert.Equal(200, abortDefault.StatusCode);
+        Assert.Equal("通过 API 手动中止通用 SL", _backend.LastGeneralSlAbortReason);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/general-sl/abort", EmptyQuery(), "")).StatusCode);
+
+        // Condition GET / PUT (bare node) / PUT (wrapped) / PUT null / DELETE
+        ApiResponse condGet0 = _router.Handle(new ApiRequest("GET", "/api/v1/general-sl/condition", EmptyQuery(), ""));
+        Assert.Equal(200, condGet0.StatusCode);
+        Assert.Null(JsonSerializer.Deserialize<GeneralSlConditionDocument>(condGet0.BodyJson, SlJsonOptions.Compact)!.Condition);
+        Assert.Equal(405, _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/condition", EmptyQuery(), "{}")).StatusCode);
+
+        string bareNode = """{"type":"item","contentIds":[14000500],"contentType":0,"minCount":1}""";
+        ApiResponse putBare = _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/condition", EmptyQuery(), bareNode));
+        Assert.Equal(200, putBare.StatusCode);
+        GeneralSlConditionDocument bareDoc = JsonSerializer.Deserialize<GeneralSlConditionDocument>(putBare.BodyJson, SlJsonOptions.Compact)!;
+        Assert.NotNull(bareDoc.Condition);
+        Assert.Null(bareDoc.Condition!.ContentType);
+        Assert.True(JsonSerializer.Deserialize<GeneralSlStatusDto>(
+            _router.Handle(new ApiRequest("GET", "/api/v1/general-sl/status", EmptyQuery(), "")).BodyJson,
+            SlJsonOptions.Compact)!.HasCondition);
+
+        string wrappedNode = """{"condition":{"type":"or","children":[{"type":"item","contentIds":[14000500],"minCount":1}]}}""";
+        ApiResponse putWrapped = _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/condition", EmptyQuery(), wrappedNode));
+        Assert.Equal(200, putWrapped.StatusCode);
+        Assert.Equal(SlConditionTypes.Or, JsonSerializer.Deserialize<GeneralSlConditionDocument>(putWrapped.BodyJson, SlJsonOptions.Compact)!.Condition!.Type);
+
+        // Invalid PUT payloads
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/condition", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/condition", EmptyQuery(), "[]")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/condition", EmptyQuery(), """{"foo":1}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/condition", EmptyQuery(), """{"condition":"bad"}""")).StatusCode);
+
+        ApiResponse invalidCond = _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/condition", EmptyQuery(), """{"type":"item","contentIds":[],"minCount":0}"""));
+        Assert.Equal(400, invalidCond.StatusCode);
+        ApiErrorBody invalidErr = JsonSerializer.Deserialize<ApiErrorBody>(invalidCond.BodyJson, SlJsonOptions.Compact)!;
+        Assert.NotNull(invalidErr.Details);
+        Assert.True(invalidErr.Details!.Count >= 2);
+
+        // Evaluate preview (virtual drops + stored condition, captureId, override condition, invalid override)
+        string previewMatch = """
+        {
+          "source": "EncounterQuest",
+          "questType": 5,
+          "drops": [{ "contentType": 70, "contentId": 14000500, "amount": 1, "name": "炎之弓" }]
+        }
+        """;
+        ApiResponse evalMatch = _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/evaluate-preview", EmptyQuery(), previewMatch));
+        Assert.Equal(200, evalMatch.StatusCode);
+        Assert.Equal(SlDecisionKind.Keep, JsonSerializer.Deserialize<GeneralSlEvaluationResult>(evalMatch.BodyJson, SlJsonOptions.Compact)!.Decision);
+
+        string previewMiss = """
+        {
+          "source": "DisasterQuest",
+          "questType": 4,
+          "drops": [{ "contentType": 30, "contentId": 999, "amount": 1 }]
+        }
+        """;
+        Assert.Equal(SlDecisionKind.Reroll, JsonSerializer.Deserialize<GeneralSlEvaluationResult>(
+            _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/evaluate-preview", EmptyQuery(), previewMiss)).BodyJson,
+            SlJsonOptions.Compact)!.Decision);
+
+        _backend.AddRecentCapture(new LootCaptureRecord
+        {
+            CaptureId = 88,
+            Source = "EncounterQuest",
+            QuestType = 5,
+            QuestId = 55,
+            StageType = 1,
+            Drops = new List<LootDropEntry> { new() { ContentType = 70, ContentId = 14000500, Amount = 1 } }
+        });
+        ApiResponse evalCap = _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/evaluate-preview", EmptyQuery(), """{"captureId":88}"""));
+        Assert.Equal(200, evalCap.StatusCode);
+        Assert.Equal(SlDecisionKind.Keep, JsonSerializer.Deserialize<GeneralSlEvaluationResult>(evalCap.BodyJson, SlJsonOptions.Compact)!.Decision);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/evaluate-preview", EmptyQuery(), """{"captureId":999}""")).StatusCode);
+
+        string badOverride = """{"drops":[],"condition":{"type":"item","contentIds":[],"minCount":0}}""";
+        ApiResponse badOverrideResp = _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/evaluate-preview", EmptyQuery(), badOverride));
+        Assert.Equal(400, badOverrideResp.StatusCode);
+        Assert.NotNull(JsonSerializer.Deserialize<ApiErrorBody>(badOverrideResp.BodyJson, SlJsonOptions.Compact)!.Details);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/general-sl/evaluate-preview", EmptyQuery(), "")).StatusCode);
+
+        // PUT {"condition":null} clears condition, DELETE also clears condition
+        ApiResponse putNull = _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/condition", EmptyQuery(), """{"condition":null}"""));
+        Assert.Equal(200, putNull.StatusCode);
+        Assert.Null(JsonSerializer.Deserialize<GeneralSlConditionDocument>(putNull.BodyJson, SlJsonOptions.Compact)!.Condition);
+
+        _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/condition", EmptyQuery(), bareNode));
+        ApiResponse delResp = _router.Handle(new ApiRequest("DELETE", "/api/v1/general-sl/condition", EmptyQuery(), ""));
+        Assert.Equal(200, delResp.StatusCode);
+        Assert.Null(JsonSerializer.Deserialize<GeneralSlConditionDocument>(delResp.BodyJson, SlJsonOptions.Compact)!.Condition);
     }
 
     [Fact]
@@ -904,11 +1024,14 @@ public class ApiRouterTests : IDisposable
     private sealed class FakeBackend : IApiBackend
     {
         private readonly AbyssSlRulesStore _store;
+        private readonly GeneralSlConditionStore _generalConditionStore;
         private readonly AbyssCodePolicyStore _policyStore;
         private readonly AbyssCodeCatalogSnapshot _catalogSnapshot;
         private readonly AbyssCodeCatalogIndex _catalogIndex;
         private readonly LootStatsAggregator _stats = new();
+        private readonly List<LootCaptureRecord> _recentCaptures = new();
         private bool _enabled;
+        private bool _generalSlEnabled;
         private bool _defeatProtection = true;
         private bool _navEnabled;
         private int _tripleTicketStartFloor = 90;
@@ -920,6 +1043,7 @@ public class ApiRouterTests : IDisposable
         public PluginLogBuffer LogBuffer { get; } = new(50);
         public bool SimulateAutomationNotReady { get; set; }
         public string? LastAutomationStopReason { get; private set; }
+        public string? LastGeneralSlAbortReason { get; private set; }
         public string? LastClearedBucket { get; private set; }
         public bool LastClearTargetFloorLimit { get; private set; }
         public string? LastPauseReason { get; private set; }
@@ -927,16 +1051,19 @@ public class ApiRouterTests : IDisposable
         public bool LastCatalogExportToDisk { get; private set; }
         public int ResumeCodePickerCallCount { get; private set; }
 
-        public FakeBackend(string rulesPath, string policyPath)
+        public FakeBackend(string rulesPath, string policyPath, string generalConditionPath)
         {
             _store = new AbyssSlRulesStore(rulesPath);
+            _generalConditionStore = new GeneralSlConditionStore(generalConditionPath);
             _policyStore = new AbyssCodePolicyStore(policyPath);
             _catalogSnapshot = BuildSyntheticCodeCatalog();
             _catalogIndex = AbyssCodeCatalogIndex.FromSnapshot(_catalogSnapshot);
         }
 
+        public void AddRecentCapture(LootCaptureRecord record) => _recentCaptures.Add(record);
+
         public HealthResponse GetHealth() => new() { PluginName = "Test", Version = "0.1.0" };
-        public PluginStatusResponse GetStatus() => new() { ActiveScene = "Home", AbyssSl = BuildSlStatus(), AbyssNav = BuildNavStatus(), Automation = GetAutomationStatus() };
+        public PluginStatusResponse GetStatus() => new() { ActiveScene = "Home", AbyssSl = BuildSlStatus(), GeneralSl = BuildGeneralSlStatus(), AbyssNav = BuildNavStatus(), Automation = GetAutomationStatus() };
         public ResolvedItemDto ResolveItem(long contentId, int? contentType) => new() { ContentId = contentId, ContentType = contentType ?? 31, Name = "鉴定透镜" };
 
         public AbyssSlStatusDto UpdateAbyssSlSettings(bool? enabled, bool? defeatProtectionEnabled)
@@ -947,6 +1074,92 @@ public class ApiRouterTests : IDisposable
         }
 
         public AbyssSlStatusDto AbortAbyssSl() => BuildSlStatus();
+
+        public GeneralSlStatusDto GetGeneralSlStatus() => BuildGeneralSlStatus();
+
+        public GeneralSlStatusDto UpdateGeneralSlSettings(bool? enabled)
+        {
+            if (enabled.HasValue) _generalSlEnabled = enabled.Value;
+            return BuildGeneralSlStatus();
+        }
+
+        public GeneralSlStatusDto AbortGeneralSl(string? reason)
+        {
+            LastGeneralSlAbortReason = reason;
+            return BuildGeneralSlStatus();
+        }
+
+        public GeneralSlConditionDocument GetGeneralSlCondition() => _generalConditionStore.GetSnapshot();
+
+        public bool SaveGeneralSlCondition(
+            SlConditionNode? condition,
+            out GeneralSlConditionDocument? saved,
+            out List<string> errors) =>
+            _generalConditionStore.SaveCondition(condition, out saved, out errors);
+
+        public GeneralSlConditionDocument ClearGeneralSlCondition() => _generalConditionStore.ClearCondition();
+
+        public GeneralSlEvaluationResult? EvaluateGeneralSlPreview(
+            string? source,
+            int? questType,
+            long? questId,
+            IReadOnlyList<LootDropEntry>? drops,
+            SlConditionNode? overrideCondition,
+            long? captureId,
+            out string? error,
+            out List<string>? validationErrors)
+        {
+            error = null;
+            validationErrors = null;
+
+            SlConditionNode? conditionToUse;
+            if (overrideCondition != null)
+            {
+                conditionToUse = SlRuleValidator.NormalizeNode(overrideCondition);
+                var errs = new List<string>();
+                SlRuleValidator.ValidateCondition(conditionToUse, errs, depth: 0);
+                if (errs.Count > 0)
+                {
+                    validationErrors = errs;
+                    return null;
+                }
+            }
+            else
+            {
+                conditionToUse = _generalConditionStore.GetSnapshot().Condition;
+            }
+
+            LootCaptureRecord record;
+            if (captureId.HasValue && captureId.Value > 0)
+            {
+                LootCaptureRecord? found = _recentCaptures.Find(c => c.CaptureId == captureId.Value);
+                if (found == null)
+                {
+                    error = $"Capture #{captureId.Value} not found in recent history.";
+                    return null;
+                }
+
+                record = found;
+            }
+            else
+            {
+                int resolvedQuestType = questType ?? 5;
+                int inferredStageType = resolvedQuestType is 4 or 102 ? 2 : 1;
+                record = new LootCaptureRecord
+                {
+                    CaptureId = 0,
+                    Source = !string.IsNullOrWhiteSpace(source)
+                        ? source.Trim()
+                        : LootSourceClassifier.FromQuestType(resolvedQuestType, inferredStageType).ToString(),
+                    QuestType = resolvedQuestType,
+                    QuestId = questId ?? 0,
+                    StageType = inferredStageType,
+                    Drops = drops != null ? new List<LootDropEntry>(drops) : new List<LootDropEntry>()
+                };
+            }
+
+            return GeneralSlRuleEvaluator.Evaluate(record, conditionToUse);
+        }
 
         public AbyssNavStatusSnapshot GetAbyssNavStatus() => BuildNavStatus();
 
@@ -1406,6 +1619,12 @@ public class ApiRouterTests : IDisposable
         public PluginLogQueryResult ClearPluginLogs() => LogBuffer.Clear();
 
         private AbyssSlStatusDto BuildSlStatus() => new() { Enabled = _enabled, DefeatProtectionEnabled = _defeatProtection };
+
+        private GeneralSlStatusDto BuildGeneralSlStatus() => new()
+        {
+            Enabled = _generalSlEnabled,
+            HasCondition = _generalConditionStore.GetSnapshot().Condition != null
+        };
 
         private AbyssNavStatusSnapshot BuildNavStatus() => new()
         {

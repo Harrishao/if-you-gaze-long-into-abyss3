@@ -73,6 +73,7 @@ public class Behaviour : MonoBehaviour
     {
         LocalApiServer.Stop();
         AbyssNavRuntimeHost.Shutdown();
+        GeneralSlRuntimeHost.Shutdown();
         AbyssSlRuntimeHost.Shutdown();
         LootRuntimeHost.Shutdown();
         PluginLogRuntimeHost.Shutdown();
@@ -103,6 +104,7 @@ public class Behaviour : MonoBehaviour
 
         LocalApiServer.Stop();
         AbyssNavRuntimeHost.Shutdown();
+        GeneralSlRuntimeHost.Shutdown();
         AbyssSlRuntimeHost.Shutdown();
         LootRuntimeHost.Shutdown();
         PluginLogRuntimeHost.Shutdown();
@@ -146,6 +148,7 @@ public class Behaviour : MonoBehaviour
         LocalApiServer.PumpMainThread();
         LootRuntimeHost.PumpMainThread();
         AbyssSlRuntimeHost.TickMainThread(unscaledDt);
+        GeneralSlRuntimeHost.TickMainThread(unscaledDt);
         AbyssNavRuntimeHost.TickMainThread(unscaledDt);
 
         if (_toastTimer > 0f)

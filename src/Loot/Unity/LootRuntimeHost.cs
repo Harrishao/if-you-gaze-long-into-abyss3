@@ -174,6 +174,20 @@ public static class LootRuntimeHost
         return _metadataResolver.Resolve(contentType, contentId, dropRarityLevel: 0);
     }
 
+    public static ResolvedItemMetadata ResolveItemMetadataWithProbe(
+        long contentId,
+        int? contentType,
+        out int resolvedContentType)
+    {
+        if (_metadataResolver == null)
+        {
+            resolvedContentType = contentType is > 0 ? contentType.Value : LootItemClassifier.NetherItemContentType;
+            return new ResolvedItemMetadata(string.Empty, LootRarity.None);
+        }
+
+        return LootItemClassifier.ResolveWithAutoProbe(_metadataResolver, contentId, contentType, out resolvedContentType);
+    }
+
     public static void Shutdown()
     {
         if (!_initialized)

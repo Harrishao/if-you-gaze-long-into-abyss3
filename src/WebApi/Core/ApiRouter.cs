@@ -89,6 +89,11 @@ public sealed class ApiRouter
                 return HandleAbyssSl(method, path, segments, request.Body);
             }
 
+            if (segments.Length >= 4 && IsSeg(segments[2], "general-sl"))
+            {
+                return HandleGeneralSl(method, path, segments, request.Body);
+            }
+
             if (segments.Length >= 4 && IsSeg(segments[2], "abyss-nav"))
             {
                 return HandleAbyssNav(method, path, segments, request.Query, request.Body);
@@ -316,6 +321,176 @@ public sealed class ApiRouter
 
                 return Created(copied!);
             }
+        }
+
+        return Error(404, $"Route not found: {method} {path}");
+    }
+
+    private ApiResponse HandleGeneralSl(string method, string path, string[] segments, string body)
+    {
+        if (segments.Length == 4 && IsSeg(segments[3], "status"))
+        {
+            return method == "GET" ? Ok(_backend.GetGeneralSlStatus()) : MethodNotAllowed(method, path);
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "settings"))
+        {
+            if (method != "PUT")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            bool? enabled = null;
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                using JsonDocument doc = JsonDocument.Parse(body);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return Error(400, "Request body must be a JSON object.");
+                }
+
+                foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+                {
+                    if (string.Equals(prop.Name, "enabled", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out enabled, out string? err))
+                        {
+                            return Error(400, err!);
+                        }
+                    }
+                }
+            }
+
+            return Ok(_backend.UpdateGeneralSlSettings(enabled));
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "abort"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            AbortGeneralSlRequest? req = string.IsNullOrWhiteSpace(body)
+                ? null
+                : Deserialize<AbortGeneralSlRequest>(body);
+            string reason = string.IsNullOrWhiteSpace(req?.Reason)
+                ? "通过 API 手动中止通用 SL"
+                : req!.Reason!.Trim();
+            return Ok(_backend.AbortGeneralSl(reason));
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "condition"))
+        {
+            if (method == "GET")
+            {
+                return Ok(_backend.GetGeneralSlCondition());
+            }
+
+            if (method == "DELETE")
+            {
+                return Ok(_backend.ClearGeneralSlCondition());
+            }
+
+            if (method != "PUT")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return Error(400, "Request body is required.");
+            }
+
+            SlConditionNode? condition;
+            using (JsonDocument doc = JsonDocument.Parse(body))
+            {
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return Error(400, "Request body must be a JSON object.");
+                }
+
+                bool hasConditionProp = false;
+                bool hasTypeProp = false;
+                JsonElement conditionElement = default;
+
+                foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+                {
+                    if (string.Equals(prop.Name, "condition", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasConditionProp = true;
+                        conditionElement = prop.Value;
+                    }
+                    else if (string.Equals(prop.Name, "type", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasTypeProp = true;
+                    }
+                }
+
+                if (hasConditionProp)
+                {
+                    if (conditionElement.ValueKind == JsonValueKind.Null)
+                    {
+                        condition = null;
+                    }
+                    else if (conditionElement.ValueKind == JsonValueKind.Object)
+                    {
+                        condition = JsonSerializer.Deserialize<SlConditionNode>(conditionElement.GetRawText(), SlJsonOptions.Compact);
+                    }
+                    else
+                    {
+                        return Error(400, "Field 'condition' must be a JSON object or null.");
+                    }
+                }
+                else if (hasTypeProp)
+                {
+                    condition = JsonSerializer.Deserialize<SlConditionNode>(body, SlJsonOptions.Compact);
+                }
+                else
+                {
+                    return Error(400, "Body must be a condition node object or contain a 'condition' property.");
+                }
+            }
+
+            if (!_backend.SaveGeneralSlCondition(condition, out GeneralSlConditionDocument? saved, out List<string> errors))
+            {
+                return Error(400, "Validation failed.", errors);
+            }
+
+            return Ok(saved!);
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "evaluate-preview"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            GeneralSlEvaluatePreviewRequest? req = Deserialize<GeneralSlEvaluatePreviewRequest>(body);
+            if (req == null)
+            {
+                return Error(400, "Request body is required.");
+            }
+
+            GeneralSlEvaluationResult? eval = _backend.EvaluateGeneralSlPreview(
+                req.Source,
+                req.QuestType,
+                req.QuestId,
+                req.Drops,
+                req.Condition,
+                req.CaptureId,
+                out string? error,
+                out List<string>? validationErrors);
+
+            if (eval == null)
+            {
+                return validationErrors != null && validationErrors.Count > 0
+                    ? Error(400, "Validation failed.", validationErrors)
+                    : Error(400, error ?? "Unable to evaluate general SL preview.");
+            }
+
+            return Ok(eval);
         }
 
         return Error(404, $"Route not found: {method} {path}");

@@ -290,4 +290,85 @@ public class LootItemClassifierTests
         Assert.Empty(LootItemClassifier.ParseStageDetailDrops("{not valid json"));
         Assert.Empty(LootItemClassifier.ParseStageDetailDrops(null));
     }
+
+    private sealed class FakeMetadataLookup : IItemMetadataLookup
+    {
+        private readonly Dictionary<(int, long), ResolvedItemMetadata> _entries = new();
+        public List<(int ContentType, long ContentId)> Queries { get; } = new();
+
+        public void Add(int contentType, long contentId, ResolvedItemMetadata metadata) =>
+            _entries[(contentType, contentId)] = metadata;
+
+        public ResolvedItemMetadata Resolve(int contentType, long contentId, int dropRarityLevel)
+        {
+            Queries.Add((contentType, contentId));
+            return _entries.TryGetValue((contentType, contentId), out ResolvedItemMetadata? meta)
+                ? meta
+                : new ResolvedItemMetadata(string.Empty, LootRarity.None);
+        }
+    }
+
+    [Fact]
+    public void ResolveWithAutoProbe_PrefersNetherItemWhenUnset()
+    {
+        var lookup = new FakeMetadataLookup();
+        lookup.Add(31, 110001, new ResolvedItemMetadata("鉴定透镜", LootRarity.SSR));
+        lookup.Add(70, 110001, new ResolvedItemMetadata("同名武器", LootRarity.LE));
+
+        ResolvedItemMetadata meta = LootItemClassifier.ResolveWithAutoProbe(
+            lookup, 110001, explicitContentType: null, out int resolvedType);
+
+        Assert.Equal(31, resolvedType);
+        Assert.Equal("鉴定透镜", meta.Name);
+        Assert.Equal(new[] { (31, 110001L) }, lookup.Queries);
+    }
+
+    [Theory]
+    [InlineData(70, "炎之弓")]
+    [InlineData(80, "骑士铠")]
+    [InlineData(90, "星之护符")]
+    [InlineData(30, "经验药水")]
+    [InlineData(33, "限时道具")]
+    public void ResolveWithAutoProbe_ProbesFallbackContentTypesInOrder(int hitType, string expectedName)
+    {
+        var lookup = new FakeMetadataLookup();
+        lookup.Add(hitType, 14000500, new ResolvedItemMetadata(expectedName, LootRarity.LE));
+
+        ResolvedItemMetadata meta = LootItemClassifier.ResolveWithAutoProbe(
+            lookup, 14000500, explicitContentType: null, out int resolvedType);
+
+        Assert.Equal(hitType, resolvedType);
+        Assert.Equal(expectedName, meta.Name);
+        Assert.Equal(LootRarity.LE, meta.Rarity);
+    }
+
+    [Fact]
+    public void ResolveWithAutoProbe_FallsBackToNetherItemWhenAllMiss()
+    {
+        var lookup = new FakeMetadataLookup();
+
+        ResolvedItemMetadata meta = LootItemClassifier.ResolveWithAutoProbe(
+            lookup, 999999, explicitContentType: null, out int resolvedType);
+
+        Assert.Equal(LootItemClassifier.NetherItemContentType, resolvedType);
+        Assert.Equal(string.Empty, meta.Name);
+        Assert.Equal(LootRarity.None, meta.Rarity);
+        Assert.Equal(
+            new[] { 31, 70, 80, 90, 30, 33 },
+            lookup.Queries.ConvertAll(q => q.ContentType));
+    }
+
+    [Fact]
+    public void ResolveWithAutoProbe_ExplicitContentTypeDoesNotCrossProbe()
+    {
+        var lookup = new FakeMetadataLookup();
+        lookup.Add(70, 14000500, new ResolvedItemMetadata("炎之弓", LootRarity.LE));
+
+        ResolvedItemMetadata meta = LootItemClassifier.ResolveWithAutoProbe(
+            lookup, 14000500, explicitContentType: 30, out int resolvedType);
+
+        Assert.Equal(30, resolvedType);
+        Assert.Equal(string.Empty, meta.Name);
+        Assert.Equal(new[] { (30, 14000500L) }, lookup.Queries);
+    }
 }

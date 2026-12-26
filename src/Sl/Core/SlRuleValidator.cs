@@ -146,6 +146,7 @@ public static class SlRuleValidator
         if (type == SlConditionTypes.Item)
         {
             normalized.ContentIds = DeduplicatePositiveLongs(node.ContentIds);
+            normalized.ContentType = node.ContentType is > 0 ? node.ContentType : null;
             normalized.EquipmentTypes = null;
             normalized.MinBagRank = null;
             normalized.MaxBagRank = null;

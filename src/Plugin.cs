@@ -26,6 +26,7 @@ public class Plugin : BasePlugin
 
         LootRuntimeHost.Initialize();
         AbyssSlRuntimeHost.Initialize();
+        GeneralSlRuntimeHost.Initialize();
         AbyssNavRuntimeHost.Initialize();
 
         ClassInjector.RegisterTypeInIl2Cpp<Behaviour>();
