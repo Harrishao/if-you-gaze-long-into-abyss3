@@ -78,12 +78,12 @@ public static class AbyssNavRuntimeHost
             AbyssNavSettings loaded = LoadSettings(_settingsPath);
             _coordinator.ApplySettings(new AbyssNavSettingsPatch
             {
-                Enabled = loaded.Enabled,
+                // Never silently promote a saved observation session to live input.
+                Enabled = loaded.Enabled && !loaded.CodePickerObserveOnly,
                 TripleTicketStartFloor = loaded.TripleTicketStartFloor,
                 EnableSmartTripleTicket = loaded.EnableSmartTripleTicket,
                 TargetFloorLimit = loaded.TargetFloorLimit,
-                HasTargetFloorLimit = true,
-                CodePickerObserveOnly = loaded.CodePickerObserveOnly
+                HasTargetFloorLimit = true
             });
 
             _lastObserveLogKey = string.Empty;
@@ -168,8 +168,6 @@ public static class AbyssNavRuntimeHost
                     slRules,
                     telemetry.FloorLevel ?? mapSnapshot?.FloorLevel);
 
-            bool activeCodePickerEnabled = GetCodePickerEnabledForMode(activeMode);
-
             AbyssNavCommand cmd;
             AbyssNavStatusSnapshot status;
             bool mutatedInventory;
@@ -191,7 +189,6 @@ public static class AbyssNavRuntimeHost
                     CodeCandidateSummaries = popupSnap.CodeCandidateSummaries,
                     MapSnapshot = mapSnapshot,
                     SlRules = slRules,
-                    CodePickerEnabled = activeCodePickerEnabled,
                     CodeSelectSnapshot = popupSnap.CodeSelectSnapshot,
                     CodeReplaceListSnapshot = popupSnap.CodeReplaceListSnapshot,
                     CodeReplaceConfirmSnapshot = popupSnap.CodeReplaceConfirmSnapshot,
@@ -215,7 +212,7 @@ public static class AbyssNavRuntimeHost
             if (cmd.Kind != AbyssNavCommandKind.None)
             {
                 if (observeOnly &&
-                    (IsCodeTransactionCommand(cmd.Kind) ||
+                    (AbyssCodeTransactionStateMachine.IsCodeTransactionCommandKind(cmd.Kind) ||
                      (cmd.Kind == AbyssNavCommandKind.DismissPopup && txState != AbyssCodeTransactionState.Idle)))
                 {
                     string observeKey =
@@ -242,6 +239,8 @@ public static class AbyssNavRuntimeHost
                 {
                     lock (StateLock)
                     {
+                        // An API pause can arrive after Tick computed the command.
+                        if (!_latestStatus.Enabled) return;
                         _lastObserveLogKey = string.Empty;
                     }
 
@@ -398,7 +397,7 @@ public static class AbyssNavRuntimeHost
     {
         AbyssCodePolicyStore? store = GetPolicyStore();
         return store != null
-            ? store.GetSnapshot().GetProfile(mode)
+            ? store.GetProfileSnapshot(mode)
             : AbyssCodePolicyDocument.CreateDefaultProfile(mode);
     }
 
@@ -421,7 +420,7 @@ public static class AbyssNavRuntimeHost
         AbyssCodeCatalogSnapshot? cachedCatalog = GetCachedCatalogSnapshot();
         if (store.UpdateProfile(mode, profile, cachedCatalog, out errors, out warnings, msg => Plugin.Log.LogWarning(msg)))
         {
-            saved = store.GetSnapshot().GetProfile(mode);
+            saved = store.GetProfileSnapshot(mode);
             return true;
         }
 
@@ -926,13 +925,7 @@ public static class AbyssNavRuntimeHost
     private static AbyssCodePolicyProfile? GetActivePolicyProfileForPicker(AbyssMode mode)
     {
         AbyssCodePolicyStore? store = GetPolicyStore();
-        return store?.GetSnapshot().GetProfile(mode);
-    }
-
-    private static bool GetCodePickerEnabledForMode(AbyssMode mode)
-    {
-        AbyssCodePolicyStore? store = GetPolicyStore();
-        return store?.GetSnapshot().GetProfile(mode).Enabled ?? false;
+        return store?.GetProfileSnapshot(mode);
     }
 
     private static void UpdateCachedCatalog(AbyssCodeCatalogSnapshot snapshot)
@@ -1004,16 +997,6 @@ public static class AbyssNavRuntimeHost
             return false;
         }
     }
-
-    private static bool IsCodeTransactionCommand(AbyssNavCommandKind kind) =>
-        kind is AbyssNavCommandKind.SelectCodeOption
-            or AbyssNavCommandKind.ConfirmCodeReceive
-            or AbyssNavCommandKind.RerollCodeOptions
-            or AbyssNavCommandKind.DeclineCodeSelect
-            or AbyssNavCommandKind.SwitchReplaceTab
-            or AbyssNavCommandKind.SelectReplaceThumbnail
-            or AbyssNavCommandKind.ClickReplaceOnList
-            or AbyssNavCommandKind.ConfirmCodeReplace;
 
     private static AbyssNavStatusSnapshot CloneStatus(AbyssNavStatusSnapshot src) => new()
     {

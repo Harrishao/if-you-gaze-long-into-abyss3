@@ -595,7 +595,6 @@ public sealed class AbyssNavFrameInput
     public List<string>? CodeCandidateSummaries { get; set; }
     public AbyssMapSnapshot? MapSnapshot { get; set; }
     public AbyssSlRulesDocument? SlRules { get; set; }
-    public bool? CodePickerEnabled { get; set; }
     public AbyssCodeSelectPopupSnapshot? CodeSelectSnapshot { get; set; }
     public AbyssCodeReplaceListPopupSnapshot? CodeReplaceListSnapshot { get; set; }
     public AbyssCodeReplaceConfirmPopupSnapshot? CodeReplaceConfirmSnapshot { get; set; }

@@ -19,7 +19,7 @@ export function useDebounced<T>(value: T, delay: number) {
 }
 type Connection = { port: number; status: Status };
 
-export function usePlugin() {
+export function usePlugin(showCodePolicy: boolean) {
   const cache = useQueryClient();
   const verified = useRef<number>();
   const connection = useQuery({
@@ -69,23 +69,17 @@ export function usePlugin() {
   });
   const codePolicy = useQuery({
     queryKey: [port, "codePolicy"],
-    enabled: online,
+    enabled: online && showCodePolicy,
     queryFn: ({ signal }) => client.codePolicy(signal),
     refetchInterval: (q) => (q.state.status === "error" ? 5000 : false),
   });
   const codeCatalog = useQuery({
     queryKey: [port, "codeCatalog"],
-    enabled: online,
+    enabled: online && showCodePolicy,
     queryFn: ({ signal }) => client.codeCatalog(false, signal),
     staleTime: (q) => (q.state.data?.available ? Infinity : 0),
     refetchInterval: (q) =>
       q.state.status === "error" || !q.state.data?.available ? 5000 : false,
-  });
-  const codePresets = useQuery({
-    queryKey: [port, "codePresets"],
-    enabled: online,
-    queryFn: ({ signal }) => client.codePresets(signal),
-    refetchInterval: (q) => (q.state.status === "error" ? 5000 : false),
   });
   const seen = useRef<string>();
   const count = status?.loot;
@@ -148,7 +142,6 @@ export function usePlugin() {
     navMap,
     codePolicy,
     codeCatalog,
-    codePresets,
     rules,
     catalog,
     stats,

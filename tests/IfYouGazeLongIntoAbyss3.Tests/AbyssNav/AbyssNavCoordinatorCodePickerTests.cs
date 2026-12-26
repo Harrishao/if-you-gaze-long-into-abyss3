@@ -75,170 +75,87 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         };
     }
 
-    [Fact]
-    public void Nether2_AutoCodePickingWorksIndependently_WhileNavDisabledAndEnabled()
+    [Theory]
+    [InlineData(AbyssMode.Nether1, 10002)]
+    [InlineData(AbyssMode.Nether2, 110002)]
+    public void CodePickingFollowsNavigationInBothModes(AbyssMode mode, long id)
     {
         var picker = new StubCodePicker();
         picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
         {
             DecisionKind = AbyssCodeDecisionKind.Select,
             SelectedIndex = 0,
-            SelectedCodeId = 110002,
-            Reason = "nether2 pick",
-            Summary = "picked 110002"
+            SelectedCodeId = id
         });
         var coordinator = new AbyssNavCoordinator(picker);
-        AbyssMapSnapshot map = MakeMap(AbyssMode.Nether2, erosion: 10);
-
-        // Nav disabled -> still auto picks on Nether2!
-        AbyssNavCommand cmd = coordinator.Tick(new AbyssNavFrameInput
+        var map = MakeMap(mode);
+        var input = new AbyssNavFrameInput
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
-            CodeSelectSnapshot = MakeSelectSnapshot(AbyssMode.Nether2, 110002),
-            MapSnapshot = map,
-            InventorySignature = "n2-1"
-        });
-        Assert.Equal(AbyssNavCommandKind.SelectCodeOption, cmd.Kind);
-        Assert.Equal(110002, cmd.CodeId);
-        Assert.Equal("picked 110002", coordinator.LastCodePickSummary);
-
-        // Back on map with nav disabled -> Idle.
-        AbyssNavCommand onMapDisabled = coordinator.Tick(new AbyssNavFrameInput
-        {
-            UnscaledDeltaTime = 0.6f,
-            IsInNetherMapScene = true,
-            CodePickerEnabled = true,
-            ActivePopup = AbyssNavPopupKind.None,
-            MapSnapshot = map,
-            InventorySignature = "n2-1"
-        });
-        Assert.Equal(AbyssNavCommandKind.None, onMapDisabled.Kind);
-        Assert.Equal(AbyssNavState.Idle, coordinator.State);
-        Assert.Equal(AbyssCodeTransactionState.Idle, coordinator.CodeTransactionState);
-
-        // Enable nav on Nether2 map -> PausedUnsupportedMode when back on map, yet code popup still runs!
-        coordinator.SetEnabled(true);
-        AbyssNavCommand mapPaused = coordinator.Tick(new AbyssNavFrameInput
-        {
-            UnscaledDeltaTime = 0.6f,
-            IsInNetherMapScene = true,
-            CodePickerEnabled = true,
-            ActivePopup = AbyssNavPopupKind.None,
-            MapSnapshot = map,
-            InventorySignature = "n2-2"
-        });
-        Assert.Equal(AbyssNavCommandKind.None, mapPaused.Kind);
-        Assert.Equal(AbyssNavState.PausedUnsupportedMode, coordinator.State);
-
-        picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
-        {
-            DecisionKind = AbyssCodeDecisionKind.Upgrade,
-            SelectedIndex = 0,
-            SelectedCodeId = 110003,
-            Reason = "nether2 upgrade"
-        });
-        AbyssNavCommand codeDuringNavPaused = coordinator.Tick(new AbyssNavFrameInput
-        {
-            UnscaledDeltaTime = 0.6f,
-            IsInNetherMapScene = true,
-            CodePickerEnabled = true,
-            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
-            CodeSelectSnapshot = MakeSelectSnapshot(AbyssMode.Nether2, 110003, selectedCodeId: 110003),
-            MapSnapshot = map,
-            InventorySignature = "n2-2"
-        });
-        Assert.Equal(AbyssNavCommandKind.ConfirmCodeReceive, codeDuringNavPaused.Kind);
-        Assert.Equal(110003, codeDuringNavPaused.CodeId);
-    }
-
-    [Fact]
-    public void Nether1_DecoupledCodePickerRunsWhenNavDisabled()
-    {
-        var picker = new StubCodePicker();
-        picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
-        {
-            DecisionKind = AbyssCodeDecisionKind.Select,
-            SelectedIndex = 0,
-            SelectedCodeId = 10002,
-            Reason = "pick while nav off"
-        });
-        var coordinator = new AbyssNavCoordinator(picker);
-        Assert.False(coordinator.Settings.Enabled);
-
-        AbyssNavCommand cmd = coordinator.Tick(new AbyssNavFrameInput
-        {
-            UnscaledDeltaTime = 0.1f,
-            IsInNetherMapScene = true,
-            CodePickerEnabled = true,
-            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
-            CodeSelectSnapshot = MakeSelectSnapshot(AbyssMode.Nether1, 10002, selectedCodeId: 10002),
-            MapSnapshot = MakeMap(AbyssMode.Nether1, erosion: 10),
-            InventorySignature = "inv-1"
-        });
-
-        Assert.Equal(AbyssNavCommandKind.ConfirmCodeReceive, cmd.Kind);
-        Assert.Equal(10002, cmd.CodeId);
-    }
-
-    [Fact]
-    public void ManualPauseLock_BlocksCodePickingUntilResumeCodePickerOrSetEnabledTrue()
-    {
-        var picker = new StubCodePicker();
-        picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
-        {
-            DecisionKind = AbyssCodeDecisionKind.Select,
-            SelectedIndex = 0,
-            SelectedCodeId = 10002,
-            Reason = "pick"
-        });
-        var coordinator = new AbyssNavCoordinator(picker);
-        coordinator.Pause("user paused");
-
-        AbyssNavCommand blocked = coordinator.Tick(new AbyssNavFrameInput
-        {
-            UnscaledDeltaTime = 0.6f,
-            IsInNetherMapScene = true,
-            CodePickerEnabled = true,
-            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
-            CodeSelectSnapshot = MakeSelectSnapshot(AbyssMode.Nether1, 10002, selectedCodeId: 10002),
-            MapSnapshot = MakeMap(AbyssMode.Nether1, erosion: 10)
-        });
-        Assert.Equal(AbyssNavCommandKind.None, blocked.Kind);
+            CodeSelectSnapshot = MakeSelectSnapshot(mode, id),
+            MapSnapshot = map
+        };
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(input).Kind);
         Assert.Equal(0, picker.PickCodeCalls);
-        Assert.Equal(AbyssNavState.Idle, coordinator.State);
+        Assert.False(coordinator.BuildStatusSnapshot(map.Telemetry, mode).CodePickerEnabled);
 
-        coordinator.ResumeCodePicker();
-        AbyssNavCommand resumed = coordinator.Tick(new AbyssNavFrameInput
-        {
-            UnscaledDeltaTime = 0.6f,
-            IsInNetherMapScene = true,
-            CodePickerEnabled = true,
-            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
-            CodeSelectSnapshot = MakeSelectSnapshot(AbyssMode.Nether1, 10002, selectedCodeId: 10002),
-            MapSnapshot = MakeMap(AbyssMode.Nether1, erosion: 10),
-            InventorySignature = "inv-1"
-        });
-        Assert.Equal(AbyssNavCommandKind.ConfirmCodeReceive, resumed.Kind);
-        Assert.Equal(1, picker.PickCodeCalls);
-
-        // Also test SetEnabled(true) clears manual pause lock.
-        coordinator.Pause("paused again");
         coordinator.SetEnabled(true);
-        AbyssNavCommand afterEnable = coordinator.Tick(new AbyssNavFrameInput
+        if (mode == AbyssMode.Nether2)
+        {
+            coordinator.Tick(new AbyssNavFrameInput { MapSnapshot = map, IsInNetherMapScene = true });
+            Assert.Equal(AbyssNavState.PausedUnsupportedMode, coordinator.State);
+        }
+        Assert.True(coordinator.BuildStatusSnapshot(map.Telemetry, mode).CodePickerEnabled);
+        Assert.Equal(AbyssNavCommandKind.SelectCodeOption, coordinator.Tick(input).Kind);
+        Assert.Equal(1, picker.PickCodeCalls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StoppingNavigationCancelsPendingSelectionAndResumeAloneCannotRestart(bool pause)
+    {
+        var picker = new StubCodePicker();
+        picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
+        {
+            DecisionKind = AbyssCodeDecisionKind.Select, SelectedIndex = 0, SelectedCodeId = 10002
+        });
+        var coordinator = new AbyssNavCoordinator(picker);
+        coordinator.SetEnabled(true);
+        var input = new AbyssNavFrameInput
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
-            ActivePopup = AbyssNavPopupKind.None,
-            MapSnapshot = MakeMap(AbyssMode.Nether1, erosion: 10),
-            InventorySignature = "changed"
-        });
-        // Previous transaction completes cleanly once unlocked (no longer stuck at manual lock).
-        Assert.Equal(AbyssNavCommandKind.None, afterEnable.Kind);
+            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
+            CodeSelectSnapshot = MakeSelectSnapshot(),
+            MapSnapshot = MakeMap()
+        };
+        var selected = coordinator.Tick(input);
+        Assert.Equal(AbyssNavCommandKind.SelectCodeOption, selected.Kind);
+        if (pause) coordinator.Pause();
+        else coordinator.SetEnabled(false);
+        coordinator.NotifyCommandExecutionFailed(selected);
+        coordinator.ResumeCodePicker();
         Assert.Equal(AbyssCodeTransactionState.Idle, coordinator.CodeTransactionState);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(input).Kind);
+        Assert.Equal(1, picker.PickCodeCalls);
+        Assert.False(coordinator.Settings.Enabled);
+        coordinator.SetEnabled(true);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(input).Kind);
+        Assert.Equal(2, picker.PickCodeCalls);
+    }
+
+    [Fact]
+    public void StartingNavigationClearsPreviousObservationUnlessExplicitlyRequested()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { Enabled = true, CodePickerObserveOnly = true });
+        Assert.True(coordinator.Settings.CodePickerObserveOnly);
+        coordinator.Pause();
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { Enabled = true });
+        Assert.False(coordinator.Settings.CodePickerObserveOnly);
     }
 
     [Fact]
@@ -252,7 +169,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 1.0f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.UnknownBlockingPopup,
             CodeSelectSnapshot = MakeSelectSnapshot(),
             MapSnapshot = MakeMap(AbyssMode.Nether1, erosion: 10)
@@ -294,7 +210,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 0.1f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             MapSnapshot = map,
             InventorySignature = "inv-1"
         });
@@ -308,7 +223,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
             CodeSelectSnapshot = MakeSelectSnapshot(AbyssMode.Nether1, 30024, selectedCodeId: 30024),
             MapSnapshot = map,
@@ -320,7 +234,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.CodeReceivedPopup,
             MapSnapshot = map,
             InventorySignature = "inv-1"
@@ -331,7 +244,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.None,
             MapSnapshot = map,
             InventorySignature = "inv-2"
@@ -345,7 +257,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 0.1f,
             IsInNetherMapScene = false,
-            CodePickerEnabled = true,
             MapSnapshot = map,
             InventorySignature = "inv-2"
         });
@@ -368,7 +279,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.RecoverPopup,
             MapSnapshot = map,
             InventorySignature = "inv-2"
@@ -390,13 +300,13 @@ public sealed class AbyssNavCoordinatorCodePickerTests
             Summary = "Score=42.0"
         });
         var coordinator = new AbyssNavCoordinator(picker);
+        coordinator.SetEnabled(true);
         AbyssMapSnapshot map = MakeMap(AbyssMode.Nether1, floor: 95, erosion: 40);
 
         coordinator.Tick(new AbyssNavFrameInput
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
             CodeSelectSnapshot = MakeSelectSnapshot(AbyssMode.Nether1, 10002),
             MapSnapshot = map,
@@ -415,7 +325,7 @@ public sealed class AbyssNavCoordinatorCodePickerTests
     }
 
     [Fact]
-    public void NotifyCommandExecutionFailed_ForwardsCodeCommandEvenWhenNavDisabled()
+    public void NotifyCommandExecutionFailed_ForwardsCodeCommandWhileRunning()
     {
         var picker = new StubCodePicker();
         picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
@@ -426,13 +336,12 @@ public sealed class AbyssNavCoordinatorCodePickerTests
             Reason = "pick"
         });
         var coordinator = new AbyssNavCoordinator(picker);
-        Assert.False(coordinator.Settings.Enabled);
+        coordinator.SetEnabled(true);
 
         AbyssNavCommand select = coordinator.Tick(new AbyssNavFrameInput
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
             CodeSelectSnapshot = MakeSelectSnapshot(AbyssMode.Nether1, 10002),
             MapSnapshot = MakeMap()
@@ -447,7 +356,7 @@ public sealed class AbyssNavCoordinatorCodePickerTests
     [InlineData(AbyssNavPopupKind.CodeReceivedPopup)]
     [InlineData(AbyssNavPopupKind.CodeReplaceCompletePopup)]
     [InlineData(AbyssNavPopupKind.CodeLevelUpPopup)]
-    public void ResultPopups_DismissWhenCodePickerDisabledAndNavEnabled(AbyssNavPopupKind popup)
+    public void ResultPopups_DismissWhenNavigationEnabled(AbyssNavPopupKind popup)
     {
         var coordinator = new AbyssNavCoordinator(new StubCodePicker());
         coordinator.SetEnabled(true);
@@ -456,7 +365,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = false,
             ActivePopup = popup,
             MapSnapshot = MakeMap(AbyssMode.Nether1, erosion: 10)
         });
@@ -485,7 +393,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
             CodeSelectSnapshot = MakeSelectSnapshot(AbyssMode.Nether1, 10002),
             MapSnapshot = map
@@ -500,7 +407,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.None,
             MapSnapshot = map
         });
@@ -513,7 +419,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
             CodeSelectSnapshot = MakeSelectSnapshot(AbyssMode.Nether1, 10002),
             MapSnapshot = map
@@ -528,7 +433,6 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         {
             UnscaledDeltaTime = 0.6f,
             IsInNetherMapScene = true,
-            CodePickerEnabled = true,
             ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
             CodeSelectSnapshot = MakeSelectSnapshot(AbyssMode.Nether1, 10002),
             MapSnapshot = map

@@ -45,6 +45,7 @@ public static class AbyssCodePolicyValidator
         {
             SchemaVersion = doc.SchemaVersion,
             UpdatedAtUtc = doc.UpdatedAtUtc,
+            ActivePresetIds = new Dictionary<string, string?>(doc.ActivePresetIds ?? new(), StringComparer.Ordinal),
             Profiles = doc.Profiles != null
                 ? new Dictionary<string, AbyssCodePolicyProfile>(doc.Profiles.Count, StringComparer.Ordinal)
                 : null!,
@@ -191,6 +192,16 @@ public static class AbyssCodePolicyValidator
                 }
 
                 ValidatePresetCore(preset, catalog, prefix, result.Errors, result.Warnings);
+            }
+
+            foreach (var (mode, id) in doc.ActivePresetIds)
+            {
+                if (!IsValidModeKey(mode) || (id == null
+                    ? doc.Presets.Exists(p => p?.SourceMode == mode)
+                    : !doc.Presets.Exists(p => p?.SourceMode == mode && p.Id == id)))
+                {
+                    result.Errors.Add($"activePresetIds.{mode} must select a preset belonging to that mode, or null for an empty list.");
+                }
             }
         }
 

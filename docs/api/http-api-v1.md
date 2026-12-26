@@ -154,7 +154,7 @@
     - `aliveCount` (`int`), `partyMemberCount` (`int`), `minAliveHpPercent` (`double | null`), `maxAliveHpPercent` (`double | null`)
     - `usedTicket` (`int | null`), `effectiveMultiplier` (`int`), `canNetherBoost` (`bool | null`), `ticketCount` (`int | null`), `availablePlayCount` (`int | null`), `netherGold` (`int | null`), `treasureKey` (`int | null`)
     - `hasFeasiblePlan` (`bool`), `planSummary` (`string | null`)
-    - `codePickerEnabled` (`bool`, 当前活动模式 `profiles.{mode}.enabled`), `codePickerObserveOnly` (`bool`, 观察模式：仅记录决策日志不实际点击), `codeTransactionState` (`string`, 当前代码事务子状态名称，如 `"Idle"`)
+    - `codePickerEnabled` (`bool`，与自动寻路的 `enabled` 一致), `codePickerObserveOnly` (`bool`, 观察模式：仅记录决策日志不实际点击), `codeTransactionState` (`string`, 当前代码事务子状态名称，如 `"Idle"`)
     - `blueNetCount` (`int | null`), `hasBlue5ErosionSkill` (`bool | null`), `erosionRiseDelta` (`int | null`), `erosionFallDelta` (`int | null`), `hasResolvedErosionModifiers` (`bool`)
     - `lastCodePickSummary` (`string | null`, 最近一次抓码/升级/重随/放弃/替换决策摘要)
 - `PUT /api/v1/abyss-nav/settings`
@@ -176,6 +176,8 @@
       - 显式传入 `null`（`{ "targetFloorLimit": null }`）：清空 `targetFloorLimit`；
       - 传入整数：必须为 `1..500`，否则返回 `400`。
     - `enabled` / `enableSmartTripleTicket` / `codePickerObserveOnly` 若提供且非 `null`，必须为布尔值，否则返回 `400`。
+    - 两个深渊的代码弹窗处理都跟随自动寻路开关。关闭或手动暂停会取消未完成的抓码事务。第二深渊地图行进仍需手动操作。
+    - `codePickerObserveOnly` 仅保留作接口诊断。传入 `enabled: true` 时默认退出观察模式，同一请求显式指定观察模式时按指定值处理。启动时若保存的配置为观察模式，自动寻路保持关闭，避免自动转为实际点击。
   - 返回更新后的 `AbyssNavStatusSnapshot`。
 - `POST /api/v1/abyss-nav/pause`
   - 仅支持 `POST`（其他方法返回 `405`）。
@@ -200,9 +202,12 @@
 #### 策略文档与单模式 Profile
 - `GET /api/v1/abyss-nav/codes/policy`
   - 方法：`GET`（其他返回 `405`）。
-  - 响应：`200` `AbyssCodePolicyDocument`（`{ schemaVersion, updatedAtUtc, profiles: { nether1, nether2 }, presets }`）。
+  - 响应：`200` `AbyssCodePolicyDocument`（`{ schemaVersion, updatedAtUtc, profiles: { nether1, nether2 }, activePresetIds, presets }`）。
+  - `activePresetIds` 按深渊记录选中的预设 ID。每个 ID 必须引用同一 `sourceMode` 的条目。缺少键时沿用旧 `profiles`，显式 `null` 仅用于该深渊列表为空时，此时使用内置默认策略。
+  - 控制台将旧策略和通用模板转成可独立编辑的条目，首次改动时保存。原通用模板保留给旧接口。跨深渊新建副本时两份名单均为空，目标深渊已有选择保持不变。
 - `PUT /api/v1/abyss-nav/codes/policy`
   - 方法：`PUT`（其他返回 `405`）。
+  - 提交非空 `activePresetIds` 时，须原样回传最近一次读取的 `updatedAtUtc`。版本过期会返回 `400`，请重新读取后再编辑。选中的预设和运行时 `profiles` 在同一次写入中同步，`profiles.{mode}.enabled` 仅为兼容保留。旧接口直接更改运行时策略会解除该模式的预设绑定，保留更改后的策略。
   - 请求体：`AbyssCodePolicyDocument`（必填；非空、合法 JSON、通过 `AbyssCodePolicyValidator` 校验：非 `NaN`/`Infinity`、范围合法、`levelMultipliers` 长度 4 且非递减、`pinIds` 与 `banIds` 无交集且若目录可用须归属对应模式、预设 ID 唯一）。
   - 响应：
     - `200` `CodePolicyWriteResponse`: `{ document: AbyssCodePolicyDocument, warnings: string[] }`
@@ -276,7 +281,7 @@
 - `POST /api/v1/abyss-nav/codes/resume`
   - 方法：`POST`（其他返回 `405`）。
   - 请求体：无（忽略空体）。
-  - 作用：解除 `pausedNeedCodePicker` 暂停锁并重置代码事务状态机，返回更新后的 `AbyssNavStatusSnapshot`。
+  - 自动寻路开启时解除 `pausedNeedCodePicker` 暂停锁并重置暂停的代码事务。自动寻路关闭时保持关闭。返回 `AbyssNavStatusSnapshot`。
   - 响应：`200` `AbyssNavStatusSnapshot`。
 - `POST /api/v1/abyss-nav/codes/evaluate-preview`
   - 方法：`POST`（其他返回 `405`）。

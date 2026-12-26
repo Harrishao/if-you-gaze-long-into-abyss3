@@ -91,6 +91,7 @@ export interface CodePolicyDocument {
   schemaVersion: number;
   updatedAtUtc: string;
   profiles: Record<Mode, CodePolicyProfile>;
+  activePresetIds?: Partial<Record<Mode, string | null>>;
   presets: CodePolicyPreset[];
 }
 
@@ -396,10 +397,10 @@ export interface CodeCategoryMeta {
 }
 
 export const CODE_CATEGORIES: readonly CodeCategoryMeta[] = [
-  { value: 1, label: "红 / 技巧", shortLabel: "红", accent: "red" },
-  { value: 2, label: "黄 / 力量", shortLabel: "黄", accent: "yellow" },
-  { value: 3, label: "蓝 / 抗侵蚀", shortLabel: "蓝", accent: "blue" },
-  { value: 4, label: "紫 / 强侵蚀", shortLabel: "紫", accent: "purple" },
+  { value: 1, label: "红", shortLabel: "红", accent: "red" },
+  { value: 2, label: "黄", shortLabel: "黄", accent: "yellow" },
+  { value: 3, label: "蓝", shortLabel: "蓝", accent: "blue" },
+  { value: 4, label: "紫", shortLabel: "紫", accent: "purple" },
 ];
 
 export interface CodeEffectMeta {

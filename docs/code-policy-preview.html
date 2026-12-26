@@ -1,0 +1,1363 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="game">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src http://127.0.0.1:4396; img-src data:; base-uri 'none'; form-action 'none'">
+<title>代码抓取规则 · IYGLIA 3 交互预览</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --sky: #111227; --shade: #080b19; --bg: #19172c; --bar: #25223e;
+    --text: #faf8ff; --quiet: #c1bed9; --line: #413c60; --edge: #59527e;
+    --surface: #23203c; --inset: #151329; --hover: #373257;
+    --key: #96e4ff; --on: #19304a; --gold: #ffcf60;
+    --pin: #68eac4; --ban: #ff95b2; --rim: #8ecef7;
+    --front: #f54f7e; --back: #77a0fa; --passion: #ff6765; --impact: #61b8ff;
+    --field: #c1cbd6; --numeral: #25273d; --soft-key: #283752;
+    --body: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    --display: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    --data: "Bahnschrift", "Segoe UI", var(--body);
+    --cut: polygon(0 3px,3px 3px,3px 0,calc(100% - 3px) 0,calc(100% - 3px) 3px,
+      100% 3px,100% calc(100% - 3px),calc(100% - 3px) calc(100% - 3px),
+      calc(100% - 3px) 100%,3px 100%,3px calc(100% - 3px),0 calc(100% - 3px));
+    --radius: 2px; --pad: 17px;
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+    --sky: #e4e6f4; --shade: #c5cbe1; --bg: #fbfcff; --bar: #e7eaf4;
+    --text: #22263a; --quiet: #59617a; --line: #d9dfec; --edge: #bcc4dc;
+    --surface: #f1f3fa; --inset: #fff; --hover: #e9eafa;
+    --key: #5c54ba; --on: white; --gold: #93520b; --rim: #adb5d5;
+    --pin: #05765e; --ban: #b24565; --field: #fff; --numeral: #22263a; --soft-key: #ebeaff;
+    --front: #c42f5c; --back: #355ac6; --passion: #c82b28; --impact: #006bb3;
+  }
+  [data-theme="dark"] {
+    --sky: #282936; --shade: #15151d; --bg: #25262d; --bar: #1d1e25;
+    --text: #f4f5fd; --quiet: #b8bbcf; --line: #404152; --edge: #5c5e77;
+    --surface: #2b2c36; --inset: #22232c; --hover: #383949;
+    --key: #c2bbff; --on: #232234; --gold: #ffcb73; --rim: #585970;
+    --pin: #7bdbc1; --ban: #ff9ab0; --field: #323340; --numeral: #f4f5fd; --soft-key: #393750;
+  }
+  :root:not([data-theme="game"]) { --radius: 6px; --cut: none }
+  * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--edge) transparent }
+  [hidden] { display: none !important }
+  body {
+    margin: 0; min-height: 100svh; padding: 18px 0;
+    background: radial-gradient(ellipse at 50% 16%, var(--sky), var(--shade));
+    color: var(--text); font: 13px/1.45 var(--body); font-variant-numeric: tabular-nums;
+  }
+  h1, h2, h3, p, ol, ul { padding: 0; margin: 0 }
+  h1, h2, h3 { font-family: var(--display); font-weight: 800; line-height: 1.3 }
+  h1 { font-size: 22px; letter-spacing: .6px }
+  h2 { font-size: 15px }
+  h3 { font-size: 13px }
+  button, input, select { color: inherit; font: inherit; border: 0; margin: 0; min-width: 0 }
+  button, summary, select, label:has([type="checkbox"]) { cursor: pointer; user-select: none }
+  button {
+    padding: 0 8px; background: transparent; border-radius: var(--radius); min-height: 28px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    font-weight: 600; white-space: nowrap; transition: background-color .12s, color .12s;
+  }
+  button:enabled:hover, summary:hover { background-color: var(--hover) }
+  button:disabled { opacity: .35; cursor: default }
+  button:enabled:active { translate: 0 1px }
+  input, select { background: var(--inset); border: 1px solid var(--edge); border-radius: var(--radius); padding: 6px 9px }
+  input:is([type="checkbox"],[type="radio"]) {
+    flex: none; width: 17px; height: 17px; padding: 0; cursor: pointer; accent-color: var(--key);
+  }
+  /* 游戏的单选和多选共用方框。用两层勾形制作阴影和斜面，保留原生输入语义。 */
+  [data-theme="game"] input:is([type="checkbox"],[type="radio"]) {
+    --box: 20px; appearance: none; width: var(--box); height: var(--box);
+    border-radius: 0; border: 0; position: relative; background: #58515f;
+    box-shadow: inset 0 0 0 1px #333759, inset 0 0 0 2px #3b3c57, inset 0 0 0 3px #515162;
+  }
+  [data-theme="game"] .colors input[type="checkbox"] { --box: 25px }
+  [data-theme="game"] input[type="radio"] { --box: 28px }
+  [data-theme="game"] input:is([type="checkbox"],[type="radio"]):checked {
+    background: #2189cf;
+    box-shadow: inset 0 0 0 1px #4ab4dc, inset 0 0 0 2px #51cdfc, inset 0 0 0 3px #309ee1;
+  }
+  [data-theme="game"] input:is([type="checkbox"],[type="radio"]):checked::before,
+  [data-theme="game"] input:is([type="checkbox"],[type="radio"]):checked::after {
+    content: ""; position: absolute; inset: 0;
+    clip-path: polygon(12% 44%, 17% 31%, 21% 30%, 42% 51%, 79% 15%, 85% 22%,
+                       84% 31%, 43% 79%, 14% 54%);
+  }
+  [data-theme="game"] input:is([type="checkbox"],[type="radio"]):checked::before {
+    background: linear-gradient(#74dbff 0%, #1874a5 42%, #104570 80%); transform: translateY(11%);
+  }
+  [data-theme="game"] input:is([type="checkbox"],[type="radio"]):checked::after {
+    background: linear-gradient(#fff 18%, #ecf6ff 48%, #abcde4 82%); filter: brightness(1.04);
+  }
+  .color-choice:hover input, .pick-one:hover input, .check:hover input { filter: brightness(1.15) }
+  @media (forced-colors: active) {
+    [data-theme="game"] input:is([type="checkbox"],[type="radio"]) { appearance: auto }
+    [data-theme="game"] input:is([type="checkbox"],[type="radio"]):checked::before,
+    [data-theme="game"] input:is([type="checkbox"],[type="radio"]):checked::after { display: none }
+  }
+  input[type="search"] { width: 100%; height: 37px; font-size: 14px }
+  input::placeholder { color: var(--quiet) }
+  :focus-visible { outline: 2px solid var(--key); outline-offset: 2px }
+  :is(button,summary,select):focus-visible { outline-offset: -2px }
+  svg { display: block; flex: none }
+  .ico { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round }
+  .row { display: flex; align-items: center; gap: 8px; min-width: 0 }
+  .space { margin-left: auto }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px }
+  .quiet { color: var(--quiet); font-size: 12px; font-weight: normal }
+  .check { display: inline-flex; gap: 7px; align-items: center; font-size: 12px }
+  .icon-btn { padding: 0; width: 28px; height: 28px; color: var(--quiet); flex: none }
+  .icon-btn:hover:enabled { color: var(--text) }
+  .btn {
+    min-height: 33px; padding: 0 13px; border: 1px solid var(--edge); background: var(--surface);
+    font-weight: 700;
+  }
+  .btn.primary { border-color: transparent; background: var(--key); color: var(--on) }
+  .btn.primary:enabled:hover { background: var(--key); filter: brightness(1.08) }
+  [data-theme="game"] .btn {
+    --face: #fcfcfc; --trim: #bbb1da;
+    background: var(--face); color: #313859; border: 2px solid var(--trim);
+    border-bottom: 3px solid var(--trim); box-shadow: inset 0 2px #ffffff5e;
+    clip-path: var(--cut); font-weight: 800;
+  }
+  [data-theme="game"] .btn.primary {
+    --face: #fcc800; --trim: #fcf4cb; color: #18213c; box-shadow: inset 0 -3px #ed9c1c;
+  }
+  [data-theme="game"] .btn:enabled:hover { background: var(--face); filter: brightness(1.07) }
+  [data-theme="game"] .btn:focus-visible { outline: 2px solid #304077; outline-offset: -5px }
+  [data-theme="game"] .btn:disabled {
+    --face: #494360; --trim: #6c6485; color: #c5bfd9; opacity: 1; box-shadow: none;
+  }
+  .window {
+    width: min(630px, 100%); margin: auto; background: var(--bg); border: 1px solid var(--rim);
+    container: app / inline-size; box-shadow: 0 24px 70px #05041640; border-radius: 11px;
+  }
+  .window.wide { width: min(960px, 100%) }
+  [data-theme="game"] .window {
+    border: 3px solid var(--rim); padding: 2px; border-radius: 0;
+    box-shadow: inset 0 0 0 2px #36567d; filter: drop-shadow(0 5px 0 #060517) drop-shadow(0 16px 27px #03031170);
+    clip-path: polygon(0 7px,7px 7px,7px 0,calc(100% - 7px) 0,calc(100% - 7px) 7px,
+      100% 7px,100% calc(100% - 7px),calc(100% - 7px) calc(100% - 7px),
+      calc(100% - 7px) 100%,7px 100%,7px calc(100% - 7px),0 calc(100% - 7px));
+  }
+  .chrome {
+    height: 37px; background: var(--bar); padding: 0 11px 0 var(--pad);
+    font: 12px var(--body); color: var(--quiet); border-bottom: 1px solid var(--line);
+    border-radius: 10px 10px 0 0; gap: 6px;
+  }
+  [data-theme="game"] .chrome { border-radius: 0 }
+  .brand { color: var(--text); font: 700 14px/1 var(--data); letter-spacing: 1.35px }
+  .brand b { color: var(--key) }
+  .preview { padding-left: 11px; border-left: 1px solid var(--edge); margin-left: 5px; font-size: 11px }
+  .chrome button { font-weight: 400 }
+  .chrome select { padding: 2px 4px; background: var(--bar); border-color: transparent }
+  .chrome select:hover { border-color: var(--edge) }
+  .banner {
+    position: sticky; top: 0; z-index: 3; isolation: isolate; min-height: 59px; padding: 10px var(--pad);
+    background: var(--surface); border-bottom: 1px solid var(--edge); gap: 9px;
+  }
+  .banner canvas { display: none }
+  [data-theme="game"] .banner { background: #29253f; border-bottom: 2px solid #726092 }
+  [data-theme="game"] .banner canvas {
+    position: absolute; display: block; inset: 0; width: 100%; height: 100%;
+    z-index: -1; object-fit: cover; object-position: center 76%; image-rendering: pixelated;
+  }
+  [data-theme="game"] h1 {
+    color: #fff; paint-order: stroke fill; -webkit-text-stroke: 4px #272540; text-shadow: 1px 3px 0 #16132d;
+  }
+  #dirty { padding: 2px 6px; color: var(--gold); background: var(--bg); font-size: 11px; border-radius: var(--radius) }
+  .control-row { padding: 12px var(--pad); border-bottom: 1px solid var(--line); justify-content: space-between; flex-wrap: wrap }
+  .seg { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--radius); background: var(--inset); border: 1px solid var(--line) }
+  .seg button { color: var(--quiet); border-radius: var(--radius) }
+  .seg button[aria-pressed="true"] { color: var(--on); background: var(--key) }
+  .modes button { font: 700 13px var(--body); padding-inline: 12px }
+  [data-theme="game"] .seg { background: #121324; clip-path: var(--cut); border-color: #463e64 }
+  [data-theme="game"] .seg button[aria-pressed="true"] {
+    background: #316c83; color: white; box-shadow: inset 0 0 0 2px #51cdfc; clip-path: var(--cut);
+  }
+  .back { width: 42px; flex: none }
+  .back svg { width: 19px; height: 21px; fill: currentColor }
+  .preset-row {
+    display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center;
+    padding: 0 var(--pad) 0 0; border-bottom: 1px solid var(--line); scroll-margin-top: 66px;
+  }
+  .preset-row:has(input:checked) {
+    background: linear-gradient(90deg,var(--soft-key),color-mix(in srgb, var(--soft-key) 38%, var(--bg)));
+    box-shadow: inset 3px 0 var(--key);
+  }
+  .pick-one { display: grid; place-items: center; align-self: stretch; padding: 0 var(--pad); cursor: pointer }
+  .open-preset {
+    display: flex; justify-content: space-between; margin-right: 15px; text-align: left;
+    padding: 12px 4px; min-height: 72px; gap: 6px;
+  }
+  .open-preset:enabled:hover { background: transparent; color: var(--key) }
+  .open-preset > .ico { color: var(--quiet); width: 19px; height: 19px }
+  .open-preset:hover > .ico { color: var(--key); transform: translateX(2px) }
+  .preset-info { min-width: 0; display: grid; gap: 6px }
+  .preset-info strong { font: 800 16px/1.4 var(--display); overflow: hidden; text-overflow: ellipsis }
+  .preset-meta { display: flex; gap: 12px; align-items: center; font: 500 12px var(--data); color: var(--quiet) }
+  .preset-meta .bottles { display: flex; gap: 4px; border-right: 1px solid var(--edge); padding-right: 12px }
+  .preset-meta .bottle { width: 20px; height: 20px }
+  .bottles .omitted { filter: grayscale(1); opacity: .28 }
+  .pin-total { color: var(--pin) }
+  .ban-total { color: var(--ban) }
+  .row-tools { display: flex; align-items: center; gap: 10px }
+  .copy-preset { font-size: 12px; padding-inline: 9px; gap: 6px }
+  .copy-preset[aria-expanded="true"] svg:last-child { transform: rotate(180deg) }
+  .delete-preset:enabled:hover { color: var(--ban) }
+  .copy-to {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 10px var(--pad); margin-right: calc(-1 * var(--pad)); background: var(--inset);
+    border-top: 1px solid var(--line); font-size: 12px;
+  }
+  .copy-to .btn { min-height: 29px; font-size: 12px; padding-inline: 10px }
+  .copy-to small { color: var(--quiet); font-size: 11px }
+  .name-row { padding: 10px var(--pad); background: var(--surface); border-bottom: 1px solid var(--line) }
+  .name-row label { font-weight: 600 }
+  #preset-name { flex: 1; font-size: 14px; font-weight: 600; padding-block: 5px }
+  [data-theme="game"] #preset-name { background: var(--field); color: var(--numeral) }
+  #editor-mode { font-size: 12px; color: var(--quiet); margin-left: 5px }
+  #name-error { font-size: 12px; padding: 6px var(--pad) 0; color: var(--ban) }
+  #preset-list .empty { padding: 32px; font-size: 14px }
+  .choices { padding: 13px var(--pad) 15px }
+  .section-icon { width: 17px; color: var(--key) }
+  .colors { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; margin: 10px 0 13px }
+  [data-color="1"] { --category: #ff6c82; --deep: #b22f60 }
+  [data-color="2"] { --category: #ffce51; --deep: #bf752a }
+  [data-color="3"] { --category: #67c7ff; --deep: #346fc7 }
+  [data-color="4"] { --category: #c69bff; --deep: #8053d4 }
+  .bottle { width: 20px; height: 20px; flex: none; color: var(--category); object-fit: contain; text-align: center }
+  .color-choice b { display: inline-flex; align-items: center; gap: 6px }
+  .color-choice .bottle { width: 24px; height: 24px }
+  .color-choice {
+    display: flex; align-items: center; gap: 10px; min-height: 34px;
+    font: 700 14px var(--display); cursor: pointer; white-space: nowrap;
+  }
+  .color-choice span { color: var(--category) }
+  [data-theme="light"] .color-choice span { color: var(--deep) }
+  .color-choice:has(input:not(:checked)) { color: var(--quiet) }
+  [data-theme="game"] .choices h2 { color: #d4dbf4 }
+  [data-theme="game"] .choices .section-icon { display: none }
+  [data-theme="game"] .choices h2::before {
+    content: ""; background: #318194; width: 10px; height: 10px; display: inline-block;
+    transform: rotate(45deg); margin: 0 6px 1px 8px; box-shadow: -5px 5px 0 -2px #318194;
+  }
+  #gate-warn { margin: -5px 0 10px; font-size: 12px; color: var(--gold) }
+  /* 窄版也始终并列，名单长度只影响栏内滚动。 */
+  .lists { gap: 10px }
+  [data-list="pin"] { --accent: var(--pin) }
+  [data-list="ban"] { --accent: var(--ban) }
+  .list {
+    min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--inset);
+    overflow: clip; --item-height: 34px;
+  }
+  .list-head {
+    min-height: 35px; padding: 3px 6px 3px 10px; color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface)); gap: 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  }
+  .list-head h3 { font-size: 14px }
+  .list-head h3 span { font: 600 12px var(--data); letter-spacing: .3px }
+  .list-head output { color: var(--quiet); font: 13px var(--data) }
+  .list-head button { font-size: 12px; min-height: 27px; gap: 2px; padding: 0 5px }
+  .list-head button:hover { background: color-mix(in srgb, var(--accent) 13%, transparent) }
+  .list ol, .list ul { max-height: calc(3 * var(--item-height)); overflow-y: auto; list-style: none; scrollbar-color: var(--edge) var(--inset) }
+  .entry {
+    display: flex; align-items: center; gap: 6px; height: var(--item-height); padding: 0 5px 0 10px;
+    font-size: 13px;
+  }
+  .entry + .entry { border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent) }
+  .entry:hover { background: var(--surface) }
+  .rank { font: 12px var(--data); text-align: center; color: var(--quiet); min-width: 14px }
+  .entry:first-child .rank { color: var(--gold) }
+  .entry .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
+  .actions { display: flex; margin-left: auto }
+  .actions button { width: 25px; height: 26px; min-height: 24px }
+  .actions .ico { width: 15px; height: 15px; stroke-width: 2.2 }
+  .actions .remove:hover { color: var(--ban) }
+  .entry code { color: var(--quiet); font: 11px Consolas, monospace }
+  .empty { padding: 11px 8px; color: var(--quiet); font-size: 12px; text-align: center }
+  .party {
+    padding: 8px var(--pad) 12px; background: linear-gradient(90deg,var(--soft-key),var(--surface));
+    border-block: 1px solid var(--edge);
+  }
+  .party h2 { font-size: 14px; white-space: nowrap }
+  .party .portrait { width: 34px; height: 26px; flex: none; color: var(--key) }
+  .size { color: var(--key); font-size: 13px; font-weight: 700 }
+  .size b { font: 700 17px var(--data) }
+  .party[data-sample="true"] .size { font-size: 12px; color: var(--quiet); font-weight: 400 }
+  .party[data-sample="true"] h2 { color: var(--gold) }
+  .members {
+    display: flex; flex-wrap: wrap; align-items: center; list-style: none; gap: 6px 9px;
+    margin-top: 6px; font-size: 13px; color: var(--quiet);
+  }
+  .member { font-weight: 500; white-space: nowrap }
+  .member b { font-weight: 700 }
+  .member .divider { margin-inline: 2px; font: 12px var(--data) }
+  .front { color: var(--front) }
+  .backline { color: var(--back) }
+  .passion { color: var(--passion) }
+  .impact { color: var(--impact) }
+  .unknown { color: var(--quiet) }
+  .weight-groups label { font-weight: 700 }
+  .weight-groups label[data-mark]::after {
+    content: attr(data-mark); display: inline-block; width: 22px; text-align: center; margin-left: 5px;
+    background: var(--mark); color: #18283e; font: 800 12px/15px var(--data);
+    clip-path: polygon(18% 0,82% 0,100% 50%,82% 100%,18% 100%,0 50%);
+  }
+  label.front { --mark: #f54f7e }
+  label.backline { --mark: #77a0fa }
+  #refresh.busy svg { animation: spin .7s linear infinite }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  .weights { padding: 15px var(--pad) 13px }
+  .weights .pair { column-gap: 28px; row-gap: 6px }
+  .sub { font-size: 12px; margin-bottom: 6px; color: var(--key); letter-spacing: .4px }
+  .weight-groups { margin: 12px 0 10px }
+  .weight { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 30px }
+  .weight + .weight { margin-top: 5px }
+  .weight label { flex: 1; min-width: 0 }
+  .weight small, .meta { font-size: 11px; font-weight: normal; color: var(--quiet); white-space: nowrap }
+  .weight .seg { padding: 1px; gap: 1px }
+  .weight .seg button { min-height: 24px; font-size: 12px; padding: 0 8px }
+  input[type="number"] {
+    color: var(--numeral); background: var(--field); width: 68px; height: 28px; flex: none;
+    padding: 0 6px; font: 600 14px var(--data); text-align: center; border: 1px solid var(--edge);
+    appearance: textfield; font-variant-numeric: tabular-nums;
+  }
+  input[type="number"]::-webkit-inner-spin-button { appearance: none }
+  input[type="number"]:hover { border-color: var(--key) }
+  input[type="number"]:focus { outline-color: var(--key) }
+  input[type="number"]:disabled { background: var(--soft-key); color: var(--key); opacity: 1 }
+  input[type="number"]:invalid { outline: 2px solid var(--ban); outline-offset: -1px }
+  .erosion { padding-top: 9px; border-top: 1px solid var(--line) }
+  .effect-heading { border-top: 1px solid var(--line); margin: 11px 0 6px; padding-top: 10px }
+  .effect-heading h3 { margin-bottom: 0 }
+  .weights #effects { row-gap: 3px }
+  .weights #effects .weight, .erosion .weight { margin: 0; min-height: 30px }
+  #fallback { color: var(--gold); font-size: 12px; margin: 10px 0 0 }
+  .advanced { border-top: 1px solid var(--line) }
+  summary { list-style: none; padding: 12px var(--pad); background: var(--surface); font-weight: 700 }
+  summary::-webkit-details-marker { display: none }
+  details[open] summary .arrow { transform: rotate(180deg) }
+  .more { padding: 14px var(--pad) }
+  .more .pair { row-gap: 10px; column-gap: 28px; align-items: center }
+  .more .weight { margin: 0 }
+  .levels { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; margin-bottom: 14px }
+  .levels .weight { justify-content: flex-start; gap: 7px }
+  #validation { font-size: 12px; color: var(--ban); padding: 9px var(--pad); border-top: 1px solid var(--line) }
+  dialog {
+    width: min(510px, 95vw); max-height: 90svh; padding: 0; color: var(--text);
+    border: 2px solid var(--edge); border-radius: var(--radius); background: var(--bg); box-shadow: 0 12px 50px #05041577;
+  }
+  dialog[open] { display: flex; flex-direction: column }
+  body:has(dialog[open]) { overflow: hidden }
+  dialog::backdrop { background: #05051996; backdrop-filter: blur(3px) }
+  dialog > header, dialog > footer { padding: 11px 16px; background: var(--surface) }
+  dialog > header { border-bottom: 1px solid var(--line) }
+  dialog > footer { border-top: 1px solid var(--line) }
+  .search { padding: 13px 16px; display: grid; gap: 11px }
+  .results { min-height: 80px; height: min(48svh, 395px); overflow-y: auto; overscroll-behavior: contain }
+  .result {
+    display: flex; width: 100%; min-height: 46px; gap: 10px; padding: 7px 16px; text-align: left;
+    white-space: normal; border-top: 1px solid var(--line); font-size: 13px; justify-content: flex-start;
+  }
+  .result small { display: block; padding-top: 2px; color: var(--quiet); font-weight: normal }
+  .result .bottle { width: 24px; height: 24px; margin-right: 2px }
+  .result .pick { margin-left: auto; color: var(--accent); white-space: nowrap; min-width: 46px; text-align: right }
+  .result[aria-pressed="true"] { background: color-mix(in srgb,var(--accent) 10%,var(--bg)) }
+  .confirm-body { padding: 18px 16px; overflow-wrap: anywhere; line-height: 1.7 }
+  .btn.remove-now { background: #ac3451; border-color: #e98299; color: white }
+  [data-theme="game"] .btn.remove-now { --face: #ee6a8b; --trim: #ffd1d9; color: #2e1324 }
+  .confirm-footer { flex-wrap: wrap; justify-content: flex-end }
+  #toast {
+    position: fixed; inset: auto 0 20px; width: fit-content; max-width: 92%; margin: auto;
+    padding: 9px 16px; background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 4px 18px #04041752;
+    border: 1px solid var(--key); border-radius: var(--radius); pointer-events: none; z-index: 5;
+  }
+  @container app (min-width: 800px) {
+    .modes button { padding-inline: 24px }
+    .choices, .weights, .party, .banner, .control-row, summary, .more, .chrome { --pad: 23px }
+    .weight .seg button { padding-inline: 14px }
+    .weights #effects { grid-template-columns: repeat(3,minmax(0,1fr)) }
+    .entry { gap: 10px }
+    .weight-groups small { margin-left: 6px }
+    .members { gap: 8px 19px }
+    .open-preset { margin-right: 28px }
+  }
+  @media (max-width: 660px) {
+    :root { --pad: 13px }
+    body { padding-block: 0 }
+    #width { display: none }
+    .chrome select { margin-left: auto }
+  }
+  @container app (min-width: 511px) and (max-width: 609px) {
+    .list[data-list="pin"] .entry { padding-inline: 5px 2px; gap: 4px }
+    .actions button { width: 23px }
+  }
+  @container app (max-width: 565px) {
+    .modes button { padding-inline: 8px; font-size: 12px }
+    .members { font-size: 12px; gap: 5px 8px }
+    .entry { gap: 4px; padding-inline: 6px 3px }
+    .entry code { display: none }
+    .weights .pair { column-gap: 16px }
+    .weight { gap: 5px }
+    .weight .seg button { padding-inline: 6px }
+    input[type="number"] { width: 56px }
+    .color-choice { gap: 7px; font-size: 13px }
+    .weight-groups label[data-mark]::after { width: 18px }
+    .list-head { gap: 4px; padding-inline: 7px 3px }
+  }
+  @container app (max-width: 510px) {
+    .modes, .modes button { flex: 1 }
+    .control-row .quiet { display: none }
+    .preset-info strong { font-size: 14px }
+    .pick-one { padding-inline: 10px 7px }
+    .open-preset { margin-right: 6px; min-height: 67px }
+    .preset-meta { gap: 7px; font-size: 11px }
+    .preset-meta .bottles { gap: 2px; padding-right: 6px }
+    .preset-meta .bottle { width: 16px; height: 16px }
+    .row-tools { gap: 4px }
+    .row-tools .copy-preset { padding-inline: 6px; gap: 2px }
+    .copy-preset .ico:first-child { display: none }
+    .copy-to small { width: 100%; order: 3 }
+    .copy-to .icon-btn { margin-left: auto }
+    .name-row { gap: 5px }
+    #editor-mode { font-size: 11px; margin: 0 }
+    .name-row label { font-size: 12px }
+    h1 { font-size: 18px }
+    .btn { padding-inline: 10px; font-size: 12px }
+    #dirty { display: none }
+    .lists, .colors { gap: 6px }
+    .colors { grid-template-columns: repeat(2, minmax(0,1fr)) }
+    .list-head { gap: 5px; padding-inline: 5px 2px }
+    .list-head > .ico { display: none }
+    .list-head h3 { font-size: 12px }
+    .list-head button { padding-inline: 3px }
+    .list { --item-height: 55px }
+    .entry { display: grid; grid-template-columns: auto auto minmax(0,1fr); grid-template-rows: 1fr auto; gap: 0 4px; font-size: 12px; padding: 3px 6px }
+    .entry .bottle { width: 16px; height: 16px }
+    .entry .name { grid-column-end: -1 }
+    [data-list="ban"] .name { grid-column-start: 2 }
+    .actions { grid-row: 2; grid-column: 1/-1 }
+    .actions button { width: 28px; height: 24px }
+    .entry code { display: block; grid-row: 2; grid-column: 1/3; align-self: center }
+    .party .row { gap: 6px }
+    .party .portrait { width: 28px }
+    .party[data-sample="true"] .size { font-size: 11px }
+    .members { gap: 5px 10px }
+    .weight { flex-wrap: wrap; gap: 4px }
+    .weight small { display: none }
+    .weight-groups .weight { display: grid; grid-template-columns: 1fr auto }
+    .weight-groups .seg { grid-row: 2; grid-column: span 2 }
+    .weight-groups .seg button { flex: 1 }
+    .weight-groups .weight + .weight { margin-top: 10px }
+    .weights .pair { column-gap: 12px }
+    .weight label { font-size: 12px }
+    .more .pair, .levels { grid-template-columns: 1fr 1fr; gap: 10px }
+    .meta { display: none }
+    .section-icon { display: none }
+    .effect-heading { margin-bottom: 10px }
+    #effects .weight { padding-block: 2px }
+    .chrome { padding-inline: 10px }
+  }
+  @container app (max-width: 375px) {
+    .list-head button span, .preview, #save svg { display: none }
+    .weights #effects, .more .pair { grid-template-columns: 1fr }
+    .choices, .weights, .party, .banner, .control-row, summary, .more { --pad: 8px }
+    .row-tools .copy-preset .ico:last-child { display: none }
+    .preset-meta { gap: 5px }
+    .weight-groups label[data-mark]::after { display: none }
+    .copy-to { gap: 4px }
+    .copy-to .btn { padding-inline: 6px }
+    .back { width: 36px }
+    .back svg { width: 16px }
+    .party .portrait { display: none }
+    .check { font-size: 11px }
+    .entry { padding-inline: 3px }
+    .banner { gap: 5px }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::after, *::before { animation: none !important; transition: none !important }
+  }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="m15 3 6 6-3 1-4 4-1 5-8-8 5-1 4-4zM9 15l-6 6"/></symbol>
+    <symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M15 6V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h2"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="reload" viewBox="0 0 24 24"><path d="M20 10A8 8 0 1 0 18 18M20 4v6h-6"/></symbol>
+    <symbol id="save-icon" viewBox="0 0 24 24"><path d="M4 3h12l5 5v12H3V3zM7 3v6h9V3M8 20v-6h8v6"/></symbol>
+    <symbol id="columns" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></symbol>
+    <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+  </defs>
+</svg>
+<main class="window">
+  <div class="chrome row">
+    <svg width="23" height="23" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="6" fill="#30295d"/>
+      <path fill="#96e4ff" d="M3 7h5v3h4v3h8v-3h4V7h5v6h-4v3h-3v3h-3v3h-6v-3h-3v-3H7v-3H3Z"/>
+      <path fill="#76eac7" d="M14 5h4v5h-4zm0 19h4v3h-4z"/>
+    </svg>
+    <strong class="brand">IYGLIA <b>3</b></strong>
+    <span class="preview" title="名单与设置为示例，修改只保留在当前页面。编队数据来自本机插件。">本地预览 · 示例规则</span>
+    <button id="width" class="space"><svg class="ico" aria-hidden="true"><use href="#columns"/></svg><span>切至 960 px</span></button>
+    <select aria-label="主题" id="theme">
+      <option value="game">游戏 UI</option><option value="dark">暗色</option><option value="light">亮色</option>
+    </select>
+  </div>
+  <header class="banner row">
+    <canvas id="skyline" width="480" height="32" aria-hidden="true"></canvas>
+    <button id="back" class="btn back" aria-label="返回预设列表" title="返回预设列表 (Esc)" hidden>
+      <svg viewBox="0 0 30 32" aria-hidden="true"><path d="M0 16 21 0v8l-7 8 7 8v8zM16 16l7-7 7 7-7 7z"/></svg>
+    </button>
+    <h1 id="title">代码抓取规则</h1>
+    <span class="space"></span>
+    <button class="btn primary" id="create"><svg class="ico" aria-hidden="true"><use href="#add"/></svg>新建预设</button>
+    <div class="row" id="editor-tools" hidden>
+      <span id="dirty" hidden>未保存</span>
+      <button class="btn" id="revert" title="还原至打开时的配置">还原</button>
+      <button class="btn primary" id="save" title="仅保存到当前预览并返回列表，刷新页面后重置">
+        <svg class="ico" aria-hidden="true"><use href="#save-icon"/></svg>保存预设
+      </button>
+    </div>
+  </header>
+
+  <section id="library" aria-label="抓取预设">
+    <div class="control-row row">
+      <div class="seg modes" role="group" aria-label="选择深渊模式">
+        <button data-mode="nether1" aria-pressed="true">第一深渊</button>
+        <button data-mode="nether2" aria-pressed="false">第二深渊</button>
+      </div>
+      <span class="quiet">自动驾驶使用所选预设</span>
+    </div>
+    <div id="preset-list" role="radiogroup" aria-label="第一深渊预设"></div>
+    <template id="preset-row">
+      <div class="preset-row">
+        <label class="pick-one"><input type="radio" name="active-preset"></label>
+        <button class="open-preset">
+          <span class="preset-info">
+            <strong></strong>
+            <span class="preset-meta">
+              <span class="bottles"></span>
+              <span class="pin-total"></span>
+              <span class="ban-total"></span>
+            </span>
+          </span>
+          <svg class="ico" aria-hidden="true"><use href="#next"/></svg>
+        </button>
+        <div class="row-tools">
+          <button class="btn copy-preset" aria-expanded="false">
+            <svg class="ico" aria-hidden="true"><use href="#copy-icon"/></svg>复制<svg class="ico" aria-hidden="true"><use href="#down"/></svg>
+          </button>
+          <button class="icon-btn delete-preset" title="删除预设"><svg class="ico" aria-hidden="true"><use href="#trash"/></svg></button>
+        </div>
+        <div class="copy-to" hidden>
+          <span>复制到</span>
+          <button class="btn same">当前深渊</button>
+          <button class="btn other"></button>
+          <small>跨深渊复制不含 Pin 和 Ban</small>
+          <button class="icon-btn space cancel" aria-label="取消复制"><svg class="ico" aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
+      </div>
+    </template>
+  </section>
+
+  <div id="editor" hidden>
+    <div class="row name-row">
+      <label for="preset-name">预设名称</label>
+      <input type="text" id="preset-name" maxlength="32" required autocomplete="off" aria-describedby="name-error">
+      <strong id="editor-mode"></strong>
+    </div>
+    <p id="name-error" role="alert" hidden></p>
+    <section class="choices" aria-label="抓取范围">
+      <div class="row">
+        <svg class="ico section-icon" aria-hidden="true"><use href="#layers"/></svg>
+        <h2>抓取范围</h2>
+        <label class="space check"><input type="checkbox" id="override" checked>Pin 不受颜色限制</label>
+      </div>
+      <div class="colors" role="group" aria-label="允许抓取的颜色"></div>
+      <p id="gate-warn" hidden></p>
+      <div class="pair lists">
+        <section class="list" data-list="pin" aria-label="必抓白名单">
+          <div class="list-head row">
+            <svg class="ico" aria-hidden="true"><use href="#pin"/></svg>
+            <h3 title="越靠前越优先">必抓 <span>Pin</span></h3><output>0</output>
+            <button class="space" aria-label="添加 Pin" aria-haspopup="dialog">
+              <svg class="ico" aria-hidden="true"><use href="#add"/></svg><span>添加</span>
+            </button>
+          </div>
+          <ol aria-label="按优先级排列的必抓代码"></ol>
+        </section>
+        <section class="list" data-list="ban" aria-label="排除黑名单">
+          <div class="list-head row">
+            <svg class="ico" aria-hidden="true"><use href="#ban"/></svg>
+            <h3 title="从常规候选中排除">排除 <span>Ban</span></h3><output>0</output>
+            <button class="space" aria-label="添加 Ban" aria-haspopup="dialog">
+              <svg class="ico" aria-hidden="true"><use href="#add"/></svg><span>添加</span>
+            </button>
+          </div>
+          <ul aria-label="排除代码"></ul>
+        </section>
+      </div>
+    </section>
+
+    <section class="party" aria-label="当前编队">
+      <div class="row">
+        <svg class="portrait" aria-hidden="true" viewBox="0 0 32 24" shape-rendering="crispEdges">
+          <path fill="#7264ae" d="M3 4h6v2h2v8H9v2h2v5H0v-5h2v-2H1V6h2zm20 0h6v2h2v8h-1v2h2v5H21v-5h2v-2h-2V6h2z"/>
+          <path fill="#c6acfc" d="M3 5h6v2H4v3H2V7h1zm20 0h6v2h-4v3h-3V7h1zM1 16h5v2H1zm26 0h4v2h-4z"/>
+          <path fill="#191932" d="M4 10h4v2H4zm21 0h4v2h-4zM12 0h8v2h3v2h1v11h-2v1h3v7H7v-7h3v-1H8V4h1V2h3z"/>
+          <path fill="#5689c3" d="M12 2h8v2h2v9h-2v2h-8v-2h-2V4h2zM9 17h14v5H9z"/>
+          <path fill="#83dfff" d="M12 2h7v2h2v3h-3V5h-4v2h-4V4h2zm-1 14h4v3h-4v2H9v-3h2zm6 0h4v2h2v3h-2v-2h-4z"/>
+          <path fill="#fcfdff" d="M12 3h4v2h-4zM10 5h2v2h-2z"/>
+          <path fill="#1d2041" d="M11 8h10v4h-4v3h-2v-3h-4z"/>
+          <path fill="#ffda76" d="M12 9h3v2h-3zm5 0h3v2h-3zm-2 9h2v3h-2z"/>
+        </svg>
+        <h2 id="party-heading">当前编队</h2>
+        <span class="size" id="party-size" role="status">读取中</span>
+        <button id="refresh" class="space icon-btn" aria-label="刷新编队" title="从本机插件只读刷新主战编队">
+          <svg class="ico" aria-hidden="true"><use href="#reload"/></svg>
+        </button>
+      </div>
+      <ol class="members" aria-label="按队伍位置排列的主战成员"></ol>
+    </section>
+    <section class="weights" aria-label="权重调节">
+      <div class="row">
+        <svg class="ico section-icon" aria-hidden="true"><use href="#tune"/></svg>
+        <h2>权重调节</h2>
+        <span class="space quiet">系数 0 – 10</span>
+      </div>
+      <div class="pair weight-groups">
+        <div id="system"><h3 class="sub">体系</h3></div>
+        <div id="position"><h3 class="sub">站位</h3></div>
+      </div>
+      <div class="pair erosion"></div>
+      <p id="fallback" hidden></p>
+      <div class="effect-heading row">
+        <h3 class="sub">效果底分</h3><span class="space quiet">底分 0 – 1000</span>
+      </div>
+      <div class="pair" id="effects"></div>
+    </section>
+    <details class="advanced">
+      <summary class="row">
+        <svg class="ico arrow" aria-hidden="true"><use href="#down"/></svg>
+        高级参数<span class="quiet space" id="more-hint">满槽替换、重随与放弃</span>
+      </summary>
+      <div class="more">
+        <div id="levels-box" hidden>
+          <h3 class="sub">第二深渊等级系数 <span class="quiet">大于 0，不超过 20，逐级不降低</span></h3>
+          <div class="levels"></div>
+        </div>
+        <div class="pair" id="limits">
+          <label class="check"><input type="checkbox" id="replace" checked>满槽允许择优替换</label>
+        </div>
+      </div>
+    </details>
+    <p role="alert" id="validation" hidden></p>
+  </div>
+</main>
+
+<dialog id="catalog" aria-labelledby="catalog-name">
+  <header class="row">
+    <h2 id="catalog-name">添加代码</h2>
+    <button class="space icon-btn" aria-label="关闭目录" data-close><svg class="ico" aria-hidden="true"><use href="#close"/></svg></button>
+  </header>
+  <div class="search">
+    <input id="search" autofocus type="search" placeholder="搜索名称、ID、颜色或效果" aria-label="搜索代码">
+    <div class="row">
+      <span class="quiet" id="matches"></span>
+      <select class="space" id="filter" aria-label="筛选颜色"><option value="">全部颜色</option></select>
+    </div>
+  </div>
+  <div class="results"></div>
+  <footer class="row">
+    <span id="selection" class="quiet" aria-live="polite"></span>
+    <button class="btn space" data-close>取消</button><button class="btn primary" id="accept">确定</button>
+  </footer>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <header><h2 id="confirm-title"></h2></header>
+  <p class="confirm-body" id="confirm-text"></p>
+  <footer class="row confirm-footer">
+    <button class="btn" id="cancel-action" autofocus data-close>取消</button>
+    <button class="btn" id="confirm-action"></button>
+    <button class="btn primary" id="save-action">保存并返回</button>
+  </footer>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+const $ = selector => document.querySelector(selector);
+const all = selector => [...document.querySelectorAll(selector)];
+const copy = data => JSON.parse(JSON.stringify(data));
+const label = { nether1: '第一深渊', nether2: '第二深渊' };
+const colors = ['', '红', '黄', '蓝', '紫'];
+const titles = { pin: 'Pin', ban: 'Ban' };
+function icon(name) {
+  return '<svg class="ico" aria-hidden="true"><use href="#' + name + '"/></svg>';
+}
+function bottle(category) {
+  return '<img class="bottle" alt="" data-color="' + category + '" src="../reference/extracted_icons/bottles_48/Icon_SS_51090400' + (4 + category) + '.png">';
+}
+function message(selector, text) {
+  const node = $(selector);
+  node.hidden = !text;
+  node.textContent = text;
+}
+let toastTimer;
+function toast(text) {
+  message('#toast', text);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => message('#toast', ''), 2300);
+}
+$('#theme').onchange = event => document.documentElement.dataset.theme = event.target.value;
+$('#width').onclick = () => {
+  const wide = $('.window').classList.toggle('wide');
+  $('#width span').textContent = wide ? '切至 630 px' : '切至 960 px';
+};
+all('[data-close]').forEach(button => button.onclick = () => button.closest('dialog').close());
+
+// 名单与参数仅作排版示例。预览不调用游戏的配置写入接口。
+const samples = [
+  [30024,3,'不可侵犯・真','减缓侵蚀，默认 0 分，加入 Pin 可优先抓取并保护'],
+  [20022,1,'全力冲刺・真','情热 · 前排伤害提升'], [10025,2,'共鸣核心・真','冲击 · 后排技能伤害提升'],
+  [40024,4,'极速裂隙・真','加快侵蚀，第一深渊默认排除'],
+  [20000,1,'活力能量','最大生命'],[10000,2,'硬化躯体','最大生命'],
+  [20013,1,'后排激励・改','情热 · 后排攻击力'],[20026,1,'裂隙新星・真','前排暴击伤害'],
+  [10023,2,'深渊破坏者・真','冲击 · 后排伤害提升'],[10024,2,'爆裂机动・真','冲击 · 前排技能伤害提升'],
+  [30021,3,'天穹结界・真','冲击 · 受到伤害降低'],[30027,3,'安全释放・真','研究点获取提升'],
+  [40019,4,'致命界线・改','冲击 · 技能充能效率'],[40021,4,'潘多拉形态・真','冲击 · 受到伤害降低'],
+  [130024,3,'不可侵犯・真','减缓侵蚀，默认 0 分，加入 Pin 可优先抓取并保护'],
+  [120018,1,'起步冲刺・改','前排赋予纹章，实际为情热'],[120019,1,'充能储备・改','后排赋予纹章，实际为情热'],
+  [140024,4,'深渊汲取・真','高侵蚀时改变侵蚀增减量'],
+  [110022,2,'陨星驱动・真','冲击 · 技能伤害提升'],[110024,2,'超限崩坏・真','冲击 · 前排暴击伤害'],
+  [120024,1,'超新星・真','情热 · 前排暴击伤害'],[120025,1,'极限电压・真','情热 · 后排暴击伤害'],
+  [130020,3,'圣域・真','情热 · 受到伤害降低'],[130027,3,'安全释放・真','研究点获取提升'],
+  [140017,4,'幽冥脉冲・改','冲击 · 技能充能'],[140021,4,'塔纳托斯形态・真','冲击 · 受到伤害降低'],
+  [120029,1,'过热','负面 · 敌方攻击力提升'],[110032,2,'裂甲','负面 · 防御力降低']
+];
+const directory = new Map(samples.map(([id,category,name,info]) =>
+  [id, { id, category, name, info, mode: id < 100000 ? 'nether1' : 'nether2' }]));
+const weights = [
+  ['passion','情热','火 / 水 / 土'], ['front','前排',''],
+  ['impact','冲击','光 / 暗 / 无'], ['back','后排','']
+];
+const effects = [
+  ['damageUp','造成伤害提升',35], ['maxHp','最大生命',10],
+  ['skillDamageUp','技能伤害提升',30], ['takenDamageDown','受到伤害降低',15],
+  ['criticalDamage','暴击伤害',28], ['defence','防御力',12],
+  ['criticalRate','暴击率',18], ['chargeMana','法力充能',30],
+  ['attack','攻击力',22], ['skillChargeRate','技能充能效率',20],
+  ['comboRate','连击率',18], ['skillCharge','即时技能充能',20],
+  ['grantCrest','赋予纹章',25], ['researchPoint','研究点获取提升',0]
+];
+const limits = [['gain','替换最小净收益'],['reroll','重随阈值'],['decline','放弃阈值']];
+function profile(second) {
+  const numbers = { linear: 1, threshold: 1, gain: 0, reroll: 0, decline: 0, lv1: 1, lv2: 1.8, lv3: 2.6, lv4: 3.2 };
+  for (const [key,,value] of effects) numbers[key] = value;
+  const adaptive = {};
+  for (const [key] of weights) { numbers[key] = 1; adaptive[key] = second }
+  return {
+    override: true, replace: true, colors: [1,2,3,4],
+    pin: [], ban: second ? [] : [40024],
+    adaptive, numbers
+  };
+}
+// 预览中的选用状态与打开编辑的条目独立，每个深渊只选中一个预设。
+function examples(second) {
+  const balanced = { ...profile(second), name: '均衡战力',
+    pin: second ? [130024,120018] : [30024,20022,10025],
+    ban: second ? [140024] : [40024,20000,10000] };
+  const research = { ...profile(second), name: '研究点优先', pin: second ? [130027] : [30027] };
+  research.numbers.researchPoint = 90;
+  const steady = { ...profile(second), name: '低侵蚀推进', colors: [1,2,3],
+    pin: second ? [130024,130020] : [30024,30021] };
+  Object.assign(steady.numbers, { linear: 1.5, threshold: 1.5, takenDamageDown: 30 });
+  const burst = { ...profile(second), name: second ? '情热前排' : '冲击爆发',
+    colors: second ? [1,3] : [2,3,4], pin: second ? [120018,120024] : [10024,10025] };
+  Object.assign(burst.numbers, { criticalDamage: 48, skillDamageUp: 60 });
+  if (second) {
+    burst.adaptive.passion = burst.adaptive.front = false;
+    burst.numbers.passion = burst.numbers.front = 2;
+  } else burst.numbers.impact = 2;
+  return second ? [steady,balanced,burst,research] : [balanced,burst,steady,research];
+}
+const presets = { nether1: examples(false), nether2: examples(true) };
+const selected = { nether1: presets.nether1[0], nether2: presets.nether2[0] };
+let mode = 'nether1', editing = null, original = null, draft = null;
+const current = () => draft;
+const other = () => mode === 'nether1' ? 'nether2' : 'nether1';
+const changed = () => JSON.stringify(draft) !== JSON.stringify(original);
+// 按正式面板的口径，只显示当前深渊的有效主战成员，助战与空槽不计。
+let snapshot = null, online = false, reading = false;
+const api = async route => {
+  const response = await fetch('http://127.0.0.1:4396/api/v1/' + route, {
+    method: 'GET', cache: 'no-store', redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(3200)
+  });
+  if (!response.ok) throw Error(String(response.status));
+  return response.json();
+};
+function readParty() {
+  if (!snapshot?.available || snapshot.mode !== mode || !Array.isArray(snapshot.telemetry?.partyMembers)) return null;
+  const party = { front: 0, back: 0, passion: 0, impact: 0, total: 0, slots: [] };
+  for (const member of snapshot.telemetry.partyMembers) {
+    if (!(Number(member?.characterId) > 0) || ![1,2].includes(member.partyPosition)) continue;
+    const position = member.partyPosition === 1 ? 'front' : 'back';
+    const { elementType: element, manaType: mana, partyIndex } = member;
+    let style = 'unknown';
+    if ([2,3,4].includes(element)) style = 'passion';
+    else if ([1,5,6].includes(element)) style = 'impact';
+    else if ([0,99,undefined,null].includes(element)) {
+      if (mana === 2) style = 'passion';
+      if (mana === 3) style = 'impact';
+    }
+    party.slots.push({ position, style, index: partyIndex ?? party.total });
+    party[position]++;
+    if (style !== 'unknown') party[style]++;
+    party.total++;
+  }
+  party.slots.sort((a,b) => a.index - b.index);
+  return party.total ? party : null;
+}
+
+// 未进入当前深渊时只演示排版，示例不参与人数或权重计算。
+const sampleSlots = [
+  ['front','impact'], ['back','impact'], ['front','passion'], ['front','impact'],
+  ['back','passion'], ['back','impact'], ['front','impact']
+].map(([position,style],index) => ({position,style,index}));
+const styles = { passion: '情热', impact: '冲击', unknown: '未知' };
+function showMembers(slots) {
+  const row = $('.members');
+  const signature = JSON.stringify(slots);
+  if (row.dataset.signature === signature) return;
+  row.dataset.signature = signature;
+  row.replaceChildren();
+  for (const {position,style} of slots) {
+    const front = position === 'front';
+    const item = document.createElement('li');
+    item.className = 'member';
+    item.title = '第 ' + (row.children.length + 1) + ' 位 · ' + (front ? '前排 F' : '后排 B') + ' / ' + styles[style];
+    item.innerHTML = '[<b class="' + (front ? 'front' : 'backline') + '">' + (front ? '前排' : '后排') +
+      '</b><span class="divider">/</span><b class="' + style + '">' + styles[style] + '</b>]';
+    row.append(item);
+  }
+}
+function updateParty() {
+  const p = readParty();
+  const wait = !online ? '未连接游戏' : !snapshot?.available ? '未进入深渊' :
+    snapshot.mode !== mode ? '未在' + label[mode] : '等待编队';
+  $('.party').dataset.sample = !p;
+  $('#party-heading').textContent = p ? '当前编队' : '编队示例';
+  $('.party').setAttribute('aria-label', $('#party-heading').textContent);
+  const size = p ? '主战 <b>' + p.total + '</b> 人' : wait + '，仅展示样式';
+  if ($('#party-size').innerHTML !== size) $('#party-size').innerHTML = size;
+  showMembers(p ? p.slots : sampleSlots);
+  if (!draft) return;
+  for (const [key] of weights) {
+    const input = $('#value-' + key);
+    if (!draft.adaptive[key]) continue;
+    input.value = p ? (p[key] / p.total).toFixed(2) : '1.0';
+    input.title = p ? p[key] + ' / ' + p.total + ' 名主战成员' : '未读到当前编队，系数按 1.0 计算';
+  }
+  message('#fallback', !p && Object.values(draft.adaptive).some(Boolean) ? '尚未读取到当前编队，自适应系数暂按 1.0 计算。' : '');
+}
+async function refresh(manual = false) {
+  if (reading || document.hidden) return;
+  reading = true;
+  if (manual) $('#refresh').classList.add('busy');
+  try {
+    if (!online) {
+      const health = await api('health');
+      if (!health.ok || health.apiVersion !== 1 || health.pluginName !== 'IfYouGazeLongIntoAbyss3') throw Error('plugin');
+    }
+    snapshot = await api('abyss-nav/map');
+    online = true;
+  } catch {
+    online = false;
+    snapshot = null;
+  } finally {
+    reading = false;
+    $('#refresh').classList.remove('busy');
+    updateParty();
+    if (manual) toast(online ? '已刷新编队信息' : '未连接到本机游戏插件');
+  }
+}
+$('#refresh').onclick = () => refresh(true);
+document.addEventListener('visibilitychange', () => refresh());
+
+// 每项自适应参数都单独记住手动值。刷新编队不重建输入框。
+function field(container, key, name, min, max, step, note = '') {
+  const row = document.createElement('div');
+  row.className = 'weight';
+  row.innerHTML = '<label for="value-' + key + '">' + name + (note ? ' <small>' + note + '</small>' : '') +
+    '</label><input type="number" id="value-' + key + '" data-key="' + key + '" min="' + min + '" max="' + max +
+    '" step="' + step + '" aria-label="' + name + '">';
+  const input = row.lastElementChild;
+  input.oninput = () => {
+    current().numbers[key] = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : null;
+    feedback();
+  };
+  $(container).append(row);
+  return row;
+}
+for (const [key,name,hint] of weights) {
+  const row = field(hint ? '#system' : '#position',key,name,0,10,0.1);
+  const group = document.createElement('div');
+  group.className = 'seg';
+  group.setAttribute('role','group');
+  group.setAttribute('aria-label',name + '模式');
+  group.innerHTML = '<button>手动</button><button>自适应</button>';
+  row.firstChild.className = key === 'back' ? 'backline' : key;
+  if (hint) row.firstChild.title = hint;
+  else row.firstChild.dataset.mark = key === 'front' ? 'F' : 'B';
+  row.lastChild.setAttribute('aria-label', name + '权重');
+  row.insertBefore(group,row.lastChild);
+  [...group.children].forEach((button,index) => {
+    button.onclick = () => {
+      const d = current();
+      if (index && !row.lastChild.validity.valid) return row.lastChild.reportValidity();
+      d.adaptive[key] = index === 1;
+      showWeight(key);
+      updateParty();
+      feedback();
+    };
+  });
+}
+field('.erosion','linear','侵蚀 · 线性联动',0,10,0.1);
+field('.erosion','threshold','侵蚀 · 阈值触发',0,10,0.1).title = '合并 10%、30%、50%、70%、100% 触发阈值';
+for (const [key,name] of effects) {
+  const note = key === 'researchPoint' ? '局外收益' : key === 'grantCrest' ? '情热 / 冲击' : '';
+  const row = field('#effects',key,name,0,1000,1,note);
+  row.lastChild.setAttribute('aria-label', name + '底分');
+  if (['chargeMana','damageUp'].includes(key)) row.firstChild.insertAdjacentHTML('beforeend',' <small class="first-only">仅一深渊常规卡</small>');
+}
+for (const [key,name] of limits) field('#limits',key,name,-1000,1000,1);
+for (let n = 1; n <= 4; n++) field('.levels','lv' + n,'Lv' + n,0.01,20,0.01);
+const inputs = all('[data-key]');
+for (const input of inputs) input.required = true;
+function showWeight(key) {
+  const d = current(), input = $('#value-' + key);
+  input.disabled = d.adaptive[key];
+  // 例如 2/7 显示为 0.29，不受手动调整步长 0.1 限制。
+  input.step = d.adaptive[key] ? 'any' : '0.1';
+  input.previousElementSibling.querySelectorAll('button').forEach((button,i) =>
+    button.setAttribute('aria-pressed', String(d.adaptive[key] === (i === 1))));
+  if (!input.disabled) {
+    input.value = d.numbers[key];
+    input.title = '';
+  }
+}
+function valid() {
+  const bad = inputs.find(el => !el.disabled && !el.validity.valid);
+  const { lv1, lv2, lv3, lv4 } = current().numbers;
+  const msg = bad ? bad.getAttribute('aria-label') + ' 需要填写 ' + bad.min + ' 到 ' + bad.max + ' 之间的有效数字。' :
+    lv1 > lv2 || lv2 > lv3 || lv3 > lv4 ? '第二深渊的等级系数不能逐级降低。' : '';
+  message('#validation',msg);
+  return !msg;
+}
+function feedback() {
+  const dirty = changed();
+  $('#dirty').hidden = !dirty;
+  $('#revert').disabled = !dirty;
+  const name = draft.name.trim();
+  const problem = !name ? '请输入预设名称。' :
+    presets[mode].some(p => p !== editing && p.name === name) ? '这个深渊已有同名预设。' : '';
+  message('#name-error', problem);
+  $('#preset-name').setAttribute('aria-invalid', String(!!problem));
+  $('#save').disabled = !valid() || !!problem;
+}
+function renderColors() {
+  const d = current();
+  for (const input of all('.colors input')) input.checked = d.colors.includes(+input.value);
+  const blocked = d.pin.some(id => !d.colors.includes(directory.get(id).category));
+  message('#gate-warn', !d.colors.length ? (d.override ? '未选择颜色，仅允许 Pin 中的代码。' : '未选择颜色，所有常规代码都将被过滤。') :
+    blocked && !d.override ? '部分 Pin 代码受颜色限制，常规抓取时会被过滤。' : '');
+}
+colors.slice(1).forEach((name,index) => {
+  const category = index + 1, choice = document.createElement('label');
+  choice.className = 'color-choice';
+  choice.dataset.color = category;
+  choice.innerHTML = '<input type="checkbox" value="' + category + '"><b><span>' + name + '</span>' + bottle(category) + '</b>';
+  choice.firstChild.onchange = () => {
+    draft.colors = all('.colors input:checked').map(input => +input.value);
+    renderColors();
+    feedback();
+  };
+  $('.colors').append(choice);
+  $('#filter').add(new Option(name,category));
+});
+function renderLists() {
+  for (const kind of ['pin','ban']) {
+    const panel = $('[data-list="' + kind + '"]'), target = panel.lastElementChild;
+    const ids = current()[kind], scroll = target.scrollTop;
+    panel.querySelector('output').textContent = ids.length;
+    target.replaceChildren();
+    if (!ids.length) target.innerHTML = '<li class="empty">暂无代码</li>';
+    ids.forEach((id,i) => {
+      const entry = directory.get(id);
+      const li = document.createElement('li');
+      li.className = 'entry';
+      li.title = '#' + id + ' · ' + entry.name + '　' + entry.info;
+      li.innerHTML = (kind === 'pin' ? '<span class="rank">' + (i+1) + '</span>' : '') +
+        bottle(entry.category) + '<span class="name"></span><code>' + id + '</code><div class="actions"></div>';
+      li.querySelector('.name').textContent = entry.name;
+      const action = (symbol,caption,delta,disabled) => {
+        const button = document.createElement('button');
+        button.className = 'icon-btn' + (delta ? '' : ' remove');
+        button.title = caption + ' ' + entry.name;
+        button.setAttribute('aria-label',caption + ' ' + id);
+        button.innerHTML = icon(symbol);
+        button.disabled = disabled;
+        button.onclick = () => {
+          ids.splice(i,1);
+          if (delta) ids.splice(i+delta,0,id);
+          renderLists();
+          feedback();
+          const next = target.children[delta ? i+delta : Math.min(i, ids.length-1)];
+          if (next) {
+            const buttons = next.querySelectorAll('button');
+            const focus = buttons[delta === -1 ? 0 : delta === 1 ? 1 : buttons.length-1];
+            (focus.disabled ? next.querySelector('button:enabled') : focus).focus({preventScroll:true});
+            next.scrollIntoView({block:'nearest'});
+          } else panel.querySelector('button').focus();
+        };
+        li.lastElementChild.append(button);
+      };
+      if (kind === 'pin') {
+        action('up','上移',-1,i===0);
+        action('down','下移',1,i===ids.length-1);
+      }
+      action('close','移除 ' + titles[kind],0,false);
+      target.append(li);
+    });
+    target.scrollTop = scroll;
+  }
+  renderColors();
+}
+function display() {
+  const d = current(), second = mode === 'nether2';
+  $('#preset-name').value = d.name;
+  $('#editor-mode').textContent = label[mode];
+  $('#override').checked = d.override;
+  $('#replace').checked = d.replace;
+  $('#levels-box').hidden = !second;
+  $('#more-hint').textContent = (second ? '等级系数、' : '') + '满槽替换、重随与放弃';
+  all('.first-only').forEach(el => el.hidden = !second);
+  for (const input of inputs) input.value = d.numbers[input.dataset.key];
+  for (const [key] of weights) showWeight(key);
+  renderLists();
+  updateParty();
+  feedback();
+}
+$('#override').onchange = event => { draft.override = event.target.checked; renderColors(); feedback() };
+$('#replace').onchange = event => { draft.replace = event.target.checked; feedback() };
+$('#preset-name').oninput = event => { draft.name = event.target.value; feedback() };
+$('#revert').onclick = () => { draft = copy(original); display(); toast('已还原当前预设') };
+// 目录只在打开时读取。弹窗内先暂选，确定后一次性更新两栏。
+let targetList, selection, fullCatalog = false, loadingCatalog = false;
+const catalog = $('#catalog');
+function selectionText() {
+  const moving = [...selection].filter(id => current()[targetList === 'pin' ? 'ban' : 'pin'].includes(id)).length;
+  $('#selection').textContent = '已选 ' + selection.size + ' 张' + (moving ? '，其中 ' + moving + ' 张将从另一栏移入' : '');
+}
+function showResults() {
+  const query = $('#search').value.trim().toLowerCase(), color = Number($('#filter').value);
+  const items = [...directory.values()].filter(entry => entry.mode === mode && (!color || color === entry.category) &&
+    [entry.name,entry.id,entry.info,colors[entry.category]].join(' ').toLowerCase().includes(query));
+  $('#matches').textContent = (fullCatalog ? '代码目录' : '示例目录') + ' · ' + items.length + ' 张';
+  const list = $('.results');
+  list.replaceChildren();
+  if (!items.length) list.innerHTML = '<p class="empty">没有匹配的代码，请更换名称或颜色。</p>';
+  for (const entry of items) {
+    const button = document.createElement('button');
+    const fromOther = current()[targetList === 'pin' ? 'ban' : 'pin'].includes(entry.id);
+    button.className = 'result';
+    button.innerHTML = bottle(entry.category) + '<span><span></span><small></small></span><span class="pick"></span>';
+    button.querySelector('span span').textContent = entry.name + ' · ' + entry.id;
+    button.querySelector('small').textContent = entry.info;
+    const mark = () => {
+      const checked = selection.has(entry.id);
+      button.setAttribute('aria-pressed',checked);
+      button.lastElementChild.textContent = checked ? '已选' : fromOther ? '移入' : '添加';
+    };
+    button.onclick = () => {
+      if (selection.has(entry.id)) selection.delete(entry.id);
+      else selection.add(entry.id);
+      mark();
+      selectionText();
+    };
+    mark();
+    list.append(button);
+  }
+  selectionText();
+}
+async function loadCatalog() {
+  if (!online || fullCatalog || loadingCatalog) return;
+  loadingCatalog = true;
+  try {
+    const result = await api('abyss-nav/codes/catalog');
+    if (!result.available || !Array.isArray(result.codes)) return;
+    for (const entry of result.codes) {
+      const id = Number(entry.id), category = Number(entry.category);
+      if (!Number.isSafeInteger(id) || !Number.isInteger(category) || !colors[category] || !Object.hasOwn(label,entry.modeKey)) continue;
+      directory.set(id,{ id, category, name: String(entry.name), mode: entry.modeKey,
+        info: directory.get(id)?.info || String(entry.description ?? entry.rarityLabel ?? '') });
+    }
+    fullCatalog = true;
+    if (catalog.open) showResults();
+  } catch { /* 目录不可用时仍可编辑示例名单。 */ }
+  finally { loadingCatalog = false }
+}
+for (const panel of all('.lists .list')) {
+  panel.querySelector('button').onclick = () => {
+    targetList = panel.dataset.list;
+    catalog.dataset.list = targetList;
+    selection = new Set(current()[targetList]);
+    $('#catalog-name').textContent = label[mode] + ' · 编辑 ' + titles[targetList];
+    $('#search').value = $('#filter').value = '';
+    showResults();
+    catalog.showModal();
+    $('.results').scrollTop = 0;
+    loadCatalog();
+  };
+}
+$('#search').oninput = $('#filter').onchange = () => { showResults(); $('.results').scrollTop = 0 };
+$('#accept').onclick = () => {
+  const d = current(), opposite = targetList === 'pin' ? 'ban' : 'pin';
+  const added = [...selection].some(id => !d[targetList].includes(id));
+  d[targetList] = [...selection];
+  d[opposite] = d[opposite].filter(id => !selection.has(id));
+  catalog.close();
+  renderLists();
+  feedback();
+  const items = $('.lists [data-list="' + targetList + '"]').lastElementChild;
+  if (added) items.scrollTop = items.scrollHeight;
+};
+
+// 预设列表是唯一切换深渊和选用预设的入口。详情在副本上编辑，保存才写回列表。
+const library = $('#library'), editor = $('#editor'), partyBar = $('.party');
+const list = $('#preset-list'), question = $('#confirm');
+function freshName(target, base) {
+  let name = base.slice(0,32);
+  for (let n = 2; presets[target].some(p => p.name === name); n++) {
+    const suffix = ' ' + n;
+    name = base.slice(0,32 - suffix.length) + suffix;
+  }
+  return name;
+}
+function copyPreset(item,target) {
+  const same = target === mode;
+  const clone = copy(item);
+  clone.name = freshName(target, item.name.slice(0,27) + ' · 副本');
+  if (!same) { clone.pin = []; clone.ban = [] }
+  presets[target].push(clone);
+  if (!selected[target]) selected[target] = clone;
+  renderPresets(same ? clone : item);
+  toast(same ? '已创建「' + clone.name + '」' : '已复制到' + label[target] + '，副本不含 Pin 和 Ban');
+}
+function ask(title,text,action,done,offerSave = false) {
+  $('#confirm-title').textContent = title;
+  $('#confirm-text').textContent = text;
+  $('#cancel-action').textContent = offerSave ? '继续编辑' : '取消';
+  const accept = $('#confirm-action');
+  accept.textContent = action;
+  accept.classList.toggle('remove-now', !offerSave);
+  accept.onclick = () => { question.close(); done() };
+  $('#save-action').hidden = !offerSave;
+  $('#save-action').disabled = $('#save').disabled;
+  question.showModal();
+}
+function removePreset(item) {
+  const items = presets[mode], i = items.indexOf(item);
+  const next = items[i+1] ?? items[i-1];
+  const note = item !== selected[mode] ? '' : next ? '删除后将选用「' + next.name + '」。' : '删除后此深渊将没有预设。';
+  ask('删除预设', '删除' + label[mode] + '的「' + item.name + '」？' + note, '确认删除', () => {
+    items.splice(i,1);
+    if (selected[mode] === item) selected[mode] = next ?? null;
+    renderPresets(next);
+    if (!items.length) $('#create').focus();
+  });
+}
+function closeCopyRow() {
+  const open = list.querySelector('.copy-preset[aria-expanded="true"]');
+  if (open) {
+    open.setAttribute('aria-expanded','false');
+    open.closest('.preset-row').querySelector('.copy-to').hidden = true;
+  }
+  return open;
+}
+function renderPresets(focusItem) {
+  all('[data-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
+  list.setAttribute('aria-label',label[mode] + '预设');
+  list.replaceChildren();
+  if (!presets[mode].length) list.innerHTML = '<p class="empty">暂无预设，点击「新建预设」添加。</p>';
+  let focus;
+  for (const item of presets[mode]) {
+    const row = $('#preset-row').content.firstElementChild.cloneNode(true);
+    const radio = row.querySelector('input');
+    radio.value = item.name;
+    radio.checked = selected[mode] === item;
+    radio.setAttribute('aria-label','选用' + item.name);
+    radio.parentElement.title = '选用「' + item.name + '」';
+    radio.onchange = () => {
+      if (radio.checked) selected[mode] = item;
+      closeCopyRow();
+    };
+
+    const open = row.querySelector('.open-preset');
+    open.querySelector('strong').textContent = item.name;
+    open.setAttribute('aria-label','编辑' + item.name);
+    open.title = '编辑「' + item.name + '」';
+    open.onclick = () => beginEdit(item);
+    const gems = row.querySelector('.bottles');
+    gems.innerHTML = [1,2,3,4].map(bottle).join('');
+    for (const symbol of gems.children) {
+      symbol.classList.toggle('omitted',!item.colors.includes(+symbol.dataset.color));
+    }
+    gems.title = item.colors.map(n => colors[n]).join('、') || '未选择颜色';
+    row.querySelector('.pin-total').textContent = 'Pin ' + item.pin.length;
+    row.querySelector('.ban-total').textContent = 'Ban ' + item.ban.length;
+
+    const toggle = row.querySelector('.copy-preset'), options = row.querySelector('.copy-to');
+    toggle.setAttribute('aria-label','复制' + item.name);
+    toggle.onclick = () => {
+      if (closeCopyRow() === toggle) return;
+      toggle.setAttribute('aria-expanded','true');
+      options.hidden = false;
+    };
+    options.querySelector('.same').onclick = () => copyPreset(item,mode);
+    options.querySelector('.other').textContent = label[other()];
+    options.querySelector('.other').onclick = () => copyPreset(item,other());
+    options.querySelector('.cancel').onclick = () => { closeCopyRow(); toggle.focus() };
+    const remove = row.querySelector('.delete-preset');
+    remove.setAttribute('aria-label','删除' + item.name);
+    remove.onclick = () => { closeCopyRow(); removePreset(item) };
+    list.append(row);
+    if (item === focusItem) focus = open;
+  }
+  if (focus) {
+    focus.focus({preventScroll:true});
+    focus.scrollIntoView({block:'nearest'});
+  }
+}
+function switchPage(edit) {
+  library.hidden = $('#create').hidden = edit;
+  editor.hidden = $('#back').hidden = $('#editor-tools').hidden = !edit;
+  $('#title').textContent = edit ? (editing ? '编辑预设' : '新建预设') : '代码抓取规则';
+  if (edit) $('.weights').before(partyBar);
+  else library.append(partyBar);
+  window.scrollTo(0,0);
+}
+function showLibrary() {
+  const previous = editing;
+  editing = original = draft = null;
+  switchPage(false);
+  renderPresets(previous);
+  updateParty();
+}
+function beginEdit(item) {
+  editing = item;
+  original = item ?? { ...profile(mode === 'nether2'), name: freshName(mode,'新预设') };
+  draft = copy(original);
+  switchPage(true);
+  $('.advanced').open = false;
+  display();
+  all('.list ol,.list ul').forEach(el => el.scrollTop = 0);
+  if (item) $('#back').focus({preventScroll:true});
+  else $('#preset-name').select();
+  refresh();
+}
+function savePreset() {
+  if ($('#save').disabled) return;
+  draft.name = draft.name.trim();
+  if (editing) Object.assign(editing,draft);
+  else {
+    editing = draft;
+    presets[mode].push(editing);
+    if (!selected[mode]) selected[mode] = editing;
+  }
+  showLibrary();
+  toast('已保存到本次预览，刷新后重置');
+}
+function backToList() {
+  if (!changed()) return showLibrary();
+  ask('尚未保存', '返回预设列表前，是否保存本次修改？', '放弃修改', showLibrary, true);
+}
+all('[data-mode]').forEach(button => button.onclick = () => {
+  if (mode === button.dataset.mode) return;
+  mode = button.dataset.mode;
+  renderPresets();
+  updateParty();
+  refresh();
+});
+$('#back').onclick = backToList;
+$('#create').onclick = () => beginEdit(null);
+$('#save').onclick = savePreset;
+$('#save-action').onclick = () => { question.close(); savePreset() };
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented || event.repeat || document.querySelector('dialog[open]')) return;
+  // 此次 Esc 只执行一次返回，避免浏览器顺便关闭刚打开的保存确认框。
+  event.preventDefault();
+  if (draft) backToList();
+  else closeCopyRow()?.focus();
+});
+showLibrary();
+refresh();
+setInterval(() => refresh(), 5000);
+// 用 2px 的网格画出标题栏中的月亮、远山和城门。
+function drawHorizon(canvas) {
+  const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+  const rect = (x,y,a,b,c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x),Math.round(y),a,b) };
+  let seed = 323;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const sky = ctx.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,'#25244f'); sky.addColorStop(.55,'#65518b'); sky.addColorStop(1,'#d4859c');
+  rect(0,0,w,h,sky);
+  for (let n=0; n<100; n++) rect(random()*w,random()*20,1,1,n%7 ? '#c8cfff77' : '#fff3d8');
+  for (const [x,y] of [[197,8],[257,4],[292,12],[236,11],[162,6]]) {
+    rect(x-1,y,3,1,'#ffe1ba'); rect(x,y-1,1,3,'#fff2c5');
+  }
+  for (let y=-7; y<=7; y++) {
+    const r = Math.floor(Math.sqrt(55-y*y));
+    rect(217-r,13+y,2*r+1,1,y<2 ? '#ffeaca' : '#ffcdaf');
+  }
+  for (let n=0; n<65; n++) rect(random()*w,10+random()*12,Math.round(random()*17+2),1,'#ffbec138');
+  for (let l=0;l<3;l++) {
+    let noise=0;
+    for (let x=0;x<w;x++) {
+      noise=noise*.94+random()*1.6-.8;
+      const top = 21+l*4+noise+Math.sin(x*.075+2*l)*3+Math.sin(x*.2)*1.3;
+      rect(x,top,1,h,['#634974','#453560','#2a2444'][l]);
+    }
+  }
+  function spire(x,y,r) {
+    rect(x-r,y,r*2+1,h,'#211d3c');
+    rect(x-r,y,1,h,'#56416b');
+    for(let i=0;i<=r+1;i++) rect(x-i,y-2*(r+1-i),2*i+1,2,'#1a1936');
+    rect(x,y-2*r-5,1,5,'#171733');
+    for(let n=y+3;n<h-1;n+=5) rect(x-1,n,1,2,'#ffce83');
+  }
+  rect(236,24,60,9,'#201c38');
+  for(let x=238;x<296;x+=5) { rect(x,22,2,3,'#201c38'); rect(x,26,1,2,'#efad79') }
+  spire(243,19,2); spire(252,14,3); spire(260,21,2); spire(267,12,3); spire(275,17,2); spire(285,21,2);
+  rect(268,2,6,2,'#ee889b');
+  const shade = ctx.createLinearGradient(113,0,365,0);
+  shade.addColorStop(0,'#29253f'); shade.addColorStop(.24,'#29253fbb'); shade.addColorStop(.4,'#29253f00');
+  shade.addColorStop(.66,'#29253f08'); shade.addColorStop(1,'#29253f');
+  rect(0,0,w,h,shade);
+}
+drawHorizon($('#skyline'));
+</script>
+</body>
+</html>

@@ -90,6 +90,7 @@ public sealed class AbyssCodePolicyStore
                     logWarning?.Invoke($"[AbyssCodePolicy] Warning loading {FilePath}: {validation.Warnings[i]}");
                 }
 
+                RefreshProfiles(normalized);
                 _document = normalized;
                 return _document.Clone();
             }
@@ -119,6 +120,28 @@ public sealed class AbyssCodePolicyStore
         }
     }
 
+    public AbyssCodePolicyProfile GetProfileSnapshot(AbyssMode mode)
+    {
+        lock (_sync)
+        {
+            return _document.GetProfile(mode).Clone();
+        }
+    }
+
+    // Presets drive the picker. Keep profiles available for legacy readers.
+    private static void RefreshProfiles(AbyssCodePolicyDocument doc)
+    {
+        foreach (var (key, id) in doc.ActivePresetIds)
+        {
+            var mode = key == AbyssCodePolicyValidator.Nether1Key ? AbyssMode.Nether1 : AbyssMode.Nether2;
+            var selected = id == null
+                ? AbyssCodePolicyDocument.CreateDefaultProfile(mode)
+                : doc.Presets[FindPresetIndex(doc.Presets, id)].Profile.Clone();
+            selected.Enabled = doc.GetProfile(mode).Enabled;
+            doc.SetProfile(mode, selected);
+        }
+    }
+
     public bool SaveDocument(
         AbyssCodePolicyDocument doc,
         AbyssCodeCatalogSnapshot? catalog,
@@ -145,7 +168,11 @@ public sealed class AbyssCodePolicyStore
 
         lock (_sync)
         {
-            normalized.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            if (normalized.ActivePresetIds.Count != 0 && normalized.UpdatedAtUtc != _document.UpdatedAtUtc)
+            {
+                errors.Add("代码预设已在其他位置更新，请重新载入后再编辑。");
+                return false;
+            }
             return CommitLocked(normalized, errors, logWarning);
         }
     }
@@ -188,7 +215,7 @@ public sealed class AbyssCodePolicyStore
         {
             AbyssCodePolicyDocument next = _document.Clone();
             next.SetProfile(mode, normalized);
-            next.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            next.ActivePresetIds.Remove(mode.ToKey());
             return CommitLocked(next, errors, logWarning);
         }
     }
@@ -240,7 +267,7 @@ public sealed class AbyssCodePolicyStore
                 return false;
             }
 
-            next.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            next.ActivePresetIds.Remove(targetMode.ToKey());
             return CommitLocked(next, errors, logWarning);
         }
     }
@@ -301,7 +328,6 @@ public sealed class AbyssCodePolicyStore
 
             AbyssCodePolicyDocument next = _document.Clone();
             next.Presets.Add(normalized.Clone());
-            next.UpdatedAtUtc = DateTimeOffset.UtcNow;
             if (!CommitLocked(next, errors, logWarning))
             {
                 return false;
@@ -361,7 +387,6 @@ public sealed class AbyssCodePolicyStore
 
             AbyssCodePolicyDocument next = _document.Clone();
             next.Presets[idx] = normalized.Clone();
-            next.UpdatedAtUtc = DateTimeOffset.UtcNow;
             if (!CommitLocked(next, errors, logWarning))
             {
                 return false;
@@ -389,7 +414,6 @@ public sealed class AbyssCodePolicyStore
 
             AbyssCodePolicyDocument next = _document.Clone();
             next.Presets.RemoveAt(idx);
-            next.UpdatedAtUtc = DateTimeOffset.UtcNow;
             var errors = new List<string>();
             return CommitLocked(next, errors, logWarning);
         }
@@ -491,7 +515,7 @@ public sealed class AbyssCodePolicyStore
                 return false;
             }
 
-            next.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            next.ActivePresetIds.Remove(targetKey);
             if (!CommitLocked(next, errors, logWarning))
             {
                 return false;
@@ -593,6 +617,20 @@ public sealed class AbyssCodePolicyStore
 
     private bool CommitLocked(AbyssCodePolicyDocument next, List<string> errors, Action<string>? logWarning)
     {
+        // Legacy preset CRUD can move/delete the selection or add to an empty list.
+        // Detach the old selection without losing the effective profile.
+        foreach (var key in new List<string>(next.ActivePresetIds.Keys))
+        {
+            var id = next.ActivePresetIds[key];
+            if (id == null ? next.Presets.Exists(p => p.SourceMode == key)
+                           : !next.Presets.Exists(p => p.Id == id && p.SourceMode == key))
+            {
+                next.ActivePresetIds.Remove(key);
+            }
+        }
+        RefreshProfiles(next);
+        var now = DateTimeOffset.UtcNow;
+        next.UpdatedAtUtc = now > _document.UpdatedAtUtc ? now : _document.UpdatedAtUtc.AddTicks(1);
         AbyssCodePolicyDocument previous = _document;
         _document = next;
         if (SaveLocked(logWarning, out string? ioError))

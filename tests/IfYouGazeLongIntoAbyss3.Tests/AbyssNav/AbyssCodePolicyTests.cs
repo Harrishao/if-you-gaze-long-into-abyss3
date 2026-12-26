@@ -465,6 +465,61 @@ public sealed class AbyssCodePolicyTests : IDisposable
     }
 
     [Fact]
+    public void ActivePresetsAreIndependentAndSurviveReloadAndLegacyEdits()
+    {
+        var store = new AbyssCodePolicyStore(TempFile());
+        var doc = store.Load();
+        Assert.Empty(doc.ActivePresetIds);
+        foreach (var mode in new[] { AbyssMode.Nether1, AbyssMode.Nether2 })
+        {
+            string key = mode.ToKey();
+            var preset = new AbyssCodePolicyPreset
+            {
+                Id = "preset-" + key, Name = key, SourceMode = key,
+                Profile = doc.GetProfile(mode).Clone()
+            };
+            preset.Profile.AllowedCategories = new() { mode == AbyssMode.Nether1 ? 2 : 3 };
+            doc.Presets.Add(preset);
+            doc.ActivePresetIds[key] = preset.Id;
+        }
+        Assert.True(store.SaveDocument(doc, null, out _, out _));
+        var reloaded = new AbyssCodePolicyStore(TempFile()).Load();
+        Assert.Equal(new[] { 2 }, reloaded.GetProfile(AbyssMode.Nether1).AllowedCategories);
+        Assert.Equal(new[] { 3 }, reloaded.GetProfile(AbyssMode.Nether2).AllowedCategories);
+        Assert.Equal("preset-nether1", reloaded.ActivePresetIds["nether1"]);
+        var snapshot = store.GetSnapshot();
+        snapshot.ActivePresetIds.Clear();
+        Assert.Equal(2, store.GetSnapshot().ActivePresetIds.Count);
+
+        var changed = reloaded.Presets.Single(p => p.Id == "preset-nether2");
+        changed.Profile.AllowedCategories = new() { 1 };
+        Assert.True(store.UpdatePreset(changed.Id, changed, null, out _, out _, out _, out _));
+        Assert.Equal(new[] { 1 }, store.GetSnapshot().GetProfile(AbyssMode.Nether2).AllowedCategories);
+        Assert.True(store.DeletePreset(changed.Id));
+        Assert.False(store.GetSnapshot().ActivePresetIds.ContainsKey("nether2"));
+        Assert.Equal("preset-nether1", store.GetSnapshot().ActivePresetIds["nether1"]);
+    }
+
+    [Fact]
+    public void ActivePresetMustBelongToModeAndStaleEditorCannotOverwriteNewSelection()
+    {
+        var store = new AbyssCodePolicyStore(TempFile());
+        var doc = store.Load();
+        var preset = doc.Presets.Single();
+        preset.SourceMode = "nether1";
+        doc.ActivePresetIds["nether2"] = preset.Id;
+        Assert.False(store.SaveDocument(doc, null, out var errors, out _));
+        Assert.Contains(errors, s => s.Contains("activePresetIds"));
+        doc.ActivePresetIds["nether2"] = null;
+        doc.ActivePresetIds["nether1"] = preset.Id;
+        Assert.True(store.SaveDocument(doc, null, out _, out _));
+        Assert.False(store.SaveDocument(doc, null, out _, out _));
+        var saved = new AbyssCodePolicyStore(TempFile()).Load();
+        Assert.Null(saved.ActivePresetIds["nether2"]);
+        Assert.Equal(preset.Id, saved.ActivePresetIds["nether1"]);
+    }
+
+    [Fact]
     public void Store_ThrowsOnEmptyFilePath()
     {
         Assert.Throws<ArgumentException>(() => new AbyssCodePolicyStore(""));

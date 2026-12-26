@@ -265,6 +265,8 @@ public sealed class AbyssCodePolicyDocument
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public Dictionary<string, AbyssCodePolicyProfile> Profiles { get; set; } = new(StringComparer.Ordinal);
+    // Missing key: legacy profile. Explicit null: an empty list using the mode defaults.
+    public Dictionary<string, string?> ActivePresetIds { get; set; } = new(StringComparer.Ordinal);
     public List<AbyssCodePolicyPreset> Presets { get; set; } = new();
 
     public AbyssCodePolicyProfile GetProfile(AbyssMode mode)
@@ -297,6 +299,7 @@ public sealed class AbyssCodePolicyDocument
         {
             SchemaVersion = SchemaVersion,
             UpdatedAtUtc = UpdatedAtUtc,
+            ActivePresetIds = new Dictionary<string, string?>(ActivePresetIds, StringComparer.Ordinal),
             Profiles = new Dictionary<string, AbyssCodePolicyProfile>(Profiles?.Count ?? 0, StringComparer.Ordinal),
             Presets = new List<AbyssCodePolicyPreset>(Presets?.Count ?? 0)
         };

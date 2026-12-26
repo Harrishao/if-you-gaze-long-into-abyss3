@@ -16,8 +16,6 @@ public sealed class AbyssNavCoordinator
     private AbyssNavPopupKind _lastPopup = AbyssNavPopupKind.None;
     private AbyssNavState? _latchedPauseState;
     private string _latchedPauseMessage = string.Empty;
-    private bool _manualPauseLocked;
-    private bool _lastCodePickerEnabled;
 
     public AbyssNavCoordinator(IAbyssCodePicker? codePicker = null)
     {
@@ -41,18 +39,12 @@ public sealed class AbyssNavCoordinator
 
     public void SetEnabled(bool enabled)
     {
-        if (_settings.Enabled == enabled && !enabled)
-        {
-            State = AbyssNavState.Idle;
-            return;
-        }
-
         _settings.Enabled = enabled;
         ClearPauseLatch();
 
         if (enabled)
         {
-            _manualPauseLocked = false;
+            _settings.CodePickerObserveOnly = false;
             _codeTransaction.Resume();
             _cooldownRemaining = 0f;
             _popupElapsed = 0f;
@@ -62,6 +54,7 @@ public sealed class AbyssNavCoordinator
         }
         else
         {
+            _codeTransaction.Reset();
             PendingTargetTicketCount = null;
             _rememberedChoices.Clear();
             State = AbyssNavState.Idle;
@@ -71,23 +64,15 @@ public sealed class AbyssNavCoordinator
 
     public void ResumeCodePicker()
     {
-        _manualPauseLocked = false;
+        if (!_settings.Enabled) return;
         if (_latchedPauseState == AbyssNavState.PausedNeedCodePicker)
         {
             ClearPauseLatch();
         }
 
         _codeTransaction.Resume();
-        if (_settings.Enabled)
-        {
-            State = AbyssNavState.Running;
-            StatusMessage = "已恢复自动抓码";
-        }
-        else
-        {
-            State = AbyssNavState.Idle;
-            StatusMessage = "已恢复自动抓码（独立模式）";
-        }
+        State = AbyssNavState.Running;
+        StatusMessage = "已恢复自动抓码";
     }
 
     public void ApplySettings(AbyssNavSettingsPatch? patch)
@@ -125,11 +110,6 @@ public sealed class AbyssNavCoordinator
             }
         }
 
-        if (patch.CodePickerObserveOnly.HasValue)
-        {
-            _settings.CodePickerObserveOnly = patch.CodePickerObserveOnly.Value;
-        }
-
         if (policyChanged)
         {
             ClearPauseLatch();
@@ -139,22 +119,22 @@ public sealed class AbyssNavCoordinator
         {
             SetEnabled(patch.Enabled.Value);
         }
+
+        if (patch.CodePickerObserveOnly.HasValue)
+        {
+            _settings.CodePickerObserveOnly = patch.CodePickerObserveOnly.Value;
+        }
     }
 
     public void Pause(string reason = "已手动暂停")
     {
-        _manualPauseLocked = true;
-        _settings.Enabled = false;
-        ClearPauseLatch();
-        PendingTargetTicketCount = null;
-        _rememberedChoices.Clear();
-        State = AbyssNavState.Idle;
+        SetEnabled(false);
         StatusMessage = string.IsNullOrWhiteSpace(reason) ? "已手动暂停" : reason;
     }
 
     public void NotifyCommandExecutionFailed(AbyssNavCommand? command)
     {
-        if (command == null)
+        if (command == null || !_settings.Enabled)
         {
             return;
         }
@@ -172,11 +152,6 @@ public sealed class AbyssNavCoordinator
                 StatusMessage = _codeTransaction.StatusMessage;
             }
 
-            return;
-        }
-
-        if (!_settings.Enabled)
-        {
             return;
         }
 
@@ -208,12 +183,7 @@ public sealed class AbyssNavCoordinator
         }
         _popupElapsed += dt;
 
-        if (input.CodePickerEnabled.HasValue)
-        {
-            _lastCodePickerEnabled = input.CodePickerEnabled.Value;
-        }
-
-        if (_manualPauseLocked)
+        if (!_settings.Enabled)
         {
             State = AbyssNavState.Idle;
             return AbyssNavCommand.None(StatusMessage);
@@ -234,7 +204,13 @@ public sealed class AbyssNavCoordinator
 
         AbyssMapSnapshot? map = input.MapSnapshot;
         bool isCodePopup = AbyssCodeTransactionStateMachine.IsCodePopup(input.ActivePopup);
-        if (input.CodePickerEnabled == true && (isCodePopup || _codeTransaction.IsActive))
+        if (input.ActivePopup == AbyssNavPopupKind.CodeSelectPopup && _codePicker is PauseForManualCodePicker)
+        {
+            SetPaused(AbyssNavState.PausedNeedCodePicker, "等待人工处理代码弹窗");
+            return AbyssNavCommand.None(StatusMessage);
+        }
+
+        if (isCodePopup || _codeTransaction.IsActive)
         {
             AbyssCodeTransactionResult txResult = _codeTransaction.Tick(new AbyssCodeTransactionInput
             {
@@ -276,11 +252,6 @@ public sealed class AbyssNavCoordinator
 
             if (txResult.IsActive || isCodePopup || txResult.InventoryMutated)
             {
-                if (!txResult.IsActive && !_settings.Enabled)
-                {
-                    State = AbyssNavState.Idle;
-                }
-
                 if (!string.IsNullOrWhiteSpace(_codeTransaction.StatusMessage))
                 {
                     StatusMessage = _codeTransaction.StatusMessage;
@@ -288,74 +259,6 @@ public sealed class AbyssNavCoordinator
 
                 return AbyssNavCommand.None(StatusMessage);
             }
-        }
-        else if (input.CodePickerEnabled != true &&
-                 (input.ActivePopup == AbyssNavPopupKind.CodeSelectPopup ||
-                  input.ActivePopup == AbyssNavPopupKind.CodeReplaceListPopup ||
-                  input.ActivePopup == AbyssNavPopupKind.CodeReplacePopup))
-        {
-            if (!_settings.Enabled)
-            {
-                State = AbyssNavState.Idle;
-                return AbyssNavCommand.None("自动寻路未开启");
-            }
-
-            if (map != null && map.Mode == AbyssMode.Nether2)
-            {
-                SetPaused(AbyssNavState.PausedUnsupportedMode, "第二深渊自动寻路暂未开放（地图透视可用）");
-                return AbyssNavCommand.None(StatusMessage);
-            }
-
-            if (_latchedPauseState.HasValue)
-            {
-                State = _latchedPauseState.Value;
-                StatusMessage = _latchedPauseMessage;
-                return AbyssNavCommand.None(StatusMessage);
-            }
-
-            if (input.ActivePopup == AbyssNavPopupKind.CodeSelectPopup &&
-                input.CodePickerEnabled == null &&
-                input.CodeSelectSnapshot == null)
-            {
-                AbyssCodePickDecision decision = _codePicker.PickCode(new AbyssCodePickContext
-                {
-                    Mode = map?.Mode ?? AbyssMode.Nether1,
-                    FloorLevel = map?.Telemetry?.FloorLevel ?? map?.FloorLevel,
-                    CurrentNodeKey = map?.CurrentNodeKey,
-                    Telemetry = map?.Telemetry,
-                    CandidateCount = input.CodeCandidateCount,
-                    CandidateSummaries = input.CodeCandidateSummaries != null
-                        ? new List<string>(input.CodeCandidateSummaries)
-                        : new List<string>()
-                });
-
-                if (decision.ShouldPause || !decision.SelectedIndex.HasValue)
-                {
-                    SetPaused(AbyssNavState.PausedNeedCodePicker, decision.Reason);
-                    return AbyssNavCommand.None(StatusMessage);
-                }
-
-                if (!IsPopupReady())
-                {
-                    return AbyssNavCommand.None("等待弹窗稳定");
-                }
-
-                return IssueAction(new AbyssNavCommand
-                {
-                    Kind = AbyssNavCommandKind.SelectCodeOption,
-                    OptionSlotIndex = decision.SelectedIndex.Value,
-                    Reason = decision.Reason
-                });
-            }
-
-            SetPaused(AbyssNavState.PausedNeedCodePicker, "自动抓码未开启，已暂停等待人工处理代码弹窗");
-            return AbyssNavCommand.None(StatusMessage);
-        }
-
-        if (!_settings.Enabled)
-        {
-            State = AbyssNavState.Idle;
-            return AbyssNavCommand.None("自动寻路未开启");
         }
 
         if (map != null && map.Mode == AbyssMode.Nether2)
@@ -444,7 +347,7 @@ public sealed class AbyssNavCoordinator
             TreasureKey = telemetry?.TreasureKey,
             HasFeasiblePlan = LastPlan?.IsFeasible == true,
             PlanSummary = LastPlan != null ? AbyssNavHelpers.FormatPlanSummary(LastPlan) : null,
-            CodePickerEnabled = _lastCodePickerEnabled,
+            CodePickerEnabled = _settings.Enabled,
             CodePickerObserveOnly = _settings.CodePickerObserveOnly,
             CodeTransactionState = _codeTransaction.State.ToString(),
             BlueNetCount = telemetry?.BlueNetCount,
