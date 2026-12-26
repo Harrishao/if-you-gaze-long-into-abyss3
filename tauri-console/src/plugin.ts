@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, discover, ports } from "./api";
 import type {
   AbyssNavSettings,
-  Condition,
-  GeneralSlConditionDocument,
+  GeneralSlRule,
+  GeneralSlRulesDocument,
   GeneralSlSettings,
   Rules,
   Settings,
@@ -89,10 +89,10 @@ export function usePlugin(inAbyss: boolean, showCodePolicy: boolean, inGeneralSl
     refetchInterval: (q) =>
       q.state.status === "error" || !q.state.data?.available ? 5000 : false,
   });
-  const generalSlCondition = useQuery({
-    queryKey: [port, "generalSlCondition"],
+  const generalSlRules = useQuery({
+    queryKey: [port, "generalSlRules"],
     enabled: online && inGeneralSl && !!status?.generalSl,
-    queryFn: ({ signal }) => client.generalSlCondition(signal),
+    queryFn: ({ signal }) => client.generalSlRules(signal),
     refetchInterval: (q) => (q.state.status === "error" ? 5000 : false),
   });
   const seen = useRef<string>();
@@ -129,28 +129,6 @@ export function usePlugin(inAbyss: boolean, showCodePolicy: boolean, inGeneralSl
       );
     },
     onError: () => void connection.refetch(),
-  });
-
-  const saveGeneralSlCondition = useMutation({
-    mutationFn: (condition: Condition | null) =>
-      condition === null ? client.clearGeneralSlCondition() : client.saveGeneralSlCondition(condition),
-    onSuccess: async (doc) => {
-      await cache.cancelQueries({ queryKey: [port, "generalSlCondition"] });
-      cache.setQueryData<GeneralSlConditionDocument>([port, "generalSlCondition"], doc);
-      await cache.cancelQueries({ queryKey: ["connection"] });
-      cache.setQueryData<Connection>(["connection"], (old) =>
-        old?.port === port && old.status.generalSl
-          ? {
-              ...old,
-              status: {
-                ...old.status,
-                generalSl: { ...old.status.generalSl, hasCondition: doc.condition !== null },
-              },
-            }
-          : old,
-      );
-    },
-    onError: () => void generalSlCondition.refetch(),
   });
 
   const automation = useMutation({
@@ -197,8 +175,7 @@ export function usePlugin(inAbyss: boolean, showCodePolicy: boolean, inGeneralSl
     connection,
     controls,
     generalSlControls,
-    saveGeneralSlCondition,
-    generalSlCondition,
+    generalSlRules,
     automation,
     navControls,
     resumeCodePicker,
@@ -209,6 +186,53 @@ export function usePlugin(inAbyss: boolean, showCodePolicy: boolean, inGeneralSl
     catalog,
     stats,
   };
+}
+
+export function syncGeneralSlConnectionStatus(
+  cache: ReturnType<typeof useQueryClient>,
+  port: number,
+  rules: GeneralSlRule[],
+) {
+  const enabledRuleCount = rules.filter((r) => r.enabled).length;
+  cache.setQueryData<Connection>(["connection"], (old) =>
+    old?.port === port && old.status.generalSl
+      ? {
+          ...old,
+          status: {
+            ...old.status,
+            generalSl: {
+              ...old.status.generalSl,
+              hasCondition: enabledRuleCount > 0,
+              ruleCount: rules.length,
+              enabledRuleCount,
+            },
+          },
+        }
+      : old,
+  );
+}
+
+export function useGeneralRuleMutation(plugin: Plugin) {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: async (operation: () => Promise<(current: GeneralSlRule[]) => GeneralSlRule[]>) => {
+      const queryKey = [plugin.port, "generalSlRules"];
+      const update = await operation();
+      await cache.cancelQueries({ queryKey });
+      let nextRules: GeneralSlRule[] = [];
+      cache.setQueryData<GeneralSlRulesDocument>(queryKey, (old) => {
+        const base: GeneralSlRulesDocument = old ?? {
+          schemaVersion: 2,
+          updatedAtUtc: new Date().toISOString(),
+          rules: [],
+        };
+        nextRules = update(base.rules);
+        return { ...base, rules: nextRules };
+      });
+      syncGeneralSlConnectionStatus(cache, plugin.port, nextRules);
+    },
+    onError: () => void plugin.generalSlRules.refetch(),
+  });
 }
 
 export function useRuleMutation(plugin: Plugin) {

@@ -460,6 +460,130 @@ public sealed class ApiRouter
             return Ok(saved!);
         }
 
+        if (IsSeg(segments[3], "rules"))
+        {
+            // /api/v1/general-sl/rules
+            if (segments.Length == 4)
+            {
+                if (method == "GET")
+                {
+                    return Ok(_backend.GetGeneralSlRulesDocument());
+                }
+
+                if (method == "PUT")
+                {
+                    List<GeneralSlRule>? rules = ParseGeneralRulesList(body);
+                    if (rules == null)
+                    {
+                        return Error(400, "Body must be a JSON object with 'rules' array or a JSON array of rules.");
+                    }
+
+                    if (!_backend.ReplaceGeneralSlRules(rules, out List<string> errors))
+                    {
+                        return Error(400, "Validation failed.", errors);
+                    }
+
+                    return Ok(_backend.GetGeneralSlRulesDocument());
+                }
+
+                if (method == "POST")
+                {
+                    GeneralSlRule? rule = Deserialize<GeneralSlRule>(body);
+                    if (rule == null)
+                    {
+                        return Error(400, "Rule body is required.");
+                    }
+
+                    if (!_backend.AddGeneralSlRule(rule, out GeneralSlRule? created, out List<string> errors))
+                    {
+                        return Error(400, "Validation failed.", errors);
+                    }
+
+                    return Created(created!);
+                }
+
+                return MethodNotAllowed(method, path);
+            }
+
+            string ruleId = Uri.UnescapeDataString(segments[4]);
+
+            // /api/v1/general-sl/rules/{ruleId}
+            if (segments.Length == 5)
+            {
+                if (method == "PUT")
+                {
+                    GeneralSlRule? rule = Deserialize<GeneralSlRule>(body);
+                    if (rule == null)
+                    {
+                        return Error(400, "Rule body is required.");
+                    }
+
+                    if (!_backend.UpdateGeneralSlRule(ruleId, rule, out GeneralSlRule? saved, out List<string> errors, out bool notFound))
+                    {
+                        return Error(notFound ? 404 : 400, notFound ? "Rule not found." : "Validation failed.", errors);
+                    }
+
+                    return Ok(saved!);
+                }
+
+                if (method == "DELETE")
+                {
+                    if (!_backend.DeleteGeneralSlRule(ruleId))
+                    {
+                        return Error(404, $"Rule '{ruleId}' not found.");
+                    }
+
+                    return Ok(new { ok = true, deletedId = ruleId });
+                }
+
+                return MethodNotAllowed(method, path);
+            }
+
+            // /api/v1/general-sl/rules/{ruleId}/enabled
+            if (segments.Length == 6 && IsSeg(segments[5], "enabled"))
+            {
+                if (method != "PATCH")
+                {
+                    return MethodNotAllowed(method, path);
+                }
+
+                var req = Deserialize<SetRuleEnabledRequest>(body);
+                if (req?.Enabled == null)
+                {
+                    return Error(400, "Field 'enabled' (boolean) is required.");
+                }
+
+                if (!_backend.SetGeneralSlRuleEnabled(ruleId, req.Enabled.Value, out GeneralSlRule? saved))
+                {
+                    return Error(404, $"Rule '{ruleId}' not found.");
+                }
+
+                return Ok(saved!);
+            }
+
+            // /api/v1/general-sl/rules/{ruleId}/copy
+            if (segments.Length == 6 && IsSeg(segments[5], "copy"))
+            {
+                if (method != "POST")
+                {
+                    return MethodNotAllowed(method, path);
+                }
+
+                CopyRuleRequest? req = string.IsNullOrWhiteSpace(body)
+                    ? new CopyRuleRequest()
+                    : Deserialize<CopyRuleRequest>(body) ?? new CopyRuleRequest();
+
+                if (!_backend.CopyGeneralSlRule(ruleId, req.NewName, out GeneralSlRule? copied))
+                {
+                    return Error(404, $"Rule '{ruleId}' not found.");
+                }
+
+                return Created(copied!);
+            }
+
+            return Error(404, $"Route not found: {method} {path}");
+        }
+
         if (segments.Length == 4 && IsSeg(segments[3], "evaluate-preview"))
         {
             if (method != "POST")
@@ -481,7 +605,8 @@ public sealed class ApiRouter
                 req.Condition,
                 req.CaptureId,
                 out string? error,
-                out List<string>? validationErrors);
+                out List<string>? validationErrors,
+                req.Rules);
 
             if (eval == null)
             {
@@ -1352,6 +1477,23 @@ public sealed class ApiRouter
         }
 
         ReplaceRulesRequest? wrapped = JsonSerializer.Deserialize<ReplaceRulesRequest>(body, SlJsonOptions.Compact);
+        return wrapped?.Rules;
+    }
+
+    private static List<GeneralSlRule>? ParseGeneralRulesList(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            return null;
+        }
+
+        string trimmed = body.TrimStart();
+        if (trimmed.StartsWith("[", StringComparison.Ordinal))
+        {
+            return JsonSerializer.Deserialize<List<GeneralSlRule>>(body, SlJsonOptions.Compact);
+        }
+
+        ReplaceGeneralRulesRequest? wrapped = JsonSerializer.Deserialize<ReplaceGeneralRulesRequest>(body, SlJsonOptions.Compact);
         return wrapped?.Rules;
     }
 

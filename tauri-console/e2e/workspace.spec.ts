@@ -35,6 +35,8 @@ async function connect(page: Page, width = 630) {
       activeQuestId: null as number | null,
       isCombatTimeFrozen: false,
       hasCondition: false,
+      ruleCount: 0,
+      enabledRuleCount: 0,
       totalEvaluatedCount: 0,
       totalKeepCount: 0,
       totalRerollCount: 0,
@@ -48,6 +50,17 @@ async function connect(page: Page, width = 630) {
     automation,
   };
   let generalConditionRaw = '{"schemaVersion":1,"updatedAtUtc":"2026-12-27T00:00:00Z","condition":null}';
+  const generalRuleRaws: Array<{ id: string; raw: string; enabled: boolean }> = [];
+  let generalSeq = 1;
+  const syncGeneralCounts = () => {
+    status.generalSl.ruleCount = generalRuleRaws.length;
+    status.generalSl.enabledRuleCount = generalRuleRaws.filter((r) => r.enabled).length;
+    status.generalSl.hasCondition = status.generalSl.enabledRuleCount > 0;
+  };
+  const generalRulesDocRaw = () =>
+    '{"schemaVersion":2,"updatedAtUtc":"2026-12-27T00:00:01Z","rules":[' +
+    generalRuleRaws.map((r) => r.raw).join(",") +
+    "]}";
   const stamp = "2026-12-23T09:20:11Z";
   const logs = ["每日免费钻", "未找到任务", "领取邮件失败"].map((message, i) => ({
     id: i + 1,
@@ -62,7 +75,12 @@ async function connect(page: Page, width = 630) {
     const key = url.pathname.slice(8);
     const body = req.postDataJSON();
     const rawBody = req.postData();
-    if (req.method() !== "GET") writes.push([key, key === "general-sl/condition" && rawBody ? rawBody : body]);
+    if (req.method() !== "GET") {
+      writes.push([
+        key,
+        (key === "general-sl/condition" || key.startsWith("general-sl/rules")) && rawBody ? rawBody : body,
+      ]);
+    }
     const reply = (json: unknown) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json });
     const replyRaw = (raw: string) =>
       route.fulfill({
@@ -103,6 +121,21 @@ async function connect(page: Page, width = 630) {
           rawBody!.slice(rawBody!.indexOf('{"type"'), -1) +
           "}";
         return replyRaw(generalConditionRaw);
+      case "general-sl/rules":
+        if (req.method() === "GET") return replyRaw(generalRulesDocRaw());
+        if (req.method() === "POST" && rawBody) {
+          const id = "g" + generalSeq++;
+          const raw = rawBody.replace('"id":""', `"id":"${id}"`);
+          generalRuleRaws.push({ id, raw, enabled: Boolean(body?.enabled) });
+          syncGeneralCounts();
+          return route.fulfill({
+            status: 201,
+            headers: { "Access-Control-Allow-Origin": "*" },
+            contentType: "application/json",
+            body: raw,
+          });
+        }
+        return reply({});
       case "automation/settings":
         if ("autoDismissPopups" in body) automation.autoDismissPopupsEnabled = body.autoDismissPopups;
         else Object.assign(automation.tasks, body);
@@ -141,8 +174,51 @@ async function connect(page: Page, width = 630) {
             },
           ],
         });
-      default:
+      default: {
+        const gMatch = /^general-sl\/rules\/([^/]+)(\/enabled|\/copy)?$/.exec(key);
+        if (gMatch) {
+          const id = decodeURIComponent(gMatch[1]);
+          const sub = gMatch[2];
+          const idx = generalRuleRaws.findIndex((r) => r.id === id);
+          if (idx < 0) return route.fulfill({ status: 404, headers: { "Access-Control-Allow-Origin": "*" }, json: { error: "Not found" } });
+          if (sub === "/enabled" && req.method() === "PATCH") {
+            const nextEnabled = Boolean(body?.enabled);
+            generalRuleRaws[idx].enabled = nextEnabled;
+            generalRuleRaws[idx].raw = generalRuleRaws[idx].raw.replace(
+              /"enabled":(true|false)/,
+              `"enabled":${nextEnabled}`,
+            );
+            syncGeneralCounts();
+            return replyRaw(generalRuleRaws[idx].raw);
+          }
+          if (sub === "/copy" && req.method() === "POST") {
+            const newId = "g" + generalSeq++;
+            const orig = generalRuleRaws[idx];
+            const copiedRaw = orig.raw
+              .replace(`"id":"${orig.id}"`, `"id":"${newId}"`)
+              .replace(/"name":"([^"]*)"/, `"name":"$1 (副本)"`);
+            generalRuleRaws.push({ id: newId, raw: copiedRaw, enabled: orig.enabled });
+            syncGeneralCounts();
+            return route.fulfill({
+              status: 201,
+              headers: { "Access-Control-Allow-Origin": "*" },
+              contentType: "application/json",
+              body: copiedRaw,
+            });
+          }
+          if (!sub && req.method() === "PUT" && rawBody) {
+            generalRuleRaws[idx] = { id, raw: rawBody, enabled: Boolean(body?.enabled) };
+            syncGeneralCounts();
+            return replyRaw(rawBody);
+          }
+          if (!sub && req.method() === "DELETE") {
+            generalRuleRaws.splice(idx, 1);
+            syncGeneralCounts();
+            return reply({ ok: true, deletedId: id });
+          }
+        }
         return reply({});
+      }
     }
   });
   await page.goto("/");
@@ -307,28 +383,35 @@ test("log cursor, level and search remain separate from captures and local SL co
   await expect(page.getByRole("switch", { name: "通用 SL" })).toBeEnabled();
   await page.getByRole("switch", { name: "通用 SL" }).click();
   await expect(page.getByRole("switch", { name: "通用 SL" })).toBeChecked();
-  await button(page, "添加").click();
-  await expect(button(page, "装备袋")).toHaveCount(0);
-  await button(page, "物品").click();
+  await expect(page.getByRole("button", { name: "保存", exact: true })).toHaveCount(0);
+  await button(page, "新建规则").click();
+  await page.getByLabel("规则名称").fill("炎之弓规则");
   await page.getByLabel("物品 ID").fill("9223372036854775807");
-  await button(page, "保存").click();
-  await expect(page.getByText("已同步到插件")).toBeVisible();
+  await expect
+    .poll(() => writes.some(([k, v]) => k === "general-sl/rules" && String(v).includes("9223372036854775807")))
+    .toBe(true);
+  await expect(page.getByText("已自动保存")).toBeVisible();
+  await page.getByRole("switch", { name: "启用炎之弓规则" }).click();
+  await expect(page.getByText("1 / 1 已启用")).toBeVisible();
+  await page.getByRole("button", { name: "复制炎之弓规则" }).click();
+  await expect(page.getByText("2 / 2 已启用")).toBeVisible();
   await tab(page, "主页").click();
   await expect(page.getByRole("switch", { name: "通用 SL" })).toBeChecked();
   await expect(page.getByText("透镜 × 2")).toBeVisible();
   await page.reload();
   await expect(page.getByText("已连接", { exact: true })).toBeVisible();
   await tab(page, "通用 SL").click();
-  await expect(page.getByLabel("物品 ID")).toHaveValue("9223372036854775807");
-  await button(page, "清空条件").click();
-  await expect(page.getByText("当前未设置放行条件（默认全部放行）").first()).toBeVisible();
-  expect(writes).toEqual([
-    ["logs/clear", null],
-    ["general-sl/settings", { enabled: true }],
-    [
-      "general-sl/condition",
-      '{"condition":{"type":"or","children":[{"type":"item","contentIds":[9223372036854775807],"contentType":null,"minCount":1,"label":null}]}}',
-    ],
-    ["general-sl/condition", null],
+  await expect(page.getByText("2 / 2 已启用")).toBeVisible();
+  await expect(page.getByLabel("物品 ID").first()).toHaveValue("9223372036854775807");
+  await page.getByRole("button", { name: "删除规则" }).first().click();
+  await button(page, "确认删除").click();
+  await expect(page.getByText("1 / 1 已启用")).toBeVisible();
+  expect(writes.map(([k]) => k)).toEqual([
+    "logs/clear",
+    "general-sl/settings",
+    "general-sl/rules",
+    "general-sl/rules/g1/enabled",
+    "general-sl/rules/g1/copy",
+    "general-sl/rules/g1",
   ]);
 });

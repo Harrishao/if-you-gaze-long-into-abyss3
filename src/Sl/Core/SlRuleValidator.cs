@@ -52,6 +52,88 @@ public static class SlRuleValidator
         return result;
     }
 
+    public static GeneralSlRulesDocument NormalizeGeneralDocument(GeneralSlRulesDocument? doc)
+    {
+        var normalized = doc ?? new GeneralSlRulesDocument();
+        normalized.SchemaVersion = normalized.SchemaVersion <= 0 ? 2 : normalized.SchemaVersion;
+        normalized.Rules = NormalizeGeneralRuleList(normalized.Rules);
+        return normalized;
+    }
+
+    public static List<GeneralSlRule> NormalizeGeneralRuleList(List<GeneralSlRule>? rules)
+    {
+        var result = new List<GeneralSlRule>();
+        if (rules == null)
+        {
+            return result;
+        }
+
+        var usedIds = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < rules.Count; i++)
+        {
+            GeneralSlRule? raw = rules[i];
+            if (raw == null)
+            {
+                continue;
+            }
+
+            GeneralSlRule normalized = NormalizeGeneralRule(raw, assignNewIdIfEmpty: true);
+            if (!usedIds.Add(normalized.Id))
+            {
+                normalized.Id = GenerateRuleId();
+                while (!usedIds.Add(normalized.Id))
+                {
+                    normalized.Id = GenerateRuleId();
+                }
+            }
+
+            result.Add(normalized);
+        }
+
+        return result;
+    }
+
+    public static GeneralSlRule NormalizeGeneralRule(GeneralSlRule rule, bool assignNewIdIfEmpty = true)
+    {
+        if (rule == null)
+        {
+            throw new ArgumentNullException(nameof(rule));
+        }
+
+        string id = rule.Id?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(id) && assignNewIdIfEmpty)
+        {
+            id = GenerateRuleId();
+        }
+
+        string name = rule.Name?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(name))
+        {
+            name = "未命名规则";
+        }
+
+        return new GeneralSlRule
+        {
+            Id = id,
+            Name = name,
+            Enabled = rule.Enabled,
+            Condition = rule.Condition != null ? NormalizeNode(rule.Condition) : null
+        };
+    }
+
+    public static List<string> ValidateGeneralRule(GeneralSlRule? rule)
+    {
+        var errors = new List<string>();
+        if (rule == null)
+        {
+            errors.Add("Rule must not be null.");
+            return errors;
+        }
+
+        ValidateCondition(rule.Condition, errors, depth: 0);
+        return errors;
+    }
+
     public static SlRule NormalizeRule(SlRule rule, bool assignNewIdIfEmpty = true)
     {
         if (rule == null)

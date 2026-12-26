@@ -321,3 +321,90 @@ it("wires general-sl endpoints with BigInt preservation and optional resolve con
     ["catalog/resolve-item?contentId=110001&contentType=31", "GET", undefined],
   ]);
 });
+
+it("wires general-sl multi-rule CRUD endpoints with BigInt preservation", async () => {
+  const sampleRule = {
+    id: "",
+    name: "炎之弓",
+    enabled: true,
+    condition: {
+      type: "or" as const,
+      children: [
+        {
+          type: "item" as const,
+          contentIds: [9223372036854775807n],
+          contentType: null,
+          minCount: 1,
+        },
+      ],
+    },
+  };
+  const call = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(
+        '{"schemaVersion":2,"updatedAtUtc":"2026-12-27T00:00:00Z","rules":[{"id":"r 1","name":"炎之弓","enabled":true,"condition":{"type":"or","children":[{"type":"item","contentIds":[9223372036854775807],"contentType":null,"minCount":1}]}}]}',
+        { status: 200 },
+      ),
+    )
+    .mockResolvedValueOnce(respond({ ...sampleRule, id: "r 1" }, 201))
+    .mockResolvedValueOnce(respond({ ...sampleRule, id: "r 1" }))
+    .mockResolvedValueOnce(respond({ ...sampleRule, id: "r 1", enabled: false }))
+    .mockResolvedValueOnce(respond({ ...sampleRule, id: "r 2", name: "副本" }, 201))
+    .mockResolvedValueOnce(respond({ ok: true, deletedId: "r 2" }))
+    .mockResolvedValueOnce(
+      respond({
+        decision: "keep",
+        captureId: 10,
+        source: "EncounterQuest",
+        questType: 5,
+        questId: 1,
+        reason: "ok",
+        applicableRuleIds: ["r 1"],
+        matchedRuleIds: ["r 1"],
+        matchedRuleNames: ["炎之弓"],
+        matchedDropIndices: [0],
+        warnings: [],
+      }),
+    );
+  vi.stubGlobal("fetch", call);
+  const client = api(4396);
+
+  const doc = await client.generalSlRules();
+  await client.saveGeneralSlRule(sampleRule);
+  await client.saveGeneralSlRule({ ...sampleRule, id: "r 1" });
+  await client.toggleGeneralSlRule("r 1", false);
+  await client.copyGeneralSlRule("r 1", "副本");
+  await client.removeGeneralSlRule("r 2");
+  await client.generalSlEvaluatePreview({ rules: [{ ...sampleRule, id: "r 1" }] });
+
+  expect((doc.rules[0].condition as { children: Array<{ contentIds: Id[] }> }).children[0].contentIds[0]).toBe(
+    9223372036854775807n,
+  );
+  const calls = call.mock.calls.map(([url, init]) => [
+    String(url).split("/v1/")[1],
+    init?.method ?? "GET",
+    init?.body,
+  ]);
+  expect(calls).toEqual([
+    ["general-sl/rules", "GET", undefined],
+    [
+      "general-sl/rules",
+      "POST",
+      '{"id":"","name":"炎之弓","enabled":true,"condition":{"type":"or","children":[{"type":"item","contentIds":[9223372036854775807],"contentType":null,"minCount":1}]}}',
+    ],
+    [
+      "general-sl/rules/r%201",
+      "PUT",
+      '{"id":"r 1","name":"炎之弓","enabled":true,"condition":{"type":"or","children":[{"type":"item","contentIds":[9223372036854775807],"contentType":null,"minCount":1}]}}',
+    ],
+    ["general-sl/rules/r%201/enabled", "PATCH", '{"enabled":false}'],
+    ["general-sl/rules/r%201/copy", "POST", '{"newName":"副本"}'],
+    ["general-sl/rules/r%202", "DELETE", undefined],
+    [
+      "general-sl/evaluate-preview",
+      "POST",
+      '{"rules":[{"id":"r 1","name":"炎之弓","enabled":true,"condition":{"type":"or","children":[{"type":"item","contentIds":[9223372036854775807],"contentType":null,"minCount":1}]}}]}',
+    ],
+  ]);
+});

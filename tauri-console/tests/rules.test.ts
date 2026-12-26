@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createRuleSaver, ruleKey, type RuleSaveMeta } from "../src/autosave";
-import { buildPreview, filterLedgerItems, makeRule, parseId, ruleError, sortedItems } from "../src/model";
-import type { LedgerItem, Mode, Rule } from "../src/model";
+import { createKeyedRuleSaver, createRuleSaver, ruleKey, type RuleSaveMeta } from "../src/autosave";
+import {
+  buildPreview,
+  filterLedgerItems,
+  generalRuleError,
+  generalRuleSummary,
+  makeGeneralSlRule,
+  makeRule,
+  parseId,
+  ruleError,
+  sortedItems,
+} from "../src/model";
+import type { GeneralSlRule, LedgerItem, Mode, Rule } from "../src/model";
 
 describe("SL rules", () => {
   it("does not mutate saved rules when previewing a draft or insert it twice", () => {
@@ -49,6 +59,36 @@ describe("SL rules", () => {
     expect(filterLedgerItems(items, false)).toHaveLength(3);
     expect(filterLedgerItems(items, true).map((i) => i.key)).toEqual(["bag:1", "bag:2"]);
     expect(items).toHaveLength(3);
+  });
+  it("validates and summarizes general SL rules", () => {
+    const fresh = makeGeneralSlRule();
+    expect(fresh.id).toBe("");
+    expect(fresh.enabled).toBe(false);
+    expect(generalRuleError(fresh)).toBeTruthy();
+    expect(generalRuleSummary(fresh.condition)).toBe("待填写物品 ID");
+
+    const single: GeneralSlRule = {
+      id: "g1",
+      name: "炎之弓",
+      enabled: true,
+      condition: { type: "item", contentIds: [14000500], contentType: null, label: "炎之弓", minCount: 2 },
+    };
+    expect(generalRuleError(single)).toBeUndefined();
+    expect(generalRuleSummary(single.condition)).toBe("炎之弓 × 2");
+
+    const group: GeneralSlRule = {
+      id: "g2",
+      name: "组合",
+      enabled: true,
+      condition: {
+        type: "and",
+        children: [
+          { type: "item", contentIds: [1], minCount: 1 },
+          { type: "item", contentIds: [2], minCount: 1 },
+        ],
+      },
+    };
+    expect(generalRuleSummary(group.condition)).toBe("全部满足 · 2 项条件");
   });
 });
 
@@ -306,5 +346,65 @@ describe("createRuleSaver", () => {
     await saver.retry(key);
     expect(persisted).toEqual(["离线规则", "离线规则"]);
     expect(statuses.at(-1)?.status).toBe("saved");
+  });
+});
+
+describe("createKeyedRuleSaver", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("promotes a draft from POST to PUT without duplicate POST and returns persistedId on cancel", async () => {
+    vi.useFakeTimers();
+    const calls: Array<{ id: string; name: string }> = [];
+    const gates: Array<ReturnType<typeof deferred<GeneralSlRule>>> = [];
+    const savedCalls: Array<{ key: string; savedId: string; stillLatest: boolean }> = [];
+
+    const saver = createKeyedRuleSaver<GeneralSlRule>({
+      delayMs: 350,
+      isOnline: () => true,
+      validate: generalRuleError,
+      persist: (_key, rule) => {
+        calls.push({ id: rule.id, name: rule.name });
+        const gate = deferred<GeneralSlRule>();
+        gates.push(gate);
+        return gate.promise;
+      },
+      onSaved: (key, saved, _sent, stillLatest) => {
+        savedCalls.push({ key, savedId: saved.id, stillLatest });
+      },
+      onStatus: () => {},
+    });
+
+    const draft: GeneralSlRule = {
+      id: "",
+      name: "初稿",
+      enabled: false,
+      condition: { type: "or", children: [{ type: "item", contentIds: [14000500], contentType: null, minCount: 1 }] },
+    };
+
+    saver.schedule("draft:1", draft, false);
+    vi.advanceTimersByTime(349);
+    expect(calls).toHaveLength(0);
+
+    vi.advanceTimersByTime(1);
+    expect(calls).toEqual([{ id: "", name: "初稿" }]);
+
+    // User keeps editing while POST is in flight.
+    saver.schedule("draft:1", { ...draft, name: "修改后" }, true);
+    gates[0].resolve({ ...draft, id: "srv-1" });
+    await flushMicrotasks();
+
+    // Second request must PUT using server-assigned id instead of issuing a second POST.
+    expect(calls).toEqual([
+      { id: "", name: "初稿" },
+      { id: "srv-1", name: "修改后" },
+    ]);
+    expect(savedCalls).toEqual([{ key: "draft:1", savedId: "srv-1", stillLatest: false }]);
+
+    // Cancel while second request is in flight must return the persisted server id.
+    const cancelling = saver.cancel("draft:1");
+    gates[1].resolve({ ...draft, id: "srv-1", name: "修改后" });
+    expect(await cancelling).toBe("srv-1");
   });
 });

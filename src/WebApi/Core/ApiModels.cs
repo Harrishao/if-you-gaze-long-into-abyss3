@@ -61,6 +61,8 @@ public sealed class GeneralSlStatusDto
     public long? ActiveQuestId { get; set; }
     public bool IsCombatTimeFrozen { get; set; }
     public bool HasCondition { get; set; }
+    public int RuleCount { get; set; }
+    public int EnabledRuleCount { get; set; }
     public long TotalEvaluatedCount { get; set; }
     public long TotalKeepCount { get; set; }
     public long TotalRerollCount { get; set; }
@@ -88,6 +90,12 @@ public sealed class GeneralSlEvaluatePreviewRequest
     public long? QuestId { get; set; }
     public List<LootDropEntry>? Drops { get; set; }
     public SlConditionNode? Condition { get; set; }
+    public List<GeneralSlRule>? Rules { get; set; }
+}
+
+public sealed class ReplaceGeneralRulesRequest
+{
+    public List<GeneralSlRule>? Rules { get; set; }
 }
 
 public sealed class LootStatusDto
@@ -374,6 +382,13 @@ public interface IApiBackend
     GeneralSlStatusDto GetGeneralSlStatus();
     GeneralSlStatusDto UpdateGeneralSlSettings(bool? enabled);
     GeneralSlStatusDto AbortGeneralSl(string? reason);
+    GeneralSlRulesDocument GetGeneralSlRulesDocument();
+    bool ReplaceGeneralSlRules(IReadOnlyList<GeneralSlRule> rules, out List<string> errors);
+    bool AddGeneralSlRule(GeneralSlRule rule, out GeneralSlRule? created, out List<string> errors);
+    bool UpdateGeneralSlRule(string ruleId, GeneralSlRule rule, out GeneralSlRule? saved, out List<string> errors, out bool notFound);
+    bool SetGeneralSlRuleEnabled(string ruleId, bool enabled, out GeneralSlRule? saved);
+    bool DeleteGeneralSlRule(string ruleId);
+    bool CopyGeneralSlRule(string ruleId, string? newName, out GeneralSlRule? copied);
     GeneralSlConditionDocument GetGeneralSlCondition();
     bool SaveGeneralSlCondition(
         SlConditionNode? condition,
@@ -388,7 +403,8 @@ public interface IApiBackend
         SlConditionNode? overrideCondition,
         long? captureId,
         out string? error,
-        out List<string>? validationErrors);
+        out List<string>? validationErrors,
+        IReadOnlyList<GeneralSlRule>? overrideRules = null);
 
     AbyssNavStatusSnapshot GetAbyssNavStatus();
     AbyssNavStatusSnapshot UpdateAbyssNavSettings(

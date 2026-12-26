@@ -172,7 +172,7 @@ function Monitor({ plugin, visible }: { plugin: Plugin; visible: boolean }) {
                 " · " +
                 generalDecisions[lastGeneral.decision] +
                 "  " +
-                lastGeneral.reason
+                (lastGeneral.matchedRuleNames?.join("、") || lastGeneral.reason)
               : lastAbyss
                 ? "最近深渊判定 #" +
                   String(lastAbyss.captureId) +

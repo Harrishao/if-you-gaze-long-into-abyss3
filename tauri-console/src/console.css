@@ -758,30 +758,30 @@
     }
   }
   @container app (min-width:820px) {
-    & .ac-expanded .ac-split {
+    & .ac-rulepanel .ac-split {
       display: grid;
       grid-template-columns: 235px minmax(0, 1fr);
     }
-    & .ac-expanded .ac-split .ac-list {
+    & .ac-rulepanel .ac-split .ac-list {
       border-right: 1px solid var(--edge);
     }
-    & .ac-expanded .ac-list .ac-rowline {
+    & .ac-rulepanel .ac-list .ac-rowline {
       gap: 4px;
       padding-left: 7px;
       flex-wrap: wrap;
       min-height: 74px;
     }
-    & .ac-expanded .ac-split .ac-copy span,
-    & .ac-expanded .ac-split .ac-copy svg:last-child {
+    & .ac-rulepanel .ac-split .ac-copy span,
+    & .ac-rulepanel .ac-split .ac-copy svg:nth-of-type(2) {
       display: none;
     }
-    & .ac-expanded .ac-split .ac-pick strong {
+    & .ac-rulepanel .ac-split .ac-pick strong {
       font-size: 13px;
     }
-    & .ac-expanded .ac-split .ac-pick small {
+    & .ac-rulepanel .ac-split .ac-pick small {
       font-size: 11px;
     }
-    & .ac-expanded .ac-split .ac-edit {
+    & .ac-rulepanel .ac-split .ac-edit {
       padding: 18px;
       gap: 17px;
       min-height: 511px;

@@ -392,15 +392,15 @@
   - 仅支持 `POST`（其他方法返回 `405`）。
   - 清空内存缓冲但保持 `latestId` 单调递增，返回清空后的 `PluginLogQueryResult`。
 
-### 4.10 通用 SL 控制与放行条件（General SL）
+### 4.10 通用 SL 控制与放行规则（General SL）
 
 适用于除深渊（`Nether1 = 110` / `Nether2 = 111` / `stage_type = 4`）及教学/试玩关卡（`0` / `None = 1` / `TutorialQuest = 7` / `CoachingQuest = 9` / `TryoutQuest = 11`）以外的所有战斗关卡（同时兼容 Exploration 与 Disaster 两套战斗体系）。未命中条件时自动触发战败，并在战败结算确认无弹窗、体力/消耗充足且再挑战按钮稳定后自动点击一次再挑战。
 
-单棵放行条件树持久化于插件数据目录 `data/general-sl-condition.json`，直接复用 `SlConditionNode`（`and` / `or` / `not` / `item` / `equipment_bag`）。`item` 节点省略 `contentType`（或传 `<= 0`）时会规范化为 `null`，表示跨类型匹配任意 `contentType`。
+多条命名规则持久化于插件数据目录 `data/general-sl-rules.json`（`schemaVersion: 2`），可同时启用多条（OR 语义：命中任一启用规则即保留，无启用规则时默认放行）；若 `general-sl-rules.json` 不存在而旧版 `data/general-sl-condition.json` 存在，启动时会自动迁移为一条名为 `"默认放行条件"` 的启用规则。每条规则直接复用 `SlConditionNode`（`and` / `or` / `not` / `item` / `equipment_bag`）。`item` 节点省略 `contentType`（或传 `<= 0`）时会规范化为 `null`，表示跨类型匹配任意 `contentType`。
 
 - `GET /api/v1/general-sl/status`
   - 仅支持 `GET`（其他方法返回 `405`）。
-  - 返回 `GeneralSlStatusDto`：`{ enabled, state, statusMessage, isBattleActive, activeEngine, activeQuestType, activeQuestId, isCombatTimeFrozen, hasCondition, totalEvaluatedCount, totalKeepCount, totalRerollCount, totalPassThroughCount, totalDefeatTriggeredCount, totalRetryClickedCount, lastEvaluation }`。
+  - 返回 `GeneralSlStatusDto`：`{ enabled, state, statusMessage, isBattleActive, activeEngine, activeQuestType, activeQuestId, isCombatTimeFrozen, hasCondition, ruleCount, enabledRuleCount, totalEvaluatedCount, totalKeepCount, totalRerollCount, totalPassThroughCount, totalDefeatTriggeredCount, totalRetryClickedCount, lastEvaluation }`（`hasCondition` 等价于 `enabledRuleCount > 0`）。
 - `PUT /api/v1/general-sl/settings`
   - 仅支持 `PUT`（其他方法返回 `405`）。
   - 请求体：`{ "enabled"?: bool }`（空体视为空补丁；非对象或非布尔返回 `400`）。
@@ -410,21 +410,25 @@
   - 仅支持 `POST`（其他方法返回 `405`）。
   - 请求体（可选）：`{ "reason"?: string }`；省略或为空白时默认 `"通过 API 手动中止通用 SL"`。
   - 返回更新后的 `GeneralSlStatusDto`。
-- `GET /api/v1/general-sl/condition`
-  - 返回 `GeneralSlConditionDocument`：`{ schemaVersion: 1, updatedAtUtc, condition: SlConditionNode | null }`。
-- `PUT /api/v1/general-sl/condition`
-  - 兼容两种请求体形态：
-    1. 包装形态：`{ "condition": <SlConditionNode | null> }`
-    2. 裸节点形态：`{ "type": "or", "children": [...] }`
-  - 校验失败返回 `400` + `details`；空体、非对象或既无 `condition` 也无 `type` 字段返回 `400`。
-  - 返回保存后的 `GeneralSlConditionDocument`。
-- `DELETE /api/v1/general-sl/condition`
-  - 清空条件（`condition: null`）并原子落盘，返回更新后的 `GeneralSlConditionDocument`。
-  - 其他 HTTP 方法返回 `405`。
+- `GET /api/v1/general-sl/rules`
+  - 返回 `GeneralSlRulesDocument`：`{ schemaVersion: 2, updatedAtUtc, rules: GeneralSlRule[] }`（`GeneralSlRule` 含 `{ id, name, enabled, condition }`）。
+- `PUT /api/v1/general-sl/rules`
+  - 整表替换规则集，请求体支持 `{ "rules": GeneralSlRule[] }` 或裸数组 `GeneralSlRule[]`；校验失败返回 `400` + `details`。
+- `POST /api/v1/general-sl/rules`
+  - 新增单条 `GeneralSlRule`，成功返回 `201 Created` 与创建后的规则；校验失败返回 `400` + `details`。
+- `PUT /api/v1/general-sl/rules/{ruleId}`
+  - 更新指定规则，返回 `200` / `404` / `400`。
+- `DELETE /api/v1/general-sl/rules/{ruleId}`
+  - 删除指定规则，返回 `200 { ok: true, deletedId }` / `404`。
+- `PATCH /api/v1/general-sl/rules/{ruleId}/enabled`
+  - 切换指定规则启用状态，请求体 `{ "enabled": bool }`，返回 `200` / `404` / `400`。
+- `POST /api/v1/general-sl/rules/{ruleId}/copy`
+  - 复制指定规则（可选 `{ "newName"?: string }`，默认追加 `" (副本)"`），成功返回 `201 Created` / `404`。
+- 旧版兼容接口（单数据源投影到 `general-sl-rules.json`）：
+  - `GET /api/v1/general-sl/condition`：将所有已启用规则以 OR 投影为 `GeneralSlConditionDocument`（0 条为 `null`，1 条为该条件，多条为 `or`）。
+  - `PUT /api/v1/general-sl/condition`：兼容 `{ "condition": SlConditionNode | null }` 与裸节点形态；`null` 清空规则，非空替换为单条 `"默认放行条件"` 启用规则。
+  - `DELETE /api/v1/general-sl/condition`：清空规则并返回 `condition: null`。
 - `POST /api/v1/general-sl/evaluate-preview`
   - 仅支持 `POST`（其他方法返回 `405`）。
-  - 支持两种输入方式：
-    1. 针对最近捕获记录试算：`{ "captureId": 88, "condition"?: SlConditionNode }`
-    2. 针对虚拟掉落试算：`{ "source"?: "EncounterQuest", "questType"?: 5, "questId"?: 0, "drops": [...], "condition"?: SlConditionNode }`
-  - 若提供 `condition`，仅用于本次试算覆盖，不写盘（校验失败返回 `400` + `details`）。
-  - 返回 `GeneralSlEvaluationResult`（含 `decision`、`captureId`、`source`、`questType`、`questId`、`reason`、`matchedDropIndices`、`warnings`）。
+  - 支持针对最近捕获记录试算（`captureId`）或虚拟掉落试算（`source` / `questType` / `questId` / `drops`），可选传 `rules: GeneralSlRule[]` 或 `condition: SlConditionNode` 进行仅本次生效的覆盖试算（校验失败返回 `400` + `details`）。
+  - 返回 `GeneralSlEvaluationResult`（含 `decision`、`captureId`、`source`、`questType`、`questId`、`reason`、`applicableRuleIds`、`matchedRuleIds`、`matchedRuleNames`、`matchedDropIndices`、`warnings`）。

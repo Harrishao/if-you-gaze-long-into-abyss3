@@ -121,6 +121,31 @@ public sealed class PluginApiBackend : IApiBackend
         return BuildGeneralSlStatus();
     }
 
+    public GeneralSlRulesDocument GetGeneralSlRulesDocument() => GeneralSlRuntimeHost.GetRulesDocument();
+
+    public bool ReplaceGeneralSlRules(IReadOnlyList<GeneralSlRule> rules, out List<string> errors) =>
+        GeneralSlRuntimeHost.ReplaceRules(rules, out errors);
+
+    public bool AddGeneralSlRule(GeneralSlRule rule, out GeneralSlRule? created, out List<string> errors) =>
+        GeneralSlRuntimeHost.AddRule(rule, out created, out errors);
+
+    public bool UpdateGeneralSlRule(
+        string ruleId,
+        GeneralSlRule rule,
+        out GeneralSlRule? saved,
+        out List<string> errors,
+        out bool notFound) =>
+        GeneralSlRuntimeHost.UpdateRule(ruleId, rule, out saved, out errors, out notFound);
+
+    public bool SetGeneralSlRuleEnabled(string ruleId, bool enabled, out GeneralSlRule? saved) =>
+        GeneralSlRuntimeHost.SetRuleEnabled(ruleId, enabled, out saved);
+
+    public bool DeleteGeneralSlRule(string ruleId) =>
+        GeneralSlRuntimeHost.DeleteRule(ruleId);
+
+    public bool CopyGeneralSlRule(string ruleId, string? newName, out GeneralSlRule? copied) =>
+        GeneralSlRuntimeHost.CopyRule(ruleId, newName, out copied);
+
     public GeneralSlConditionDocument GetGeneralSlCondition() => GeneralSlRuntimeHost.GetConditionDocument();
 
     public bool SaveGeneralSlCondition(
@@ -139,27 +164,11 @@ public sealed class PluginApiBackend : IApiBackend
         SlConditionNode? overrideCondition,
         long? captureId,
         out string? error,
-        out List<string>? validationErrors)
+        out List<string>? validationErrors,
+        IReadOnlyList<GeneralSlRule>? overrideRules = null)
     {
         error = null;
         validationErrors = null;
-
-        SlConditionNode? conditionToUse;
-        if (overrideCondition != null)
-        {
-            conditionToUse = SlRuleValidator.NormalizeNode(overrideCondition);
-            var errs = new List<string>();
-            SlRuleValidator.ValidateCondition(conditionToUse, errs, depth: 0);
-            if (errs.Count > 0)
-            {
-                validationErrors = errs;
-                return null;
-            }
-        }
-        else
-        {
-            conditionToUse = GeneralSlRuntimeHost.GetConditionDocument().Condition;
-        }
 
         LootCaptureRecord record;
         if (captureId.HasValue && captureId.Value > 0)
@@ -192,7 +201,52 @@ public sealed class PluginApiBackend : IApiBackend
             };
         }
 
-        return GeneralSlRuleEvaluator.Evaluate(record, conditionToUse);
+        if (overrideRules != null)
+        {
+            var normalized = new List<GeneralSlRule>(overrideRules.Count);
+            var errs = new List<string>();
+            for (int i = 0; i < overrideRules.Count; i++)
+            {
+                GeneralSlRule? raw = overrideRules[i];
+                if (raw == null)
+                {
+                    continue;
+                }
+
+                GeneralSlRule rule = SlRuleValidator.NormalizeGeneralRule(raw, assignNewIdIfEmpty: true);
+                List<string> ruleErrors = SlRuleValidator.ValidateGeneralRule(rule);
+                for (int j = 0; j < ruleErrors.Count; j++)
+                {
+                    errs.Add($"rules[{i}] ({rule.Name}): {ruleErrors[j]}");
+                }
+
+                normalized.Add(rule);
+            }
+
+            if (errs.Count > 0)
+            {
+                validationErrors = errs;
+                return null;
+            }
+
+            return GeneralSlRuleEvaluator.Evaluate(record, normalized);
+        }
+
+        if (overrideCondition != null)
+        {
+            SlConditionNode normalizedCondition = SlRuleValidator.NormalizeNode(overrideCondition);
+            var errs = new List<string>();
+            SlRuleValidator.ValidateCondition(normalizedCondition, errs, depth: 0);
+            if (errs.Count > 0)
+            {
+                validationErrors = errs;
+                return null;
+            }
+
+            return GeneralSlRuleEvaluator.Evaluate(record, normalizedCondition);
+        }
+
+        return GeneralSlRuleEvaluator.Evaluate(record, GeneralSlRuntimeHost.GetRulesDocument());
     }
 
     public AbyssNavStatusSnapshot GetAbyssNavStatus() => AbyssNavRuntimeHost.GetStatusSnapshot();
@@ -488,7 +542,16 @@ public sealed class PluginApiBackend : IApiBackend
             out long retryClicked,
             out GeneralSlEvaluationResult? lastEval);
 
-        GeneralSlConditionDocument doc = GeneralSlRuntimeHost.GetConditionDocument();
+        GeneralSlRulesDocument doc = GeneralSlRuntimeHost.GetRulesDocument();
+        int ruleCount = doc.Rules.Count;
+        int enabledRuleCount = 0;
+        for (int i = 0; i < doc.Rules.Count; i++)
+        {
+            if (doc.Rules[i]?.Enabled == true)
+            {
+                enabledRuleCount++;
+            }
+        }
 
         return new GeneralSlStatusDto
         {
@@ -500,7 +563,9 @@ public sealed class PluginApiBackend : IApiBackend
             ActiveQuestType = GeneralSlRuntimeHost.ActiveQuestType,
             ActiveQuestId = GeneralSlRuntimeHost.ActiveQuestId,
             IsCombatTimeFrozen = GeneralSlRuntimeHost.IsCombatTimeFrozen,
-            HasCondition = doc.Condition != null,
+            HasCondition = enabledRuleCount > 0,
+            RuleCount = ruleCount,
+            EnabledRuleCount = enabledRuleCount,
             TotalEvaluatedCount = evaluated,
             TotalKeepCount = kept,
             TotalRerollCount = rerolled,

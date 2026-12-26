@@ -61,7 +61,7 @@ public class GeneralSlRuleEvaluatorTests
     {
         GeneralSlEvaluationResult nullResult = GeneralSlRuleEvaluator.Evaluate(
             MakeRecord(drops: Drop(14000500, 70)),
-            null);
+            (SlConditionNode?)null);
         Assert.Equal(SlDecisionKind.PassThrough, nullResult.Decision);
 
         GeneralSlEvaluationResult invalidResult = GeneralSlRuleEvaluator.Evaluate(
@@ -169,5 +169,67 @@ public class GeneralSlRuleEvaluatorTests
         Assert.Equal(
             SlDecisionKind.Keep,
             GeneralSlRuleEvaluator.Evaluate(MakeRecord(drops: bagDrop), condition).Decision);
+    }
+
+    [Fact]
+    public void MultipleRules_OrSemantics_MergesMatches_SkipsInvalid_AndPassesWhenNoneEnabled()
+    {
+        var rules = new List<GeneralSlRule>
+        {
+            new()
+            {
+                Id = "r-disabled",
+                Name = "已禁用",
+                Enabled = false,
+                Condition = new SlConditionNode { Type = SlConditionTypes.Item, ContentIds = new List<long> { 111 }, MinCount = 1 }
+            },
+            new()
+            {
+                Id = "r-invalid",
+                Name = "无效规则",
+                Enabled = true,
+                Condition = new SlConditionNode { Type = SlConditionTypes.Item, ContentIds = new List<long>(), MinCount = 0 }
+            },
+            new()
+            {
+                Id = "r1",
+                Name = "炎之弓",
+                Enabled = true,
+                Condition = new SlConditionNode { Type = SlConditionTypes.Item, ContentIds = new List<long> { 14000500 }, MinCount = 1 }
+            },
+            new()
+            {
+                Id = "r2",
+                Name = "魔石",
+                Enabled = true,
+                Condition = new SlConditionNode { Type = SlConditionTypes.Item, ContentIds = new List<long> { 30001 }, MinCount = 1 }
+            }
+        };
+
+        GeneralSlEvaluationResult bothHit = GeneralSlRuleEvaluator.Evaluate(
+            MakeRecord(drops: new[] { Drop(30001, 30), Drop(14000500, 70) }),
+            new GeneralSlRulesDocument { Rules = rules });
+        Assert.Equal(SlDecisionKind.Keep, bothHit.Decision);
+        Assert.Equal(new[] { "r1", "r2" }, bothHit.ApplicableRuleIds);
+        Assert.Equal(new[] { "r1", "r2" }, bothHit.MatchedRuleIds);
+        Assert.Equal(new[] { "炎之弓", "魔石" }, bothHit.MatchedRuleNames);
+        Assert.Equal(new[] { 0, 1 }, bothHit.MatchedDropIndices);
+        Assert.NotEmpty(bothHit.Warnings);
+
+        GeneralSlEvaluationResult miss = GeneralSlRuleEvaluator.Evaluate(
+            MakeRecord(drops: Drop(111, 30)),
+            new GeneralSlRulesDocument { Rules = rules });
+        Assert.Equal(SlDecisionKind.Reroll, miss.Decision);
+        Assert.Equal(new[] { "r1", "r2" }, miss.ApplicableRuleIds);
+        Assert.Empty(miss.MatchedRuleIds);
+
+        GeneralSlEvaluationResult noneEnabled = GeneralSlRuleEvaluator.Evaluate(
+            MakeRecord(drops: Drop(111, 30)),
+            new GeneralSlRulesDocument
+            {
+                Rules = new List<GeneralSlRule> { rules[0] }
+            });
+        Assert.Equal(SlDecisionKind.PassThrough, noneEnabled.Decision);
+        Assert.Empty(noneEnabled.ApplicableRuleIds);
     }
 }

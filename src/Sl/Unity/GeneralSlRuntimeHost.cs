@@ -33,7 +33,7 @@ public static class GeneralSlRuntimeHost
     private static readonly object StatsLock = new();
 
     private static bool _initialized;
-    private static GeneralSlConditionStore? _conditionStore;
+    private static GeneralSlRulesStore? _rulesStore;
     private static bool _isCombatTimeFrozen;
 
     private static long _totalEvaluatedCount;
@@ -65,15 +65,18 @@ public static class GeneralSlRuntimeHost
             dataDir = Path.Combine(BepInEx.Paths.PluginPath, MyPluginInfo.PLUGIN_NAME, "data");
         }
 
-        _conditionStore = new GeneralSlConditionStore(Path.Combine(dataDir, "general-sl-condition.json"));
-        GeneralSlConditionDocument loaded = _conditionStore.Load(LogWarning);
+        _rulesStore = new GeneralSlRulesStore(
+            Path.Combine(dataDir, "general-sl-rules.json"),
+            Path.Combine(dataDir, "general-sl-condition.json"));
+        GeneralSlRulesDocument loaded = _rulesStore.Load(LogWarning);
+        int enabledCount = CountEnabledRules(loaded);
         ApplyCoordinatorConfig();
 
         LootRuntimeHost.OnCaptureProcessed += OnLootCaptureProcessed;
 
         _initialized = true;
         Plugin.Log.LogInfo(
-            $"[GeneralSL] Initialized. hasCondition={loaded.Condition != null}, enabled={PluginConfig.EnableGeneralSl.Value}");
+            $"[GeneralSL] Initialized. rules={loaded.Rules.Count}, enabled={enabledCount}, featureEnabled={PluginConfig.EnableGeneralSl.Value}");
     }
 
     public static void OnExplorationStageInitialized(long stagePointer, int questType, long questId, int stageType)
@@ -269,31 +272,84 @@ public static class GeneralSlRuntimeHost
         }
     }
 
-    public static GeneralSlConditionDocument GetConditionDocument() =>
+    public static GeneralSlRulesDocument GetRulesDocument() =>
         EnsureStore().GetSnapshot();
+
+    public static bool ReplaceRules(
+        IReadOnlyList<GeneralSlRule> rules,
+        out List<string> errors) =>
+        EnsureStore().ReplaceRules(rules, out errors, LogWarning);
+
+    public static bool AddRule(
+        GeneralSlRule rule,
+        out GeneralSlRule? created,
+        out List<string> errors) =>
+        EnsureStore().AddRule(rule, out created, out errors, LogWarning);
+
+    public static bool UpdateRule(
+        string ruleId,
+        GeneralSlRule rule,
+        out GeneralSlRule? saved,
+        out List<string> errors,
+        out bool notFound) =>
+        EnsureStore().UpdateRule(ruleId, rule, out saved, out errors, out notFound, LogWarning);
+
+    public static bool SetRuleEnabled(
+        string ruleId,
+        bool enabled,
+        out GeneralSlRule? saved) =>
+        EnsureStore().SetRuleEnabled(ruleId, enabled, out saved, LogWarning);
+
+    public static bool DeleteRule(string ruleId) =>
+        EnsureStore().DeleteRule(ruleId, LogWarning);
+
+    public static bool CopyRule(
+        string ruleId,
+        string? newName,
+        out GeneralSlRule? copied) =>
+        EnsureStore().CopyRule(ruleId, newName, out copied, LogWarning);
+
+    public static GeneralSlConditionDocument GetConditionDocument() =>
+        EnsureStore().GetLegacyConditionSnapshot();
 
     public static bool SaveCondition(
         SlConditionNode? condition,
         out GeneralSlConditionDocument? saved,
         out List<string> errors) =>
-        EnsureStore().SaveCondition(condition, out saved, out errors, LogWarning);
+        EnsureStore().SaveLegacyCondition(condition, out saved, out errors, LogWarning);
 
     public static GeneralSlConditionDocument ClearCondition() =>
-        EnsureStore().ClearCondition(LogWarning);
+        EnsureStore().ClearLegacyCondition(LogWarning);
 
-    private static GeneralSlConditionStore EnsureStore()
+    private static GeneralSlRulesStore EnsureStore()
     {
-        if (_conditionStore != null)
+        if (_rulesStore != null)
         {
-            return _conditionStore;
+            return _rulesStore;
         }
 
         string dataDir = !string.IsNullOrWhiteSpace(LootRuntimeHost.DataDirectory)
             ? LootRuntimeHost.DataDirectory
             : Path.Combine(BepInEx.Paths.PluginPath, MyPluginInfo.PLUGIN_NAME, "data");
-        _conditionStore = new GeneralSlConditionStore(Path.Combine(dataDir, "general-sl-condition.json"));
-        _conditionStore.Load(LogWarning);
-        return _conditionStore;
+        _rulesStore = new GeneralSlRulesStore(
+            Path.Combine(dataDir, "general-sl-rules.json"),
+            Path.Combine(dataDir, "general-sl-condition.json"));
+        _rulesStore.Load(LogWarning);
+        return _rulesStore;
+    }
+
+    private static int CountEnabledRules(GeneralSlRulesDocument doc)
+    {
+        int count = 0;
+        for (int i = 0; i < doc.Rules.Count; i++)
+        {
+            if (doc.Rules[i]?.Enabled == true)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     private static void ApplyCoordinatorConfig()
@@ -353,8 +409,8 @@ public static class GeneralSlRuntimeHost
                 return;
             }
 
-            GeneralSlConditionDocument doc = EnsureStore().GetSnapshot();
-            GeneralSlEvaluationResult eval = GeneralSlRuleEvaluator.Evaluate(record, doc.Condition);
+            GeneralSlRulesDocument doc = EnsureStore().GetSnapshot();
+            GeneralSlEvaluationResult eval = GeneralSlRuleEvaluator.Evaluate(record, doc);
 
             Interlocked.Increment(ref _totalEvaluatedCount);
             lock (StatsLock)

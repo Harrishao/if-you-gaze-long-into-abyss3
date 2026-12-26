@@ -65,6 +65,17 @@ export interface AbyssStatus {
   lastEvaluation: Evaluation | null;
 }
 export type Settings = Partial<Pick<AbyssStatus, "enabled" | "defeatProtectionEnabled">>;
+export interface GeneralSlRule {
+  id: string;
+  name: string;
+  enabled: boolean;
+  condition: Condition;
+}
+export interface GeneralSlRulesDocument {
+  schemaVersion: number;
+  updatedAtUtc: string;
+  rules: GeneralSlRule[];
+}
 export interface GeneralSlEvaluation {
   decision: "keep" | "reroll" | "passThrough";
   captureId: Id;
@@ -72,6 +83,9 @@ export interface GeneralSlEvaluation {
   questType: number;
   questId: Id;
   reason: string;
+  applicableRuleIds?: string[];
+  matchedRuleIds?: string[];
+  matchedRuleNames?: string[];
   matchedDropIndices: number[];
   warnings: string[];
 }
@@ -85,6 +99,8 @@ export interface GeneralSlStatus {
   activeQuestId: Id | null;
   isCombatTimeFrozen: boolean;
   hasCondition: boolean;
+  ruleCount?: number;
+  enabledRuleCount?: number;
   totalEvaluatedCount: number;
   totalKeepCount: number;
   totalRerollCount: number;
@@ -447,12 +463,42 @@ export function makeRule(catalog?: Catalog): Rule {
   };
 }
 
+export function makeGeneralSlRule(): GeneralSlRule {
+  return {
+    id: "",
+    name: "新建规则",
+    enabled: false,
+    condition: {
+      type: "or",
+      children: [{ type: "item", contentIds: [0], contentType: null, minCount: 1 }],
+    },
+  };
+}
+
+export function generalRuleSummary(condition: Condition): string {
+  const leaf =
+    (condition.type === "or" || condition.type === "and") && condition.children.length === 1
+      ? condition.children[0]
+      : condition;
+  if (leaf.type === "item") {
+    const validIds = leaf.contentIds.filter((id) => !!parseId(String(id)));
+    if (!validIds.length) return "待填写物品 ID";
+    const head = leaf.label?.trim() || validIds.map(String).join(" / ");
+    return `${head} × ${leaf.minCount}`;
+  }
+  if (leaf.type === "equipment_bag") {
+    const rarity = qualityNames[leaf.rarity] ?? String(leaf.rarity);
+    return `${rarity} 及以上装备袋 × ${leaf.minCount}`;
+  }
+  if (leaf.type === "not") {
+    return "排除条件";
+  }
+  const op = leaf.type === "and" ? "全部满足" : "满足任一";
+  return `${op} · ${leaf.children.length} 项条件`;
+}
+
 const positive = (n: number) => Number.isInteger(n) && n > 0 && n <= 2147483647;
-export function ruleError(rule: Rule): string | undefined {
-  if (!rule.name.trim()) return "请填写规则名称";
-  const { floorMin, floorMax } = rule.scope;
-  if ([floorMin, floorMax].some((n) => n != null && !positive(n))) return "楼层需填写正整数或留空";
-  if (floorMin != null && floorMax != null && floorMin > floorMax) return "起始楼层不能高于结束楼层";
+export function conditionError(condition: Condition): string | undefined {
   function check(n: Condition, depth: number): string | undefined {
     if (depth > 16) return "条件嵌套不能超过 16 层";
     switch (n.type) {
@@ -478,7 +524,20 @@ export function ruleError(rule: Rule): string | undefined {
     }
     if (!positive(n.minCount)) return "数量需为正整数";
   }
-  return check(rule.condition, 0);
+  return check(condition, 0);
+}
+
+export function generalRuleError(rule: GeneralSlRule): string | undefined {
+  if (!rule.name.trim()) return "请填写规则名称";
+  return conditionError(rule.condition);
+}
+
+export function ruleError(rule: Rule): string | undefined {
+  if (!rule.name.trim()) return "请填写规则名称";
+  const { floorMin, floorMax } = rule.scope;
+  if ([floorMin, floorMax].some((n) => n != null && !positive(n))) return "楼层需填写正整数或留空";
+  if (floorMin != null && floorMax != null && floorMin > floorMax) return "起始楼层不能高于结束楼层";
+  return conditionError(rule.condition);
 }
 
 export function buildPreview(saved: Rule[], edited: Rule) {

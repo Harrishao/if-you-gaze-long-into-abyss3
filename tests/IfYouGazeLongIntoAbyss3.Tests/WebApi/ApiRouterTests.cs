@@ -299,6 +299,109 @@ public class ApiRouterTests : IDisposable
     }
 
     [Fact]
+    public void GeneralSlRulesEndpoints_CoverCrudToggleCopyPreviewAndValidation()
+    {
+        ApiResponse getEmpty = _router.Handle(new ApiRequest("GET", "/api/v1/general-sl/rules", EmptyQuery(), ""));
+        Assert.Equal(200, getEmpty.StatusCode);
+        GeneralSlRulesDocument doc0 = JsonSerializer.Deserialize<GeneralSlRulesDocument>(getEmpty.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Empty(doc0.Rules);
+        Assert.Equal(405, _router.Handle(new ApiRequest("DELETE", "/api/v1/general-sl/rules", EmptyQuery(), "")).StatusCode);
+
+        string createBody = """
+        {
+          "name": "炎之弓",
+          "enabled": true,
+          "condition": { "type": "item", "contentIds": [14000500], "contentType": 0, "minCount": 1 }
+        }
+        """;
+        ApiResponse createdResp = _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/rules", EmptyQuery(), createBody));
+        Assert.Equal(201, createdResp.StatusCode);
+        GeneralSlRule created = JsonSerializer.Deserialize<GeneralSlRule>(createdResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.False(string.IsNullOrWhiteSpace(created.Id));
+        Assert.Null(created.Condition!.ContentType);
+
+        ApiResponse copyResp = _router.Handle(new ApiRequest("POST", $"/api/v1/general-sl/rules/{created.Id}/copy", EmptyQuery(), """{"newName":"魔石"}"""));
+        Assert.Equal(201, copyResp.StatusCode);
+        GeneralSlRule copied = JsonSerializer.Deserialize<GeneralSlRule>(copyResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal("魔石", copied.Name);
+        Assert.NotEqual(created.Id, copied.Id);
+
+        string updateCopied = $$"""
+        {
+          "id": "{{copied.Id}}",
+          "name": "魔石",
+          "enabled": true,
+          "condition": { "type": "item", "contentIds": [30001], "minCount": 1 }
+        }
+        """;
+        ApiResponse updResp = _router.Handle(new ApiRequest("PUT", $"/api/v1/general-sl/rules/{copied.Id}", EmptyQuery(), updateCopied));
+        Assert.Equal(200, updResp.StatusCode);
+
+        GeneralSlStatusDto statusBoth = JsonSerializer.Deserialize<GeneralSlStatusDto>(
+            _router.Handle(new ApiRequest("GET", "/api/v1/general-sl/status", EmptyQuery(), "")).BodyJson,
+            SlJsonOptions.Compact)!;
+        Assert.Equal(2, statusBoth.RuleCount);
+        Assert.Equal(2, statusBoth.EnabledRuleCount);
+        Assert.True(statusBoth.HasCondition);
+
+        // Evaluate preview against stored multi-rule set
+        string previewReq = """
+        {
+          "source": "EncounterQuest",
+          "questType": 5,
+          "drops": [{ "contentType": 30, "contentId": 30001, "amount": 1 }]
+        }
+        """;
+        GeneralSlEvaluationResult evalHit = JsonSerializer.Deserialize<GeneralSlEvaluationResult>(
+            _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/evaluate-preview", EmptyQuery(), previewReq)).BodyJson,
+            SlJsonOptions.Compact)!;
+        Assert.Equal(SlDecisionKind.Keep, evalHit.Decision);
+        Assert.Equal(new[] { "魔石" }, evalHit.MatchedRuleNames);
+
+        // Evaluate preview with override rules array
+        string overridePreview = """
+        {
+          "source": "EncounterQuest",
+          "questType": 5,
+          "drops": [{ "contentType": 30, "contentId": 999, "amount": 1 }],
+          "rules": [
+            { "name": "临时规则", "enabled": true, "condition": { "type": "item", "contentIds": [999], "minCount": 1 } }
+          ]
+        }
+        """;
+        GeneralSlEvaluationResult evalOverride = JsonSerializer.Deserialize<GeneralSlEvaluationResult>(
+            _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/evaluate-preview", EmptyQuery(), overridePreview)).BodyJson,
+            SlJsonOptions.Compact)!;
+        Assert.Equal(SlDecisionKind.Keep, evalOverride.Decision);
+        Assert.Equal(new[] { "临时规则" }, evalOverride.MatchedRuleNames);
+
+        // Toggle off & validation checks
+        ApiResponse patchResp = _router.Handle(new ApiRequest("PATCH", $"/api/v1/general-sl/rules/{copied.Id}/enabled", EmptyQuery(), """{"enabled":false}"""));
+        Assert.Equal(200, patchResp.StatusCode);
+        Assert.False(JsonSerializer.Deserialize<GeneralSlRule>(patchResp.BodyJson, SlJsonOptions.Compact)!.Enabled);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PATCH", $"/api/v1/general-sl/rules/{copied.Id}/enabled", EmptyQuery(), "{}")).StatusCode);
+        Assert.Equal(404, _router.Handle(new ApiRequest("PATCH", "/api/v1/general-sl/rules/missing/enabled", EmptyQuery(), """{"enabled":true}""")).StatusCode);
+        Assert.Equal(404, _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/rules/missing", EmptyQuery(), updateCopied)).StatusCode);
+        Assert.Equal(404, _router.Handle(new ApiRequest("DELETE", "/api/v1/general-sl/rules/missing", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(404, _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/rules/missing/copy", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/general-sl/rules", EmptyQuery(), """{"name":"坏","condition":{"type":"item","contentIds":[],"minCount":0}}""")).StatusCode);
+
+        // PUT replace (both array and wrapped)
+        string replaceBody = """
+        { "rules": [{ "id": "x1", "name": "替换规则", "enabled": true, "condition": { "type": "item", "contentIds": [777], "minCount": 1 } }] }
+        """;
+        ApiResponse replaceResp = _router.Handle(new ApiRequest("PUT", "/api/v1/general-sl/rules", EmptyQuery(), replaceBody));
+        Assert.Equal(200, replaceResp.StatusCode);
+        Assert.Single(JsonSerializer.Deserialize<GeneralSlRulesDocument>(replaceResp.BodyJson, SlJsonOptions.Compact)!.Rules);
+
+        ApiResponse delResp = _router.Handle(new ApiRequest("DELETE", "/api/v1/general-sl/rules/x1", EmptyQuery(), ""));
+        Assert.Equal(200, delResp.StatusCode);
+        Assert.Empty(JsonSerializer.Deserialize<GeneralSlRulesDocument>(
+            _router.Handle(new ApiRequest("GET", "/api/v1/general-sl/rules", EmptyQuery(), "")).BodyJson,
+            SlJsonOptions.Compact)!.Rules);
+    }
+
+    [Fact]
     public void AutomationEndpoints_CoverStatusSettingsStartStopAndValidation()
     {
         ApiResponse statusResp = _router.Handle(new ApiRequest("GET", "/api/v1/automation/status", EmptyQuery(), ""));
@@ -1024,7 +1127,7 @@ public class ApiRouterTests : IDisposable
     private sealed class FakeBackend : IApiBackend
     {
         private readonly AbyssSlRulesStore _store;
-        private readonly GeneralSlConditionStore _generalConditionStore;
+        private readonly GeneralSlRulesStore _generalRulesStore;
         private readonly AbyssCodePolicyStore _policyStore;
         private readonly AbyssCodeCatalogSnapshot _catalogSnapshot;
         private readonly AbyssCodeCatalogIndex _catalogIndex;
@@ -1054,7 +1157,8 @@ public class ApiRouterTests : IDisposable
         public FakeBackend(string rulesPath, string policyPath, string generalConditionPath)
         {
             _store = new AbyssSlRulesStore(rulesPath);
-            _generalConditionStore = new GeneralSlConditionStore(generalConditionPath);
+            string generalRulesPath = Path.Combine(Path.GetDirectoryName(generalConditionPath)!, "general-sl-rules.json");
+            _generalRulesStore = new GeneralSlRulesStore(generalRulesPath, generalConditionPath);
             _policyStore = new AbyssCodePolicyStore(policyPath);
             _catalogSnapshot = BuildSyntheticCodeCatalog();
             _catalogIndex = AbyssCodeCatalogIndex.FromSnapshot(_catalogSnapshot);
@@ -1089,15 +1193,39 @@ public class ApiRouterTests : IDisposable
             return BuildGeneralSlStatus();
         }
 
-        public GeneralSlConditionDocument GetGeneralSlCondition() => _generalConditionStore.GetSnapshot();
+        public GeneralSlRulesDocument GetGeneralSlRulesDocument() => _generalRulesStore.GetSnapshot();
+
+        public bool ReplaceGeneralSlRules(IReadOnlyList<GeneralSlRule> rules, out List<string> errors) =>
+            _generalRulesStore.ReplaceRules(rules, out errors);
+
+        public bool AddGeneralSlRule(GeneralSlRule rule, out GeneralSlRule? created, out List<string> errors) =>
+            _generalRulesStore.AddRule(rule, out created, out errors);
+
+        public bool UpdateGeneralSlRule(
+            string ruleId,
+            GeneralSlRule rule,
+            out GeneralSlRule? saved,
+            out List<string> errors,
+            out bool notFound) =>
+            _generalRulesStore.UpdateRule(ruleId, rule, out saved, out errors, out notFound);
+
+        public bool SetGeneralSlRuleEnabled(string ruleId, bool enabled, out GeneralSlRule? saved) =>
+            _generalRulesStore.SetRuleEnabled(ruleId, enabled, out saved);
+
+        public bool DeleteGeneralSlRule(string ruleId) => _generalRulesStore.DeleteRule(ruleId);
+
+        public bool CopyGeneralSlRule(string ruleId, string? newName, out GeneralSlRule? copied) =>
+            _generalRulesStore.CopyRule(ruleId, newName, out copied);
+
+        public GeneralSlConditionDocument GetGeneralSlCondition() => _generalRulesStore.GetLegacyConditionSnapshot();
 
         public bool SaveGeneralSlCondition(
             SlConditionNode? condition,
             out GeneralSlConditionDocument? saved,
             out List<string> errors) =>
-            _generalConditionStore.SaveCondition(condition, out saved, out errors);
+            _generalRulesStore.SaveLegacyCondition(condition, out saved, out errors);
 
-        public GeneralSlConditionDocument ClearGeneralSlCondition() => _generalConditionStore.ClearCondition();
+        public GeneralSlConditionDocument ClearGeneralSlCondition() => _generalRulesStore.ClearLegacyCondition();
 
         public GeneralSlEvaluationResult? EvaluateGeneralSlPreview(
             string? source,
@@ -1107,27 +1235,11 @@ public class ApiRouterTests : IDisposable
             SlConditionNode? overrideCondition,
             long? captureId,
             out string? error,
-            out List<string>? validationErrors)
+            out List<string>? validationErrors,
+            IReadOnlyList<GeneralSlRule>? overrideRules = null)
         {
             error = null;
             validationErrors = null;
-
-            SlConditionNode? conditionToUse;
-            if (overrideCondition != null)
-            {
-                conditionToUse = SlRuleValidator.NormalizeNode(overrideCondition);
-                var errs = new List<string>();
-                SlRuleValidator.ValidateCondition(conditionToUse, errs, depth: 0);
-                if (errs.Count > 0)
-                {
-                    validationErrors = errs;
-                    return null;
-                }
-            }
-            else
-            {
-                conditionToUse = _generalConditionStore.GetSnapshot().Condition;
-            }
 
             LootCaptureRecord record;
             if (captureId.HasValue && captureId.Value > 0)
@@ -1158,7 +1270,41 @@ public class ApiRouterTests : IDisposable
                 };
             }
 
-            return GeneralSlRuleEvaluator.Evaluate(record, conditionToUse);
+            if (overrideRules != null)
+            {
+                var normalized = new List<GeneralSlRule>(overrideRules.Count);
+                var errs = new List<string>();
+                for (int i = 0; i < overrideRules.Count; i++)
+                {
+                    GeneralSlRule rule = SlRuleValidator.NormalizeGeneralRule(overrideRules[i], assignNewIdIfEmpty: true);
+                    errs.AddRange(SlRuleValidator.ValidateGeneralRule(rule));
+                    normalized.Add(rule);
+                }
+
+                if (errs.Count > 0)
+                {
+                    validationErrors = errs;
+                    return null;
+                }
+
+                return GeneralSlRuleEvaluator.Evaluate(record, normalized);
+            }
+
+            if (overrideCondition != null)
+            {
+                SlConditionNode conditionToUse = SlRuleValidator.NormalizeNode(overrideCondition);
+                var errs = new List<string>();
+                SlRuleValidator.ValidateCondition(conditionToUse, errs, depth: 0);
+                if (errs.Count > 0)
+                {
+                    validationErrors = errs;
+                    return null;
+                }
+
+                return GeneralSlRuleEvaluator.Evaluate(record, conditionToUse);
+            }
+
+            return GeneralSlRuleEvaluator.Evaluate(record, _generalRulesStore.GetSnapshot());
         }
 
         public AbyssNavStatusSnapshot GetAbyssNavStatus() => BuildNavStatus();
@@ -1620,11 +1766,18 @@ public class ApiRouterTests : IDisposable
 
         private AbyssSlStatusDto BuildSlStatus() => new() { Enabled = _enabled, DefeatProtectionEnabled = _defeatProtection };
 
-        private GeneralSlStatusDto BuildGeneralSlStatus() => new()
+        private GeneralSlStatusDto BuildGeneralSlStatus()
         {
-            Enabled = _generalSlEnabled,
-            HasCondition = _generalConditionStore.GetSnapshot().Condition != null
-        };
+            GeneralSlRulesDocument doc = _generalRulesStore.GetSnapshot();
+            int enabledCount = doc.Rules.FindAll(r => r.Enabled).Count;
+            return new GeneralSlStatusDto
+            {
+                Enabled = _generalSlEnabled,
+                HasCondition = enabledCount > 0,
+                RuleCount = doc.Rules.Count,
+                EnabledRuleCount = enabledCount
+            };
+        }
 
         private AbyssNavStatusSnapshot BuildNavStatus() => new()
         {

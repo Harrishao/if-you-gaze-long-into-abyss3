@@ -123,7 +123,7 @@ function App() {
               onBack={() => setPage(undefined)}
             />
           </main>
-          <GeneralSl plugin={plugin} visible={section === "general"} />
+          <GeneralSl plugin={plugin} visible={section === "general"} wide={wide} />
           {section === "alicia" && <Alicia plugin={plugin} />}
           <Logs plugin={plugin} visible={section === "logs"} />
         </div>

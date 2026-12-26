@@ -28,6 +28,8 @@ import type {
   Evaluation,
   GeneralSlConditionDocument,
   GeneralSlEvaluation,
+  GeneralSlRule,
+  GeneralSlRulesDocument,
   GeneralSlSettings,
   GeneralSlStatus,
   Id,
@@ -153,6 +155,31 @@ export function api(port: number) {
       request<GeneralSlStatus>(port, "general-sl/settings", "PUT", patch),
     generalSlAbort: (reason?: string) =>
       request<GeneralSlStatus>(port, "general-sl/abort", "POST", reason ? { reason } : undefined),
+    generalSlRules: (signal?: AbortSignal) => get<GeneralSlRulesDocument>("general-sl/rules", signal),
+    saveGeneralSlRule: (rule: GeneralSlRule) =>
+      request<GeneralSlRule>(
+        port,
+        "general-sl/rules" + (rule.id ? "/" + encodeURIComponent(rule.id) : ""),
+        rule.id ? "PUT" : "POST",
+        rule,
+      ),
+    toggleGeneralSlRule: (id: string, enabled: boolean) =>
+      request<GeneralSlRule>(port, "general-sl/rules/" + encodeURIComponent(id) + "/enabled", "PATCH", {
+        enabled,
+      }),
+    copyGeneralSlRule: (id: string, newName?: string) =>
+      request<GeneralSlRule>(
+        port,
+        "general-sl/rules/" + encodeURIComponent(id) + "/copy",
+        "POST",
+        newName ? { newName } : undefined,
+      ),
+    removeGeneralSlRule: (id: string) =>
+      request<{ ok: boolean; deletedId: string }>(
+        port,
+        "general-sl/rules/" + encodeURIComponent(id),
+        "DELETE",
+      ),
     generalSlCondition: (signal?: AbortSignal) =>
       get<GeneralSlConditionDocument>("general-sl/condition", signal),
     saveGeneralSlCondition: (condition: Condition | null) =>
@@ -167,6 +194,7 @@ export function api(port: number) {
         questId?: Id;
         drops?: unknown[];
         condition?: Condition | null;
+        rules?: GeneralSlRule[];
       },
       signal?: AbortSignal,
     ) => request<GeneralSlEvaluation>(port, "general-sl/evaluate-preview", "POST", req, signal),

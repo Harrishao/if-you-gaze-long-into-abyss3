@@ -299,8 +299,8 @@
     & .ac-expanded .ac-ficon { display: none }
   }
   @container app (min-width: 820px) {
-    & .ac-expanded .ac-split { grid-template-columns: 254px minmax(0, 1fr) }
-    & .ac-expanded .ac-split .ac-rowline { padding-inline: 9px; gap: 7px }
+    & .ac-rulepanel .ac-split { grid-template-columns: 254px minmax(0, 1fr) }
+    & .ac-rulepanel .ac-split .ac-rowline { padding-inline: 9px; gap: 7px }
   }
 
   /* 保留原生 select 的键盘导航、定位和滚动。 */

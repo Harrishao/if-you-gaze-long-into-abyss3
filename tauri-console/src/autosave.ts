@@ -7,31 +7,31 @@ export interface RuleSaveMeta {
   error?: string;
 }
 
-export interface RuleSaverOptions {
+export interface KeyedRuleSaverOptions<TRule extends { id: string; enabled: boolean }> {
   delayMs?: number;
   isOnline: () => boolean;
-  validate: (rule: Rule) => string | undefined;
-  persist: (mode: Mode, rule: Rule) => Promise<Rule>;
+  validate: (rule: TRule) => string | undefined;
+  persist: (key: string, rule: TRule) => Promise<TRule>;
   formatError?: (error: unknown) => string;
-  onSaved: (mode: Mode, saved: Rule, sent: Rule, stillLatest: boolean) => void;
+  onSaved: (key: string, saved: TRule, sent: TRule, stillLatest: boolean) => void;
   onStatus: (key: string, meta: RuleSaveMeta) => void;
 }
 
-export interface RuleSaver {
-  schedule: (mode: Mode, rule: Rule, immediate: boolean) => void;
+export interface KeyedRuleSaver<TRule extends { id: string; enabled: boolean }> {
+  schedule: (key: string, rule: TRule, immediate: boolean) => void;
   flush: (key: string) => Promise<void>;
   flushAll: () => Promise<void>;
   flushOffline: () => Promise<void>;
   retry: (key: string) => Promise<void>;
   syncEnabled: (key: string, enabled: boolean) => void;
   hasPendingOrInFlight: (key: string) => boolean;
-  cancel: (key: string) => Promise<void>;
+  cancel: (key: string) => Promise<string | undefined>;
   dispose: () => void;
 }
 
-interface Entry {
-  mode: Mode;
-  rule: Rule;
+interface KeyedEntry<TRule extends { id: string; enabled: boolean }> {
+  rule: TRule;
+  persistedId?: string;
   version: number;
   savedVersion: number;
   timer?: ReturnType<typeof setTimeout>;
@@ -40,15 +40,15 @@ interface Entry {
   status: SaveStatus;
 }
 
-export const ruleKey = (mode: Mode, id: string) => mode + "/" + id;
-
-export function createRuleSaver(options: RuleSaverOptions): RuleSaver {
+export function createKeyedRuleSaver<TRule extends { id: string; enabled: boolean }>(
+  options: KeyedRuleSaverOptions<TRule>,
+): KeyedRuleSaver<TRule> {
   const delayMs = options.delayMs ?? 350;
   const formatError =
     options.formatError ?? ((error: unknown) => (error instanceof Error ? error.message : String(error)));
-  const entries = new Map<string, Entry>();
+  const entries = new Map<string, KeyedEntry<TRule>>();
 
-  function clearTimer(entry: Entry) {
+  function clearTimer(entry: KeyedEntry<TRule>) {
     if (entry.timer !== undefined) {
       clearTimeout(entry.timer);
       entry.timer = undefined;
@@ -79,17 +79,27 @@ export function createRuleSaver(options: RuleSaverOptions): RuleSaver {
           return;
         }
 
-        const snapshot = entry.rule;
+        const snapshot =
+          !entry.rule.id && entry.persistedId
+            ? { ...entry.rule, id: entry.persistedId }
+            : entry.rule;
+        entry.rule = snapshot;
         const sentVersion = entry.version;
         entry.status = "saving";
         options.onStatus(key, { status: "saving" });
 
         try {
-          const saved = await options.persist(entry.mode, snapshot);
+          const saved = await options.persist(key, snapshot);
+          if (saved.id) {
+            entry.persistedId = saved.id;
+            if (!entry.rule.id) {
+              entry.rule = { ...entry.rule, id: saved.id };
+            }
+          }
           if (entry.deleted) return;
           entry.savedVersion = sentVersion;
           const stillLatest = entry.version === sentVersion;
-          options.onSaved(entry.mode, saved, snapshot, stillLatest);
+          options.onSaved(key, saved, snapshot, stillLatest);
           if (stillLatest) {
             entry.status = "saved";
             options.onStatus(key, { status: "saved" });
@@ -114,14 +124,12 @@ export function createRuleSaver(options: RuleSaverOptions): RuleSaver {
     return run;
   }
 
-  function schedule(mode: Mode, rule: Rule, immediate: boolean) {
-    if (!rule.id) return;
-    const key = ruleKey(mode, rule.id);
+  function schedule(key: string, rule: TRule, immediate: boolean) {
     let entry = entries.get(key);
     if (!entry) {
       entry = {
-        mode,
         rule,
+        persistedId: rule.id || undefined,
         version: 0,
         savedVersion: 0,
         deleted: false,
@@ -130,13 +138,15 @@ export function createRuleSaver(options: RuleSaverOptions): RuleSaver {
       entries.set(key, entry);
     }
 
+    const nextRule = !rule.id && entry.persistedId ? { ...rule, id: entry.persistedId } : rule;
+    if (nextRule.id) entry.persistedId = nextRule.id;
+
     entry.deleted = false;
-    entry.mode = mode;
-    entry.rule = rule;
+    entry.rule = nextRule;
     entry.version += 1;
     clearTimer(entry);
 
-    if (options.validate(rule)) {
+    if (options.validate(nextRule)) {
       entry.status = "invalid";
       options.onStatus(key, { status: "invalid" });
       return;
@@ -191,14 +201,16 @@ export function createRuleSaver(options: RuleSaverOptions): RuleSaver {
     return entry.status !== "saved" || entry.timer !== undefined || entry.inFlight !== undefined;
   }
 
-  async function cancel(key: string): Promise<void> {
+  async function cancel(key: string): Promise<string | undefined> {
     const entry = entries.get(key);
-    if (!entry) return;
+    if (!entry) return undefined;
     clearTimer(entry);
     entry.deleted = true;
     const pending = entry.inFlight;
     if (pending) await pending;
+    const persistedId = entry.persistedId ?? (entry.rule.id || undefined);
     if (entries.get(key) === entry) entries.delete(key);
+    return persistedId;
   }
 
   function dispose() {
@@ -219,5 +231,73 @@ export function createRuleSaver(options: RuleSaverOptions): RuleSaver {
     hasPendingOrInFlight,
     cancel,
     dispose,
+  };
+}
+
+export interface RuleSaverOptions {
+  delayMs?: number;
+  isOnline: () => boolean;
+  validate: (rule: Rule) => string | undefined;
+  persist: (mode: Mode, rule: Rule) => Promise<Rule>;
+  formatError?: (error: unknown) => string;
+  onSaved: (mode: Mode, saved: Rule, sent: Rule, stillLatest: boolean) => void;
+  onStatus: (key: string, meta: RuleSaveMeta) => void;
+}
+
+export interface RuleSaver {
+  schedule: (mode: Mode, rule: Rule, immediate: boolean) => void;
+  flush: (key: string) => Promise<void>;
+  flushAll: () => Promise<void>;
+  flushOffline: () => Promise<void>;
+  retry: (key: string) => Promise<void>;
+  syncEnabled: (key: string, enabled: boolean) => void;
+  hasPendingOrInFlight: (key: string) => boolean;
+  cancel: (key: string) => Promise<void>;
+  dispose: () => void;
+}
+
+export const ruleKey = (mode: Mode, id: string) => mode + "/" + id;
+
+function parseRuleMode(key: string): Mode {
+  return key.startsWith("nether2/") ? "nether2" : "nether1";
+}
+
+export function createRuleSaver(options: RuleSaverOptions): RuleSaver {
+  const modeByKey = new Map<string, Mode>();
+  const inner = createKeyedRuleSaver<Rule>({
+    delayMs: options.delayMs,
+    isOnline: options.isOnline,
+    validate: options.validate,
+    formatError: options.formatError,
+    persist: (key, rule) => options.persist(modeByKey.get(key) ?? parseRuleMode(key), rule),
+    onSaved: (key, saved, sent, stillLatest) => {
+      const mode = modeByKey.get(key) ?? parseRuleMode(key);
+      if (stillLatest) modeByKey.delete(key);
+      options.onSaved(mode, saved, sent, stillLatest);
+    },
+    onStatus: options.onStatus,
+  });
+
+  return {
+    schedule: (mode, rule, immediate) => {
+      if (!rule.id) return;
+      const key = ruleKey(mode, rule.id);
+      modeByKey.set(key, mode);
+      inner.schedule(key, rule, immediate);
+    },
+    flush: (key) => inner.flush(key),
+    flushAll: () => inner.flushAll(),
+    flushOffline: () => inner.flushOffline(),
+    retry: (key) => inner.retry(key),
+    syncEnabled: (key, enabled) => inner.syncEnabled(key, enabled),
+    hasPendingOrInFlight: (key) => inner.hasPendingOrInFlight(key),
+    cancel: async (key) => {
+      modeByKey.delete(key);
+      await inner.cancel(key);
+    },
+    dispose: () => {
+      modeByKey.clear();
+      inner.dispose();
+    },
   };
 }
