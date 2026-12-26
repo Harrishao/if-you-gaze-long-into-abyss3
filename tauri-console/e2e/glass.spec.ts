@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("glass tint follows the theme even at low opacity", async ({ page }) => {
   await page.addInitScript(() => {
+    localStorage.setItem("console.section", "abyss");
     localStorage.setItem("theme", "dark");
     for (const mode of ["light", "dark"]) {
       localStorage.setItem("glass." + mode, JSON.stringify({ opacity: 15, mapOpacity: 15 }));

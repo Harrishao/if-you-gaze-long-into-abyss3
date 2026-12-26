@@ -1,6 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { makeRule, type Rule } from "../src/model";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("console.section", "abyss"));
+});
+
 async function bounds(locator: Locator) {
   await expect(locator).toBeVisible();
   return (await locator.boundingBox())!;
@@ -16,7 +20,7 @@ async function enter(page: Page, name: string) {
     expect(sw.y + sw.height).toBeLessThan(back.y);
   }
   expect(back.y + back.height).toBeLessThan(panel.y);
-  expect(panel.width).toBeGreaterThan(page.viewportSize()!.width - 60);
+  expect(panel.width).toBeGreaterThan((await bounds(page.locator(".iy-workspace"))).width - 60);
   await expect(page.getByRole("region", { name: "地图透视" })).toHaveCount(0);
 }
 

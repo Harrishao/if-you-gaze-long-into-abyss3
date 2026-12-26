@@ -3,6 +3,7 @@ import { defaultCodeProfile } from "../src/codePresets";
 import type { CodePolicyDocument } from "../src/codeModel";
 
 async function setup(page: Page, width: number) {
+  await page.addInitScript(() => localStorage.setItem("console.section", "abyss"));
   let doc: CodePolicyDocument = {
     schemaVersion: 1,
     updatedAtUtc: "2026-12-26T01:00:00Z",
@@ -143,6 +144,15 @@ test("compact editor keeps both lists and protects unsaved changes through Escap
   await page.getByLabel("添加 Pin").click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "展开底部导航" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "展开底部导航" }).click();
+  await page.getByRole("navigation").getByText("主页").click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "展开底部导航" }).click();
+  await page.getByRole("navigation").getByText("深渊 SL").click();
+  await expect(page.getByLabel("预设名称")).toHaveValue("独立草稿");
   for (const width of [420, 580, 960]) {
     await page.setViewportSize({ width, height: 800 });
     const lists = await page

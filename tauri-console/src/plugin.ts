@@ -19,7 +19,7 @@ export function useDebounced<T>(value: T, delay: number) {
 }
 type Connection = { port: number; status: Status };
 
-export function usePlugin(showCodePolicy: boolean) {
+export function usePlugin(inAbyss: boolean, showCodePolicy: boolean) {
   const cache = useQueryClient();
   const verified = useRef<number>();
   const connection = useQuery({
@@ -44,7 +44,7 @@ export function usePlugin(showCodePolicy: boolean) {
 
   const rules = useQuery({
     queryKey: [port, "rules"],
-    enabled: online,
+    enabled: online && inAbyss,
     queryFn: ({ signal }) => client.rules(signal),
     refetchInterval: (q) => (q.state.status === "error" ? 5000 : false),
   });
@@ -56,13 +56,13 @@ export function usePlugin(showCodePolicy: boolean) {
   });
   const stats = useQuery({
     queryKey: [port, "stats"],
-    enabled: online,
+    enabled: online && inAbyss,
     queryFn: ({ signal }) => client.stats(signal),
     refetchInterval: 15000,
   });
   const navMap = useQuery({
     queryKey: [port, "navMap"],
-    enabled: online,
+    enabled: online && inAbyss,
     retry: false,
     queryFn: ({ signal }) => client.navMap(undefined, signal),
     refetchInterval: 1500,
@@ -105,6 +105,17 @@ export function usePlugin(showCodePolicy: boolean) {
     onError: () => void connection.refetch(),
   });
 
+  const automation = useMutation({
+    mutationFn: client.automation,
+    onSuccess: async (automation) => {
+      await cache.cancelQueries({ queryKey: ["connection"] });
+      cache.setQueryData<Connection>(["connection"], (old) =>
+        old?.port === port ? { ...old, status: { ...old.status, automation } } : old,
+      );
+    },
+    onError: () => void connection.refetch(),
+  });
+
   const navControls = useMutation({
     mutationFn: (action: AbyssNavSettings | "pause") =>
       action === "pause" ? client.navPause() : client.navSettings(action),
@@ -137,6 +148,7 @@ export function usePlugin(showCodePolicy: boolean) {
     status,
     connection,
     controls,
+    automation,
     navControls,
     resumeCodePicker,
     navMap,

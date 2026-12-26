@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "IYGLIA 3 · Abyss Copilot",
+        "title": "IYGLIA 3",
         "width": 630,
         "height": 1050,
         "preventOverflow": true,

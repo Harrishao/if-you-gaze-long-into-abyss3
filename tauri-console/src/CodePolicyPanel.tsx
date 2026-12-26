@@ -32,11 +32,12 @@ interface Editor {
 interface PanelProps {
   plugin: Plugin;
   visible: boolean;
+  active: boolean;
   theme: string;
   onBack: () => void;
 }
 
-export function CodePolicyPanel({ plugin, visible, theme, onBack }: PanelProps) {
+export function CodePolicyPanel({ plugin, visible, active, theme, onBack }: PanelProps) {
   const cache = useQueryClient();
   const { port, codePolicy, online } = plugin;
   const [mode, setMode] = useState<Mode>("nether1");
@@ -130,7 +131,7 @@ export function CodePolicyPanel({ plugin, visible, theme, onBack }: PanelProps) 
   }
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || !active) return;
     function escape(event: KeyboardEvent) {
       if (
         event.defaultPrevented ||

@@ -1,0 +1,221 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function connect(page: Page, width = 630) {
+  await page.setViewportSize({ width, height: 850 });
+  await page.addInitScript(() => Object.defineProperty(screen, "availWidth", { value: 1920 }));
+  const dailyTasks = [
+    ["homeGifts", "主页小人礼物"],
+    ["idleRewards", "挂机箱"],
+    ["freeGems", "每日免费钻"],
+    ["unionRequest", "自动势力塔"],
+    ["encounterQuest", "自动探索"],
+    ["disaster", "自动灾厄"],
+  ].map(([key, label]) => ({ key, label }));
+  const rewardTasks = [
+    { key: "mission", label: "领取任务栏" },
+    { key: "presentBox", label: "领取邮件" },
+  ];
+  const automation = {
+    status: "Idle",
+    currentFlow: "",
+    runSeq: 0,
+    tasks: Object.fromEntries([...dailyTasks, ...rewardTasks].map((t) => [t.key, true])),
+    autoDismissPopupsEnabled: false,
+    recentActivities: [] as { id: number; message: string }[],
+  };
+  const status = {
+    abyssSl: { enabled: false, state: "Idle", defeatProtectionEnabled: true },
+    abyssNav: { enabled: false, state: "idle", enableSmartTripleTicket: true, tripleTicketStartFloor: 90 },
+    loot: { captureEnabled: true, recentCount: 500 },
+    automation,
+  };
+  const stamp = "2026-12-23T09:20:11Z";
+  const logs = ["每日免费钻", "未找到任务", "领取邮件失败"].map((message, i) => ({
+    id: i + 1,
+    timestampUtc: stamp,
+    message,
+    level: ["info", "warn", "error"][i],
+  }));
+  const writes: [string, unknown][] = [];
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request(),
+      url = new URL(req.url());
+    const key = url.pathname.slice(8);
+    const body = req.postDataJSON();
+    if (req.method() !== "GET") writes.push([key, body]);
+    const reply = (json: unknown) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json });
+    switch (key) {
+      case "health":
+        return reply({ ok: true, apiVersion: 1, pluginName: "IfYouGazeLongIntoAbyss3" });
+      case "status":
+        return reply(status);
+      case "catalog":
+        return reply({ dailyTasks, rewardTasks, presetItems: [] });
+      case "abyss-sl/rules":
+        return reply({ nether1: [], nether2: [] });
+      case "abyss-sl/settings":
+        return reply(Object.assign(status.abyssSl, body));
+      case "automation/settings":
+        if ("autoDismissPopups" in body) automation.autoDismissPopupsEnabled = body.autoDismissPopups;
+        else Object.assign(automation.tasks, body);
+        return reply(automation);
+      case "automation/start":
+        automation.status = "Running";
+        automation.currentFlow = body.flow === "dailyRoutine" ? "DailyRoutine" : "RewardClaim";
+        automation.recentActivities.push({ id: ++automation.runSeq, message: "执行 " + body.flow });
+        return reply(automation);
+      case "automation/stop":
+        automation.status = "Stopped";
+        automation.currentFlow = "";
+        return reply(automation);
+      case "logs/clear":
+        logs.length = 0;
+        return reply({ items: [], totalBuffered: 0, latestId: 3 });
+      case "logs": {
+        const q = url.searchParams;
+        const items = logs.filter(
+          (l) =>
+            l.id > Number(q.get("afterId")) &&
+            (q.get("level") === "all" || q.get("level") === l.level) &&
+            l.message.includes(q.get("search") || ""),
+        );
+        return reply({ totalBuffered: logs.length, latestId: logs.at(-1)?.id ?? 3, items });
+      }
+      case "loot/recent":
+        return reply({
+          items: [
+            {
+              captureId: 10,
+              source: "Nether2",
+              capturedAtUtc: stamp,
+              floorLevel: 45,
+              drops: [{ name: "透镜", amount: 2, contentId: 110001, rarity: 3 }],
+            },
+          ],
+        });
+      default:
+        return reply({});
+    }
+  });
+  await page.goto("/");
+  await expect(page.getByText("已连接", { exact: true })).toBeVisible();
+  return { writes, logs };
+}
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const nav = (page: Page) => page.getByRole("navigation", { name: "主导航" });
+const tab = (page: Page, name: string) => nav(page).getByRole("button", { name, exact: true });
+
+test("navigation follows half-screen, stacked and bottom layouts without displacing the content", async ({
+  page,
+}) => {
+  await connect(page, 960);
+  const rail = page.locator(".iy-navigation");
+  await expect(rail).toHaveAttribute("data-mode", "row");
+  await expect(tab(page, "Abyss Copilot")).toBeVisible();
+  await expect(nav(page).getByRole("button")).toHaveCount(5);
+  await expect
+    .poll(() =>
+      nav(page)
+        .locator("img")
+        .evaluateAll((imgs) => imgs.map((n) => (n as HTMLImageElement).naturalWidth)),
+    )
+    .toEqual([58, 61, 59, 568]);
+  await expect(page.locator(".iy-sprite img")).toBeVisible();
+  await page.setViewportSize({ width: 800, height: 850 });
+  await expect(rail).toHaveAttribute("data-mode", "stack");
+  await tab(page, "深渊 SL").click();
+  await button(page, "查看示例地图").click();
+  const node = page.getByRole("button", { name: /91 层.*第 1 个节点/ });
+  await node.click();
+  await page.setViewportSize({ width: 630, height: 850 });
+  await expect(nav(page)).toBeHidden();
+  const chart = page.getByRole("region", { name: "地图透视" });
+  const before = await chart.boundingBox();
+  const trigger = button(page, "展开底部导航");
+  await page.mouse.move(315, 849);
+  await expect(nav(page)).toBeVisible();
+  await nav(page).hover();
+  expect(await chart.boundingBox()).toEqual(before);
+  await page.mouse.move(100, 100);
+  await expect(nav(page)).toBeHidden();
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(tab(page, "深渊 SL")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(nav(page)).toBeHidden();
+  await trigger.click();
+  await tab(page, "Alicia").click();
+  await expect(nav(page)).toBeHidden();
+  await trigger.click();
+  await tab(page, "深渊 SL").click();
+  await expect(node).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Alicia task patches, mutual exclusion, stop, monitor and abyss settings share live state", async ({
+  page,
+}) => {
+  const { writes } = await connect(page, 960);
+  await tab(page, "Alicia").click();
+  await expect(page.getByRole("checkbox")).toHaveCount(8);
+  await page.getByLabel("每日免费钻").click();
+  await expect(page.getByLabel("每日免费钻")).not.toBeChecked();
+  await page.getByRole("switch", { name: "自动关闭弹窗" }).click();
+  await expect(page.getByRole("switch", { name: "自动关闭弹窗" })).toBeChecked();
+  await tab(page, "主页").click();
+  await button(page, "一键做日常").click();
+  await expect(page.getByText("执行 dailyRoutine")).toBeVisible();
+  await expect(button(page, "一键领奖励")).toBeDisabled();
+  await tab(page, "Alicia").click();
+  await expect(page.getByLabel("每日免费钻")).not.toBeChecked();
+  await button(page, "停止日常").click();
+  await button(page, "一键领奖励").click();
+  await tab(page, "主页").click();
+  await button(page, "停止领奖励").click();
+  await page.getByRole("switch", { name: "深渊 SL" }).click();
+  await expect(page.getByText("透镜 × 2")).toBeVisible();
+  await tab(page, "Abyss Copilot").click();
+  await expect(page.getByRole("switch", { name: "自动 SL" })).toBeChecked();
+  expect(writes).toEqual([
+    ["automation/settings", { freeGems: false }],
+    ["automation/settings", { autoDismissPopups: true }],
+    ["automation/start", { flow: "dailyRoutine" }],
+    ["automation/stop", null],
+    ["automation/start", { flow: "rewardClaim" }],
+    ["automation/stop", null],
+    ["abyss-sl/settings", { enabled: true }],
+  ]);
+});
+
+test("log cursor, level and search remain separate from captures and local SL conditions", async ({
+  page,
+}) => {
+  const { logs, writes } = await connect(page, 960);
+  await tab(page, "日志").click();
+  await expect(page.locator(".iy-logrow")).toHaveCount(3);
+  logs.push({ ...logs[0], id: 4, message: "新增任务" });
+  await button(page, "刷新").click();
+  await expect(page.locator(".iy-logrow")).toHaveCount(4);
+  await button(page, "WARN").click();
+  await expect(page.locator(".iy-logrow")).toHaveCount(1);
+  await button(page, "全部").click();
+  await page.getByLabel("搜索日志").fill("邮件");
+  await expect(page.locator(".iy-logrow")).toHaveText([/领取邮件失败/]);
+  await button(page, "清空运行日志").click();
+  expect(writes).toHaveLength(0);
+  await button(page, "确认清空").click();
+  await expect(page.locator(".iy-logrow")).toHaveCount(0);
+  await button(page, "捕获记录").click();
+  await expect(page.getByText("第二深渊 45 层")).toBeVisible();
+  await page.getByLabel("搜索捕获记录").fill("110001");
+  await expect(page.getByText("110001")).toBeVisible();
+  await tab(page, "通用 SL").click();
+  await expect(page.getByRole("switch", { name: "通用 SL" })).toBeDisabled();
+  await button(page, "添加").click();
+  await expect(button(page, "装备袋")).toHaveCount(0);
+  await button(page, "物品").click();
+  await page.getByLabel("物品 ID").fill("9223372036854775807");
+  await button(page, "保存本地草稿").click();
+  await page.reload();
+  await expect(page.getByLabel("物品 ID")).toHaveValue("9223372036854775807");
+  expect(writes).toEqual([["logs/clear", null]]);
+});

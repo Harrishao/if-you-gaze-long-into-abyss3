@@ -13,6 +13,8 @@ export const scopeNames: Record<Scope, string> = {
 };
 
 export interface Catalog {
+  dailyTasks?: TaskOption[];
+  rewardTasks?: TaskOption[];
   rarities: { value: number; label: string }[];
   equipmentTypes: { value: number; label: string; group: string }[];
   battleScopes: { value: Scope; label: string }[];
@@ -297,7 +299,37 @@ export interface ApiMapSnapshot {
   error: string | null;
 }
 
+export type Flow = "dailyRoutine" | "rewardClaim";
+export interface TaskOption {
+  key: string;
+  label: string;
+}
+export interface Automation {
+  status: string;
+  statusMessage: string;
+  currentFlow: string | null;
+  lastFlow: string | null;
+  currentTask: string | null;
+  runSeq: Id;
+  autoDismissPopupsEnabled: boolean;
+  autoDismissStatusMessage: string;
+  autoDismissCount: number;
+  tasks: Record<string, boolean>;
+  completedTasks: string[];
+  summaryNotes: string[];
+  recentActivities: { id: Id; timestampUtc: string; kind: string; message: string }[];
+}
+export type AutomationCommand = "stop" | { flow: Flow } | { settings: Record<string, boolean> };
+export type LogLevel = "info" | "warn" | "error";
+export interface LogPage {
+  totalBuffered: number;
+  capacity: number;
+  latestId: Id;
+  items: { id: Id; timestampUtc: string; level: LogLevel; message: string }[];
+}
 export interface Status {
+  automation?: Automation;
+  activeScene?: string;
   abyssSl: AbyssStatus;
   abyssNav?: AbyssNavStatus;
   loot: {
@@ -330,6 +362,8 @@ export interface Stats {
 }
 export interface Capture {
   captureId: Id;
+  capturedAtUtc?: string;
+  questId?: Id;
   source: string;
   floorLevel: number | null;
   battleCategory: string;

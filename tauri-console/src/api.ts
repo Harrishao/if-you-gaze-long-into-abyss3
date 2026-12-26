@@ -19,11 +19,15 @@ import type {
   AbyssNavStatus,
   AbyssStatus,
   ApiMapSnapshot,
+  Automation,
+  AutomationCommand,
   Bucket,
   Capture,
   Catalog,
   Evaluation,
   Id,
+  LogLevel,
+  LogPage,
   Mode,
   Rule,
   Rules,
@@ -110,6 +114,21 @@ export function api(port: number) {
   const get = <T>(path: string, signal?: AbortSignal) => request<T>(port, path, "GET", undefined, signal);
   return {
     status: (signal?: AbortSignal) => get<Status>("status", signal),
+    automation: (action: AutomationCommand) => {
+      if (action === "stop") return request<Automation>(port, "automation/stop", "POST");
+      return "settings" in action
+        ? request<Automation>(port, "automation/settings", "PUT", action.settings)
+        : request<Automation>(port, "automation/start", "POST", action);
+    },
+    logs: (level: LogLevel | "all", search: string, afterId?: Id, signal?: AbortSignal) => {
+      const query = new URLSearchParams({ limit: "1000", level });
+      if (search) query.set("search", search);
+      if (afterId != null) query.set("afterId", String(afterId));
+      return get<LogPage>("logs?" + query, signal);
+    },
+    clearLogs: () => request<LogPage>(port, "logs/clear", "POST"),
+    captures: (limit: number, signal?: AbortSignal) =>
+      get<{ items: Capture[] }>("loot/recent?limit=" + limit, signal),
     rules: (signal?: AbortSignal) => get<Rules>("abyss-sl/rules", signal),
     catalog: (signal?: AbortSignal) => get<Catalog>("catalog", signal),
     stats: (signal?: AbortSignal) => get<Record<Bucket, Stats>>("loot/stats", signal),

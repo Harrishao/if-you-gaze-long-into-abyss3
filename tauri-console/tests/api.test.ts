@@ -5,6 +5,27 @@ import { makeRule, isNavPausedState, navStateLabel, type Id } from "../src/model
 
 afterEach(() => vi.unstubAllGlobals());
 const respond = (data: unknown, status = 200) => new Response(stringify(data), { status });
+it("sends only changed tasks, separates the two flows and preserves log cursors", async () => {
+  const call = vi.fn().mockImplementation(async () => respond({}));
+  vi.stubGlobal("fetch", call);
+  const client = api(4396);
+  await client.automation({ settings: { homeGifts: false, autoDismissPopups: true } });
+  await client.automation({ flow: "dailyRoutine" });
+  await client.automation({ flow: "rewardClaim" });
+  await client.automation("stop");
+  await client.logs("warn", "邮件 & +", 9223372036854775807n);
+  await client.clearLogs();
+  await client.captures(500);
+  expect(call.mock.calls.map(([url, init]) => [url.split("/v1/")[1], init.method, init.body])).toEqual([
+    ["automation/settings", "PUT", '{"homeGifts":false,"autoDismissPopups":true}'],
+    ["automation/start", "POST", '{"flow":"dailyRoutine"}'],
+    ["automation/start", "POST", '{"flow":"rewardClaim"}'],
+    ["automation/stop", "POST", undefined],
+    ["logs?limit=1000&level=warn&search=%E9%82%AE%E4%BB%B6+%26+%2B&afterId=9223372036854775807", "GET", undefined],
+    ["logs/clear", "POST", undefined],
+    ["loot/recent?limit=500", "GET", undefined],
+  ]);
+});
 it("uses only a verified v1 port, skipping stale files and IYGLIA2", async () => {
   const call = vi
     .fn()

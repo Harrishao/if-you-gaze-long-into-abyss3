@@ -86,7 +86,7 @@ function useDesktopBlur(blur: number, mapBlur: number) {
     const observer = new ResizeObserver(queue);
     observer.observe(map);
     observer.observe(main);
-    observer.observe(document.querySelector(".ac-heading")!);
+    observer.observe(main.querySelector(".ac-heading")!);
     main.addEventListener("scroll", queue);
     window.addEventListener("resize", queue);
     queue();

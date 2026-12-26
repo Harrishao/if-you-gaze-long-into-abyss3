@@ -1,0 +1,175 @@
+#abyss-scope .ac-window {
+  /* Include the window border in the bottom handle's hit area. */
+  overflow-clip-margin: var(--frame);
+  & .iy-body {
+    position: relative;
+    display: flex;
+    min-height: 0;
+    flex: 1;
+  }
+  & .iy-workspace {
+    container: app / inline-size;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+  & .iy-navigation {
+    z-index: 3;
+    flex: none;
+    background: color-mix(in srgb, var(--title) 52%, transparent);
+    box-shadow: inset -1px 0 var(--edge);
+  }
+  & .iy-navigation nav {
+    width: 132px;
+    display: flex;
+    flex-direction: column;
+    padding: 15px 4px;
+    gap: 6px;
+  }
+  & .iy-navigation nav button {
+    position: relative;
+    justify-content: flex-start;
+    gap: 3px;
+    padding: 0 3px;
+    min-height: 56px;
+    font: 600 12.5px/1.2 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+    white-space: nowrap;
+    color: var(--soft);
+  }
+  & .iy-navigation button[aria-current] {
+    color: var(--key);
+    background: var(--wash);
+  }
+  & .iy-navigation button[aria-current]::before {
+    content: "";
+    position: absolute;
+    inset: 20% auto 20% 0;
+    width: 3px;
+    background: var(--key);
+  }
+  & .iy-glyph {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 32px;
+    pointer-events: none;
+  }
+  & .iy-glyph img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(.5);
+  }
+  /* The supplied illustration has a wide transparent margin. Align the visible figure. */
+  & .iy-alicia-icon { overflow: hidden }
+  & .iy-alicia-icon img { height: 33px; transform: translate(-48.5%, -52%) }
+  & .iy-logs-icon i {
+    position: absolute;
+    width: 35px;
+    height: 35px;
+    mask-size: contain;
+    background: #c1d1f1;
+  }
+  &[data-theme="light"] .iy-logs-icon i { background: #546187 }
+  & [aria-current] .iy-logs-icon i { background: white }
+  & [aria-current] :is(.iy-alicia-icon, .iy-logs-icon) {
+    filter: drop-shadow(0 0 1px #288aff) drop-shadow(0 0 3px #2687ff) drop-shadow(0 0 2px #2687ff);
+  }
+  & .iy-navigation[data-mode="stack"] nav { width: 72px; gap: 4px }
+  & .iy-navigation:not([data-mode="row"]) nav button {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 65px;
+    padding: 3px 0;
+    font-size: 12px;
+  }
+  & .iy-navigation[data-mode="bottom"] {
+    position: absolute;
+    inset: auto 0 calc(-1 * var(--frame));
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    pointer-events: none;
+    box-shadow: none;
+    background: none;
+
+    & .iy-handle {
+      position: absolute;
+      bottom: 0;
+      width: min(210px, 70%);
+      min-height: 0;
+      height: calc(var(--frame) + 14px);
+      padding: 0 0 var(--frame);
+      background: none;
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+    & .iy-handle::before {
+      content: "";
+      position: absolute;
+      bottom: var(--frame);
+      width: 68px;
+      height: 11px;
+      background: var(--panel);
+      border: 1px solid var(--edge2);
+      border-bottom: 0;
+      border-radius: var(--small) var(--small) 0 0;
+    }
+    & .iy-handle i {
+      position: relative;
+      width: 28px;
+      height: 7px;
+      mask-size: 100% 100%;
+      background: var(--key);
+    }
+    & .iy-handle:is(:hover, :focus-visible)::before { background: var(--wash); border-color: var(--key) }
+    & nav {
+      width: min(396px, calc(100% - 24px));
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+      padding: 5px;
+      margin-bottom: calc(11px + var(--frame));
+      background: var(--panel);
+      border: 1px solid var(--edge2);
+      border-radius: 38px;
+      box-shadow: 0 6px 21px #0806174d;
+      visibility: hidden;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity .14s, transform .14s, visibility 0s .14s;
+    }
+    & nav button { border-radius: 32px }
+    & nav button[aria-current]::before { inset: auto 25% 0; width: auto; height: 3px }
+    &[data-open="true"] {
+      & nav { visibility: visible; pointer-events: auto; opacity: 1; transform: none; transition-delay: 0s }
+      & .iy-handle { opacity: 0 }
+    }
+    @media (prefers-reduced-motion: reduce) { & nav { transition: none } }
+    @media (pointer: coarse) {
+      &:not([data-open="true"]) .iy-handle { height: 44px; align-items: end; padding-bottom: calc(var(--frame) + 2px) }
+    }
+  }
+  &[data-theme="game"] .iy-navigation {
+    &:not([data-mode="bottom"]) { background: #19162ad9 }
+    & button[aria-current] {
+      color: #fff;
+      background: linear-gradient(110deg, #22558a, #2a325c);
+      box-shadow: inset 0 1px #508ec4, inset 0 -1px #325880;
+    }
+    & button[aria-current]::before { box-shadow: 0 0 7px #66ceff9e }
+    &[data-mode="bottom"] nav {
+      border: 2px solid #83c5f0;
+      border-radius: 0;
+      background: #221d3c;
+      box-shadow: inset 0 0 0 2px #384879;
+      clip-path: polygon(0 5px,5px 5px,5px 0,calc(100% - 5px) 0,calc(100% - 5px) 5px,100% 5px,
+        100% calc(100% - 5px),calc(100% - 5px) calc(100% - 5px),calc(100% - 5px) 100%,
+        5px 100%,5px calc(100% - 5px),0 calc(100% - 5px));
+      & button { border-radius: var(--small) }
+    }
+  }
+}

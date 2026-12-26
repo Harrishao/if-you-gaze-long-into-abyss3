@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Navigation2, RefreshCw, ShieldCheck } from "lucide-react";
+import { Navigation2, RefreshCw, Repeat2, ShieldCheck } from "lucide-react";
 import { message, type Plugin } from "./plugin";
 import { decisions, isNavPausedState, modes, navStateLabel, normalizeNavState } from "./model";
 
@@ -71,7 +71,7 @@ export function Toggle({ active, label, onToggle, ...props }: ToggleProps) {
   );
 }
 
-export function Switches({ plugin }: { plugin: Plugin }) {
+export function Switches({ plugin, home = false }: { plugin: Plugin; home?: boolean }) {
   const { status, controls, navControls, online } = plugin;
   const sl = status?.abyssSl;
   const nav = status?.abyssNav;
@@ -85,7 +85,7 @@ export function Switches({ plugin }: { plugin: Plugin }) {
         : "已关闭";
   const rows = [
     {
-      name: "自动 SL",
+      name: home ? "深渊 SL" : "自动 SL",
       Icon: RefreshCw,
       on: sl?.enabled,
       info: sl?.enabled ? "已开启" : "已关闭",
@@ -100,7 +100,14 @@ export function Switches({ plugin }: { plugin: Plugin }) {
       pending: navControls.isPending,
       change: nav ? () => navControls.mutate({ enabled: !nav.enabled }) : undefined,
     },
-    {
+    home ? {
+      name: "通用 SL",
+      Icon: Repeat2,
+      on: false,
+      info: "接口未接入",
+      pending: false,
+      change: undefined,
+    } : {
       name: "战败保护",
       Icon: ShieldCheck,
       on: sl?.defeatProtectionEnabled,

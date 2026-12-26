@@ -6,6 +6,7 @@ import { colors } from "./Statistics";
 import { useDebounced, type Plugin } from "./plugin";
 
 interface Props<T extends Condition = Condition> {
+  itemsOnly?: boolean;
   value: T;
   plugin: Plugin;
   change: (value: T, immediate?: boolean) => void;
@@ -113,7 +114,7 @@ function ItemInput({
     queryFn: ({ signal }) => plugin.client.resolve(stable, type, signal),
     staleTime: 300000,
   });
-  const preset = plugin.catalog.data?.presetItems.find((p) => p.contentId === id && p.contentType === type);
+  const preset = plugin.catalog.data?.presetItems?.find((p) => p.contentId === id && p.contentType === type);
   const name = (id === stable ? lookup.data?.name : null) || preset?.label || label || "物品 ID";
   return (
     <span className="ac-line ac-iteminput">
@@ -182,7 +183,7 @@ function ItemFields({ value, change, flush, plugin }: Props<Item>) {
   );
 }
 
-function ConditionNode({ value, plugin, change, flush, remove }: Props) {
+function ConditionNode({ value, plugin, change, flush, remove, itemsOnly }: Props) {
   const [adding, setAdding] = useState(false);
   const close = remove && (
     <button aria-label="移除条件" className="ac-square" onClick={remove}>
@@ -212,6 +213,7 @@ function ConditionNode({ value, plugin, change, flush, remove }: Props) {
         <div className="ac-branches">
           <ConditionNode
             value={value.child}
+            itemsOnly={itemsOnly}
             plugin={plugin}
             flush={flush}
             change={(child, immediate) => change({ ...value, child }, immediate)}
@@ -249,6 +251,9 @@ function ConditionNode({ value, plugin, change, flush, remove }: Props) {
     change({ ...value, children: [...value.children, n] }, true);
     setAdding(false);
   };
+  const newItem = (): Item => itemsOnly
+    ? { type: "item", contentIds: [0], contentType: 31, minCount: 1 }
+    : lens(plugin.catalog.data);
   return (
     <div className={"ac-group" + (remove ? "" : " ac-rootgroup")}>
       <div className="ac-ghead">
@@ -273,10 +278,10 @@ function ConditionNode({ value, plugin, change, flush, remove }: Props) {
       </div>
       {adding && (
         <div className="ac-addline">
-          <button onClick={() => add(bag())}>装备袋</button>
-          <button onClick={() => add(lens(plugin.catalog.data))}>物品</button>
-          <button onClick={() => add({ type: "and", children: [bag()] })}>条件组</button>
-          <button onClick={() => add({ type: "not", child: lens(plugin.catalog.data) })}>排除物品</button>
+          {!itemsOnly && <button onClick={() => add(bag())}>装备袋</button>}
+          <button onClick={() => add(newItem())}>物品</button>
+          <button onClick={() => add({ type: "and", children: [itemsOnly ? newItem() : bag()] })}>条件组</button>
+          <button onClick={() => add({ type: "not", child: newItem() })}>排除物品</button>
           <button className="ac-square" aria-label="取消添加" onClick={() => setAdding(false)}>
             <X size={14} />
           </button>
@@ -286,6 +291,7 @@ function ConditionNode({ value, plugin, change, flush, remove }: Props) {
         {value.children.map((child, i) => (
           <ConditionNode
             key={i + child.type}
+            itemsOnly={itemsOnly}
             plugin={plugin}
             value={child}
             flush={flush}
