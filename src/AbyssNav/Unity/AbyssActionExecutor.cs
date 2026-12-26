@@ -3,9 +3,13 @@ using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
 using Project;
 using Project.Master;
 using Project.Master.NoaMessagePack;
+using Project.Nether.AbyssCodeLevelUpPopup;
 using Project.Nether.AbyssCodeReceivedPopup;
+using Project.Nether.AbyssCodeReplaceCompletePopup;
+using Project.Nether.AbyssCodeReplacePopup;
 using Project.Nether.AbyssCodeSelectPopup;
 using Project.Nether.FloorSelection;
+using Project.Nether.NetherAbyssCodeListPopup;
 using Project.Nether.NetherBoostConfirmPopup;
 using Project.Nether.NetherContentAcquiredPopup;
 using Project.Nether.NetherContinueConfirmPopup;
@@ -25,6 +29,16 @@ namespace IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
 
 public static class AbyssActionExecutor
 {
+    public static bool IsCodeTransactionCommand(AbyssNavCommandKind kind) => kind is
+        AbyssNavCommandKind.SelectCodeOption or
+        AbyssNavCommandKind.ConfirmCodeReceive or
+        AbyssNavCommandKind.RerollCodeOptions or
+        AbyssNavCommandKind.DeclineCodeSelect or
+        AbyssNavCommandKind.SwitchReplaceTab or
+        AbyssNavCommandKind.SelectReplaceThumbnail or
+        AbyssNavCommandKind.ClickReplaceOnList or
+        AbyssNavCommandKind.ConfirmCodeReplace;
+
     public static bool Execute(AbyssNavCommand? command, NetherType activeNetherType)
     {
         if (command == null || command.Kind == AbyssNavCommandKind.None)
@@ -41,6 +55,13 @@ public static class AbyssActionExecutor
                 AbyssNavCommandKind.SelectEventOption => SelectEventOption(command),
                 AbyssNavCommandKind.SelectTreasureOption => SelectTreasureOption(command),
                 AbyssNavCommandKind.SelectCodeOption => SelectCodeOption(command),
+                AbyssNavCommandKind.ConfirmCodeReceive => ConfirmCodeReceive(command),
+                AbyssNavCommandKind.RerollCodeOptions => RerollCodeOptions(),
+                AbyssNavCommandKind.DeclineCodeSelect => DeclineCodeSelect(),
+                AbyssNavCommandKind.SwitchReplaceTab => SwitchReplaceTab(command),
+                AbyssNavCommandKind.SelectReplaceThumbnail => SelectReplaceThumbnail(command),
+                AbyssNavCommandKind.ClickReplaceOnList => ClickReplaceOnList(command),
+                AbyssNavCommandKind.ConfirmCodeReplace => ConfirmCodeReplace(command),
                 AbyssNavCommandKind.BuyShopItem => BuyShopItem(command),
                 AbyssNavCommandKind.ConfirmShopPurchase => ConfirmShopPurchase(),
                 AbyssNavCommandKind.CloseShop => CloseShopPopup(),
@@ -322,8 +343,14 @@ public static class AbyssActionExecutor
 
     private static bool SelectCodeOption(AbyssNavCommand command)
     {
-        if (!AbyssNavHooks.TryGetActiveCodeSelect(out _, out AbyssCodeSelectPopup popup))
+        if (!AbyssNavHooks.TryGetActiveCodeSelect(out AbyssCodeSelectPopupController controller, out AbyssCodeSelectPopup popup))
         {
+            return false;
+        }
+
+        if (IsCodeSelectTouchGuardActive(popup))
+        {
+            Plugin.Log.LogWarning("[AbyssNav] SelectCodeOption refused: touch guard active.");
             return false;
         }
 
@@ -334,27 +361,276 @@ public static class AbyssActionExecutor
             return false;
         }
 
+        var viewModels = controller._model?.DetailViewModels;
+        if (command.CodeId.HasValue && viewModels != null)
+        {
+            if (slotIndex >= viewModels.Length)
+            {
+                Plugin.Log.LogWarning(
+                    $"[AbyssNav] SelectCodeOption slotIndex={slotIndex} out of DetailViewModels bounds (len={viewModels.Length}).");
+                return false;
+            }
+
+            long? actualCodeId = viewModels[slotIndex]?.Item1?.ThumbnailModel?.MNetherCodeId;
+            if (actualCodeId != command.CodeId.Value)
+            {
+                Plugin.Log.LogWarning(
+                    $"[AbyssNav] SelectCodeOption codeId mismatch at slot {slotIndex} (expected={command.CodeId.Value}, actual={actualCodeId}); refusing click.");
+                return false;
+            }
+        }
+
         var item = details[slotIndex];
         if (item == null || item._root == null || !item._root.activeInHierarchy)
         {
             return false;
         }
 
-        AppButton? cardBtn = item._root.GetComponent<AppButton>() ?? item._root.GetComponentInChildren<AppButton>(false);
-        if (cardBtn != null && IsButtonClickable(cardBtn))
-        {
-            if (TryInvokeAppButton(cardBtn, $"CodeSelect.Card[{slotIndex}]"))
-            {
-                if (IsButtonClickable(popup._receiveButton))
-                {
-                    return TryInvokeAppButton(popup._receiveButton, "CodeSelect.Receive");
-                }
+        AppButton? cardBtn = item._abyssCodeDetailView?._thumbnail?._button;
+        return TryInvokeAppButton(cardBtn, $"CodeSelect.Card[{slotIndex}]");
+    }
 
-                return true;
+    private static bool ConfirmCodeReceive(AbyssNavCommand command)
+    {
+        if (!AbyssNavHooks.TryGetActiveCodeSelect(out AbyssCodeSelectPopupController controller, out AbyssCodeSelectPopup popup))
+        {
+            return false;
+        }
+
+        if (IsCodeSelectTouchGuardActive(popup))
+        {
+            Plugin.Log.LogWarning("[AbyssNav] ConfirmCodeReceive refused: touch guard active.");
+            return false;
+        }
+
+        if (command.CodeId.HasValue)
+        {
+            var viewModels = controller._model?.DetailViewModels;
+            long? selectedCodeId = null;
+            if (viewModels != null)
+            {
+                for (int i = 0; i < viewModels.Length; i++)
+                {
+                    var thumb = viewModels[i]?.Item1?.ThumbnailModel;
+                    if (thumb != null && thumb.IsSelected)
+                    {
+                        selectedCodeId = thumb.MNetherCodeId;
+                        break;
+                    }
+                }
+            }
+
+            if (selectedCodeId != command.CodeId.Value)
+            {
+                Plugin.Log.LogWarning(
+                    $"[AbyssNav] ConfirmCodeReceive selected codeId mismatch (expected={command.CodeId.Value}, actual={selectedCodeId}); refusing click.");
+                return false;
             }
         }
 
-        return false;
+        return TryInvokeAppButton(popup._receiveButton, "CodeSelect.Receive");
+    }
+
+    private static bool RerollCodeOptions()
+    {
+        if (!AbyssNavHooks.TryGetActiveCodeSelect(out _, out AbyssCodeSelectPopup popup))
+        {
+            return false;
+        }
+
+        if (IsCodeSelectTouchGuardActive(popup))
+        {
+            Plugin.Log.LogWarning("[AbyssNav] RerollCodeOptions refused: touch guard active.");
+            return false;
+        }
+
+        return TryInvokeAppButton(popup._rerollButton, "CodeSelect.Reroll");
+    }
+
+    private static bool DeclineCodeSelect()
+    {
+        if (!AbyssNavHooks.TryGetActiveCodeSelect(out _, out AbyssCodeSelectPopup popup))
+        {
+            return false;
+        }
+
+        if (IsCodeSelectTouchGuardActive(popup))
+        {
+            Plugin.Log.LogWarning("[AbyssNav] DeclineCodeSelect refused: touch guard active.");
+            return false;
+        }
+
+        return TryInvokeAppButton(popup._declineButton, "CodeSelect.Decline");
+    }
+
+    private static bool SwitchReplaceTab(AbyssNavCommand command)
+    {
+        if (!AbyssNavHooks.TryGetActiveCodeList(out AbyssCodeListPopupController controller, out AbyssCodeListPopup popup))
+        {
+            return false;
+        }
+
+        if (!controller.IsReplaceMode && controller._popupType != AbyssCodeListPopupType.Replace)
+        {
+            return false;
+        }
+
+        if (!command.TabIndex.HasValue || command.TabIndex.Value < 0)
+        {
+            Plugin.Log.LogWarning($"[AbyssNav] SwitchReplaceTab invalid tabIndex={command.TabIndex}.");
+            return false;
+        }
+
+        int tabIndex = command.TabIndex.Value;
+        TabView? tabView = popup._tabGroupView?.GetTabView(tabIndex);
+        return TryInvokeAppButton(tabView?.ToggleView?._button, $"CodeList.Tab[{tabIndex}]");
+    }
+
+    private static bool SelectReplaceThumbnail(AbyssNavCommand command)
+    {
+        if (!AbyssNavHooks.TryGetActiveCodeList(out AbyssCodeListPopupController controller, out AbyssCodeListPopup popup))
+        {
+            return false;
+        }
+
+        if (!controller.IsReplaceMode && controller._popupType != AbyssCodeListPopupType.Replace)
+        {
+            return false;
+        }
+
+        if (!command.TabIndex.HasValue || command.TabIndex.Value < 0)
+        {
+            Plugin.Log.LogWarning($"[AbyssNav] SelectReplaceThumbnail invalid tabIndex={command.TabIndex}.");
+            return false;
+        }
+
+        int tabIndex = command.TabIndex.Value;
+        if (popup.CurrentIndex != tabIndex ||
+            popup._tabGroupView == null ||
+            popup._tabGroupView.CurrentIndex != tabIndex)
+        {
+            Plugin.Log.LogWarning(
+                $"[AbyssNav] SelectReplaceThumbnail tab out of sync (target={tabIndex}, popup={popup.CurrentIndex}, tabGroup={popup._tabGroupView?.CurrentIndex}); refusing click.");
+            return false;
+        }
+
+        if (controller._modelDictionary == null ||
+            !controller._modelDictionary.TryGetValue(tabIndex, out var list) ||
+            list == null)
+        {
+            Plugin.Log.LogWarning($"[AbyssNav] SelectReplaceThumbnail model list missing for tab={tabIndex}.");
+            return false;
+        }
+
+        int modelIndex = -1;
+        if (command.OptionSlotIndex.HasValue)
+        {
+            int slot = command.OptionSlotIndex.Value;
+            if (slot >= 0 && slot < list.Count)
+            {
+                var candidate = list[slot];
+                if (candidate != null &&
+                    (!command.RemoveCodeId.HasValue || candidate.MNetherCodeId == command.RemoveCodeId.Value))
+                {
+                    modelIndex = slot;
+                }
+            }
+        }
+
+        if (modelIndex < 0 && command.RemoveCodeId.HasValue)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                var candidate = list[i];
+                if (candidate != null &&
+                    candidate.MNetherCodeId == command.RemoveCodeId.Value &&
+                    candidate.IsInteractable)
+                {
+                    modelIndex = i;
+                    break;
+                }
+            }
+        }
+
+        if (modelIndex < 0 || modelIndex >= list.Count)
+        {
+            Plugin.Log.LogWarning(
+                $"[AbyssNav] SelectReplaceThumbnail target not found (tab={tabIndex}, slot={command.OptionSlotIndex}, removeCodeId={command.RemoveCodeId}).");
+            return false;
+        }
+
+        var target = list[modelIndex];
+        if (target == null || !target.IsInteractable)
+        {
+            Plugin.Log.LogWarning(
+                $"[AbyssNav] SelectReplaceThumbnail target not interactable (tab={tabIndex}, idx={modelIndex}, codeId={target?.MNetherCodeId}).");
+            return false;
+        }
+
+        long targetId = target.MNetherCodeId;
+        if (!controller.CanSelectAsReplaceRemoveTarget(targetId))
+        {
+            Plugin.Log.LogWarning(
+                $"[AbyssNav] SelectReplaceThumbnail CanSelectAsReplaceRemoveTarget({targetId}) returned false (tab={tabIndex}, idx={modelIndex}).");
+            return false;
+        }
+
+        controller.OnClickThumbnail(modelIndex);
+        Plugin.Log.LogInfo($"[AbyssNav] Invoked CodeList.SelectThumbnail(tab={tabIndex}, idx={modelIndex}, codeId={targetId}).");
+        return true;
+    }
+
+    private static bool ClickReplaceOnList(AbyssNavCommand command)
+    {
+        if (!AbyssNavHooks.TryGetActiveCodeList(out AbyssCodeListPopupController controller, out AbyssCodeListPopup popup))
+        {
+            return false;
+        }
+
+        if (!controller.IsReplaceMode && controller._popupType != AbyssCodeListPopupType.Replace)
+        {
+            return false;
+        }
+
+        if (command.CodeId.HasValue && controller._afterMNetherCodeId != command.CodeId.Value)
+        {
+            Plugin.Log.LogWarning(
+                $"[AbyssNav] ClickReplaceOnList afterCodeId mismatch (expected={command.CodeId.Value}, actual={controller._afterMNetherCodeId}); refusing click.");
+            return false;
+        }
+
+        if (command.RemoveCodeId.HasValue)
+        {
+            long? selectedRemoveCodeId = controller.GetSelectedThumbnailModel(popup.CurrentIndex)?.MNetherCodeId;
+            if (selectedRemoveCodeId != command.RemoveCodeId.Value)
+            {
+                Plugin.Log.LogWarning(
+                    $"[AbyssNav] ClickReplaceOnList selected removeCodeId mismatch (expected={command.RemoveCodeId.Value}, actual={selectedRemoveCodeId}, tab={popup.CurrentIndex}); refusing click.");
+                return false;
+            }
+        }
+
+        return TryInvokeAppButton(popup._replace, "CodeList.Replace");
+    }
+
+    private static bool ConfirmCodeReplace(AbyssNavCommand command)
+    {
+        if (!AbyssNavHooks.TryGetActiveCodeReplace(out AbyssCodeReplacePopupController controller, out AbyssCodeReplacePopup popup))
+        {
+            return false;
+        }
+
+        if (!command.RemoveCodeId.HasValue ||
+            !command.CodeId.HasValue ||
+            controller._beforeMNetherCodeId != command.RemoveCodeId.Value ||
+            controller._afterMNetherCodeId != command.CodeId.Value)
+        {
+            Plugin.Log.LogError(
+                $"[AbyssNav] ConfirmCodeReplace HARD VERIFICATION FAILED (expectedBefore={command.RemoveCodeId}, actualBefore={controller._beforeMNetherCodeId}, expectedAfter={command.CodeId}, actualAfter={controller._afterMNetherCodeId}); refusing click.");
+            return false;
+        }
+
+        return TryInvokeAppButton(ResolveConfirmButton(popup), "CodeReplacePopup.Confirm");
     }
 
     private static bool BuyShopItem(AbyssNavCommand command)
@@ -519,6 +795,16 @@ public static class AbyssActionExecutor
 
     private static bool DismissInfoPopup()
     {
+        if (AbyssNavHooks.TryGetActiveCodeReplaceComplete(out _, out AbyssCodeReplaceCompletePopup replaceComplete))
+        {
+            return TryDismissPopup(replaceComplete, "AbyssCodeReplaceCompletePopup");
+        }
+
+        if (AbyssNavHooks.TryGetActiveCodeLevelUp(out _, out AbyssCodeLevelUpPopup levelUp))
+        {
+            return TryDismissPopup(levelUp, "AbyssCodeLevelUpPopup");
+        }
+
         if (AbyssNavHooks.TryGetActiveCodeReceived(out _, out AbyssCodeReceivedPopup codeReceived))
         {
             return TryDismissPopup(codeReceived, "AbyssCodeReceivedPopup");
@@ -682,6 +968,18 @@ public static class AbyssActionExecutor
         return child != null ? child.GetComponent<AppButton>() : null;
     }
 
+    private static bool IsCodeSelectTouchGuardActive(AbyssCodeSelectPopup popup)
+    {
+        try
+        {
+            return popup._touchGuardRoot != null && popup._touchGuardRoot.activeInHierarchy;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
     private static bool IsButtonClickable(AppButton? button)
     {
         try
@@ -690,7 +988,9 @@ public static class AbyssActionExecutor
                    button.Pointer != IntPtr.Zero &&
                    button.gameObject != null &&
                    button.gameObject.activeInHierarchy &&
-                   button.interactable;
+                   button.interactable &&
+                   button.IsInteractable() &&
+                   (!button.HasRaycastReceiver || button.RaycastActiveSelf);
         }
         catch
         {
