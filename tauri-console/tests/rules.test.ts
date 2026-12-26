@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createRuleSaver, ruleKey, type RuleSaveMeta } from "../src/autosave";
-import { buildPreview, makeRule, parseId, ruleError, sortedItems } from "../src/model";
+import { buildPreview, filterLedgerItems, makeRule, parseId, ruleError, sortedItems } from "../src/model";
 import type { LedgerItem, Mode, Rule } from "../src/model";
 
 describe("SL rules", () => {
@@ -39,6 +39,16 @@ describe("SL rules", () => {
     expect(sortedItems(items, "rarity")[0].rarity).toBe(2);
     expect(sortedItems(items, "totalAmount")[0].rarity).toBe(1);
     expect(items[0].rarity).toBe(1);
+  });
+  it("filters ledger items to equipment bags only without mutating input", () => {
+    const items = [
+      { key: "bag:1", kind: "bag", rarity: 4, totalAmount: 2 },
+      { key: "item:1", kind: "item", rarity: 3, totalAmount: 5 },
+      { key: "bag:2", kind: "bag", rarity: 3, totalAmount: 1 },
+    ] as LedgerItem[];
+    expect(filterLedgerItems(items, false)).toHaveLength(3);
+    expect(filterLedgerItems(items, true).map((i) => i.key)).toEqual(["bag:1", "bag:2"]);
+    expect(items).toHaveLength(3);
   });
 });
 

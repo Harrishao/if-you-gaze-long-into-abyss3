@@ -176,11 +176,8 @@ export function api(port: number) {
     navPause: () => request<AbyssNavStatus>(port, "abyss-nav/pause", "POST"),
     navMap: (mode?: Mode, signal?: AbortSignal) =>
       get<ApiMapSnapshot>("abyss-nav/map" + (mode ? "?mode=" + encodeURIComponent(mode) : ""), signal),
-    codeCatalog: (exportToDisk?: boolean, signal?: AbortSignal) =>
-      get<CodeCatalogSnapshot>(
-        "abyss-nav/codes/catalog" + (exportToDisk ? "?export=true" : ""),
-        signal,
-      ),
+    codeCatalog: (signal?: AbortSignal) =>
+      get<CodeCatalogSnapshot>("abyss-nav/codes/catalog", signal),
     codePolicy: (signal?: AbortSignal) => get<CodePolicyDocument>("abyss-nav/codes/policy", signal),
     saveCodePolicy: (doc: CodePolicyDocument) =>
       request<CodePolicyWriteResponse>(port, "abyss-nav/codes/policy", "PUT", doc),

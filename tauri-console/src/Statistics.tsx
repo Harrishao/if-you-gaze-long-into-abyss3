@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowLeft, ChartColumn, ChevronRight, List, Search } from "lucide-react";
 import {
+  filterLedgerItems,
   modes,
   qualityKeys,
   qualityNames,
@@ -69,7 +70,9 @@ export function Statistics({ plugin }: { plugin: Plugin }) {
   const [scope, setScope] = useState<Bucket>("nether1");
   const [items, setItems] = useState(false);
   const [sort, setSort] = useState<Order>("rarity");
+  const [equipmentOnly, setEquipmentOnly] = useState(false);
   const data = plugin.stats.data?.[scope];
+  const listed = sortedItems(filterLedgerItems(data?.items ?? [], equipmentOnly), sort);
   return (
     <section className="ac-sheet ac-stats">
       <div className="ac-line ac-stats-head">
@@ -112,11 +115,19 @@ export function Statistics({ plugin }: { plugin: Plugin }) {
                 </option>
               ))}
             </select>
+            <label className="ac-check" title="仅显示装备袋掉落">
+              <input
+                type="checkbox"
+                checked={equipmentOnly}
+                onChange={(e) => setEquipmentOnly(e.target.checked)}
+              />
+              <span>仅装备</span>
+            </label>
             <span className="ac-space" />
             总件数
           </div>
           <div className="ac-items">
-            {sortedItems(data?.items ?? [], sort).map((item) => (
+            {listed.map((item) => (
               <div
                 className="ac-line ac-itemrow"
                 key={item.key}
@@ -137,7 +148,7 @@ export function Statistics({ plugin }: { plugin: Plugin }) {
                 <span>{item.totalAmount}</span>
               </div>
             ))}
-            {!data?.items.length && <small>暂无掉落</small>}
+            {!listed.length && <small>{data?.items.length ? "暂无符合条件的掉落" : "暂无掉落"}</small>}
           </div>
         </div>
       ) : (

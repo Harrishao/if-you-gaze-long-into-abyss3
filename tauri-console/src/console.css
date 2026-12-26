@@ -639,6 +639,43 @@
     padding: 6px;
     border-radius: var(--small);
   }
+  & .ac-window:not([data-theme="game"]) .ac-addline button:not(.ac-square) {
+    background: var(--field);
+    border: 1px solid var(--edge2);
+    padding: 4px 9px;
+    min-height: 28px;
+  }
+  & .ac-window:not([data-theme="game"]) .ac-addline button:not(.ac-square):enabled:hover {
+    background: var(--over);
+    border-color: var(--key);
+  }
+  & .ac-window .ac-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--soft);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  & .ac-window .ac-check:has(input:checked) {
+    color: var(--ink);
+  }
+  & .ac-window .ac-check:has(input:disabled) {
+    cursor: default;
+    opacity: 0.6;
+  }
+  & .ac-window .ac-check input[type="checkbox"] {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    cursor: inherit;
+    accent-color: var(--key);
+  }
   & .ac-edit .ac-bottom {
     min-height: 30px;
     flex-wrap: wrap;
@@ -933,11 +970,11 @@
     }
   }
   @media (pointer: coarse) {
-    & .ac-window :is(button, select, input),
+    & .ac-window :is(button, select, input:not([type="checkbox"])),
     & .ac-edit .ac-bottom {
       min-height: 44px;
     }
-    & .ac-window :is(select, input) {
+    & .ac-window :is(select, input:not([type="checkbox"])) {
       font-size: 16px;
     }
     & .ac-window .ac-square {
@@ -1189,6 +1226,9 @@
   }
   & .ac-ledger .ac-colnames {
     margin-bottom: 5px;
+    flex-wrap: wrap;
+    gap: 6px;
+    white-space: nowrap;
   }
   & .ac-itemrow {
     padding-right: 5px;

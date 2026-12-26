@@ -10,6 +10,7 @@ using Project.Ingame.Exploration;
 using Project.Master;
 using Project.Nether;
 using Project.Nether.FloorSelection;
+using DisasterService = Project.Ingame.Disaster.DisasterService;
 using DisasterStageDetailData = Project.Ingame.Disaster.StageDetailData;
 using ExplorationStageDetailData = Project.Ingame.Exploration.StageDetailData;
 
@@ -151,9 +152,12 @@ public static class BattleLootCaptureHooks
             Plugin.Log.LogError("[LootCapture] Failed to locate Exploration.StageDetailData.Terminate().");
         }
 
+        // Do NOT patch Disaster.StageDetailData.OnTerminate(): it is an empty stub ICF-folded
+        // with ~39,978 unrelated methods in IL2CPP and causes an immediate AccessViolationException.
+        // DisasterService.OnTerminate() has a real body (unique RVA) and exposes StageDetailData.
         MethodInfo? disasterTerminate = AccessTools.Method(
-            typeof(DisasterStageDetailData),
-            nameof(DisasterStageDetailData.OnTerminate),
+            typeof(DisasterService),
+            nameof(DisasterService.OnTerminate),
             Type.EmptyTypes);
 
         if (disasterTerminate != null)
@@ -165,7 +169,7 @@ public static class BattleLootCaptureHooks
         }
         else
         {
-            Plugin.Log.LogError("[LootCapture] Failed to locate Disaster.StageDetailData.OnTerminate().");
+            Plugin.Log.LogError("[LootCapture] Failed to locate DisasterService.OnTerminate().");
         }
 
         _installed = true;
@@ -189,18 +193,19 @@ public static class BattleLootCaptureHooks
         }
     }
 
-    private static void DisasterTerminatePrefix(DisasterStageDetailData __instance)
+    private static void DisasterTerminatePrefix(DisasterService __instance)
     {
         try
         {
-            if (__instance != null)
+            DisasterStageDetailData? stageData = __instance?.StageDetailData;
+            if (stageData != null && stageData.Pointer != IntPtr.Zero)
             {
-                GeneralSlRuntimeHost.OnDisasterStageTerminated(__instance.Pointer.ToInt64());
+                GeneralSlRuntimeHost.OnDisasterStageTerminated(stageData.Pointer.ToInt64());
             }
         }
         catch (Exception ex)
         {
-            Plugin.Log.LogWarning($"[LootCapture] Disaster.OnTerminate hook error: {ex.Message}");
+            Plugin.Log.LogWarning($"[LootCapture] DisasterService.OnTerminate hook error: {ex.Message}");
         }
     }
 

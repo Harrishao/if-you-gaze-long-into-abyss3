@@ -41,7 +41,52 @@ const fixtures: Record<string, unknown> = {
     ],
   },
   "abyss-sl/rules": { nether1: [{ ...makeRule(), id: "r1", name: "透镜" }], nether2: [] },
-  "loot/stats": {},
+  "loot/stats": {
+    nether1: {
+      totalBattles: 2,
+      totalDropAmount: 3,
+      highestBagRarityBattles: { none: 0, r: 0, sr: 0, ssr: 1, le: 1, unique: 0 },
+      appraisalLensBattles: 1,
+      items: [
+        {
+          key: "bag:1",
+          kind: "bag",
+          rarity: 4,
+          contentId: 210301,
+          equipmentType: 1010,
+          displayName: "LE 单手剑袋",
+          totalAmount: 1,
+          updateSeq: 1,
+          battleAppearCount: 1,
+        },
+        {
+          key: "item:1",
+          kind: "item",
+          rarity: 3,
+          contentId: 110001,
+          equipmentType: null,
+          displayName: "SSR 鉴定透镜",
+          totalAmount: 2,
+          updateSeq: 2,
+          battleAppearCount: 1,
+        },
+      ],
+    },
+    nether2: {
+      totalBattles: 0,
+      totalDropAmount: 0,
+      highestBagRarityBattles: { none: 0, r: 0, sr: 0, ssr: 0, le: 0, unique: 0 },
+      appraisalLensBattles: 0,
+      items: [],
+    },
+    combined: {
+      totalBattles: 2,
+      totalDropAmount: 3,
+      highestBagRarityBattles: { none: 0, r: 0, sr: 0, ssr: 1, le: 1, unique: 0 },
+      appraisalLensBattles: 1,
+      items: [],
+    },
+  },
   "catalog/resolve-item": { name: "鉴定透镜" },
 };
 
@@ -101,7 +146,7 @@ for (const width of [630, 960]) {
       await expect.poll(() => writes.some((w) => w.method === "POST" && w.path === "abyss-sl/rules/nether1")).toBe(true);
       await expect(page.getByLabel("规则名称")).toHaveValue("新建规则");
       await expect(page.getByText("规则集试算")).toHaveCount(0);
-      await page.getByLabel("战斗范围").selectOption("strong");
+      await page.getByLabel("仅强敌").check();
       await expect
         .poll(() =>
           writes.some(
@@ -131,7 +176,7 @@ for (const width of [630, 960]) {
       await expect(first).toHaveAttribute("aria-pressed", "true");
       await enter(page, "SL 规则");
       await expect(page.getByLabel("规则名称")).toHaveValue("自动保存规则");
-      await expect(page.getByLabel("战斗范围")).toHaveValue("strong");
+      await expect(page.getByLabel("仅强敌")).toBeChecked();
     },
   );
 }
@@ -171,25 +216,41 @@ test("game controls drag once, keep the editor open on picker Escape and follow 
   await sl.press("Space");
   await expect(sl).toBeChecked();
   expect(patches).toEqual([{ enabled: false }, { enabled: true }]);
+  await page.getByRole("button", { name: "掉落物列表" }).click();
+  await expect(page.locator(".ac-itemrow")).toHaveCount(2);
+  await page.getByLabel("仅装备").check();
+  await expect(page.locator(".ac-itemrow")).toHaveCount(1);
+  await expect(page.locator(".ac-itemrow")).toContainText("单手剑袋");
+  await page.getByLabel("仅装备").uncheck();
+  await expect(page.locator(".ac-itemrow")).toHaveCount(2);
   await enter(page, "SL 规则");
   await page.getByRole("button", { name: "展开", exact: true }).click();
   const back = page.getByRole("button", { name: "返回", exact: true });
-  const scope = page.getByLabel("战斗范围");
+  const op = page.getByLabel("条件组关系");
   await expect(back).toHaveText("");
-  await expect(scope).toHaveCSS("appearance", "base-select");
-  await scope.click();
-  const selected = page.getByRole("option", { name: "全部战斗", selected: true });
+  await expect(op).toHaveCSS("appearance", "base-select");
+  await op.click();
+  const selected = page.getByRole("option", { name: "满足任一", selected: true });
   await expect(selected).toBeVisible();
   await expect(selected).toHaveCSS("background-image", /linear-gradient/);
   await page.keyboard.press("Escape");
-  await expect(scope).toBeVisible();
+  await expect(op).toBeVisible();
   await expect(page.locator("select:open")).toHaveCount(0);
+  await page.getByRole("button", { name: "添加" }).click();
   await page.getByRole("button", { name: "窗口主题" }).click();
   for (const theme of ["亮色", "暗色", "跟随系统", "游戏 UI"]) {
     await page.getByRole("button", { name: theme, exact: true }).click();
     await expect(back).toHaveText(theme === "游戏 UI" ? "" : "返回");
-    await expect(scope).toHaveCSS("appearance", theme === "游戏 UI" ? "base-select" : "auto");
+    await expect(op).toHaveCSS("appearance", theme === "游戏 UI" ? "base-select" : "auto");
     await expect(page.getByText("规则集试算")).toHaveCount(0);
+    if (theme === "亮色" || theme === "暗色") {
+      for (const label of ["装备袋", "物品", "条件组", "排除物品"]) {
+        await expect(page.locator(".ac-addline").getByRole("button", { name: label, exact: true })).toHaveCSS(
+          "border-top-width",
+          "1px",
+        );
+      }
+    }
   }
 });
 

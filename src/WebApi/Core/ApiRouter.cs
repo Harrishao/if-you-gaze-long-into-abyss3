@@ -699,15 +699,7 @@ public sealed class ApiRouter
                 return MethodNotAllowed(method, path);
             }
 
-            bool exportToDisk = false;
-            if (query.TryGetValue("export", out string? exportRaw) && !string.IsNullOrWhiteSpace(exportRaw))
-            {
-                string trimmed = exportRaw.Trim();
-                exportToDisk = string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase) ||
-                               string.Equals(trimmed, "1", StringComparison.Ordinal);
-            }
-
-            return Ok(_backend.GetAbyssCodeCatalog(exportToDisk));
+            return Ok(_backend.GetAbyssCodeCatalog(exportToDisk: false));
         }
 
         // /api/v1/abyss-nav/codes/policy...

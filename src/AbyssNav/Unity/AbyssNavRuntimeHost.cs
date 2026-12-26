@@ -46,7 +46,8 @@ public static class AbyssNavRuntimeHost
 
     private const float CodeCatalogProbeIntervalSeconds = 2.0f;
     private const float CodeCatalogAbilityWaitTimeoutSeconds = 10.0f;
-    private static bool _codeCatalogAutoExported;
+    private static bool _codeCatalogWarmedBasic;
+    private static bool _codeCatalogWarmedWithAbilities;
     private static float _lastCodeCatalogProbeTime = -999f;
     private static float _masterReadySinceTime = -1f;
 
@@ -97,8 +98,6 @@ public static class AbyssNavRuntimeHost
             Plugin.Log.LogWarning(warnings[i]);
         }
 
-        TryLoadCachedCatalogFromDisk(out _, out _);
-
         if (shouldInstall)
         {
             AbyssNavHooks.Install();
@@ -122,7 +121,7 @@ public static class AbyssNavRuntimeHost
 
         try
         {
-            TryAutoExportCodeCatalog();
+            TryWarmCodeCatalogCache();
 
             bool inNetherMap = AbyssStateAndMapReader.IsInNetherMapScene(out NetherType? activeMapType);
             NetherType activeType = activeMapType ?? AbyssStateAndMapReader.DetectPreferredNetherType();
@@ -344,20 +343,6 @@ public static class AbyssNavRuntimeHost
             UpdateCachedCatalog(snapshot);
         }
 
-        if (exportToDisk && snapshot.Available && !string.IsNullOrWhiteSpace(_dataDir))
-        {
-            try
-            {
-                AbyssCodeCatalogReader.ExportToFiles(snapshot, _dataDir);
-                Plugin.Log.LogInfo(
-                    $"[AbyssNav] Exported abyss code catalog: codes={snapshot.TotalCodes}, resolved={snapshot.AbilityResolvedCount}, categorySkills={snapshot.CategorySkills.Count} -> {snapshot.ExportedMarkdownPath}");
-            }
-            catch (Exception ex)
-            {
-                Plugin.Log.LogWarning($"[AbyssNav] Failed to export abyss code catalog: {ex.Message}");
-            }
-        }
-
         return snapshot;
     }
 
@@ -567,18 +552,15 @@ public static class AbyssNavRuntimeHost
             catalogIndex = _cachedCatalogIndex;
         }
 
-        if (catalogIndex == null)
+        if (catalogIndex == null &&
+            Thread.CurrentThread.ManagedThreadId == _mainThreadId &&
+            AbyssCodeCatalogReader.IsMasterReady(out _))
         {
-            if (!TryLoadCachedCatalogFromDisk(out cachedSnapshot, out catalogIndex) &&
-                Thread.CurrentThread.ManagedThreadId == _mainThreadId &&
-                AbyssCodeCatalogReader.IsMasterReady(out _))
+            AbyssCodeCatalogSnapshot fresh = GetCodeCatalogSnapshot(exportToDisk: false);
+            if (fresh.Available)
             {
-                AbyssCodeCatalogSnapshot fresh = GetCodeCatalogSnapshot(exportToDisk: false);
-                if (fresh.Available)
-                {
-                    cachedSnapshot = fresh;
-                    catalogIndex = GetCachedCatalogIndex();
-                }
+                cachedSnapshot = fresh;
+                catalogIndex = GetCachedCatalogIndex();
             }
         }
 
@@ -721,9 +703,9 @@ public static class AbyssNavRuntimeHost
         return AbyssCodeScoringEngine.Evaluate(snapshot, profile, catalogIndex);
     }
 
-    private static void TryAutoExportCodeCatalog()
+    private static void TryWarmCodeCatalogCache()
     {
-        if (_codeCatalogAutoExported || string.IsNullOrWhiteSpace(_dataDir))
+        if (_codeCatalogWarmedWithAbilities)
         {
             return;
         }
@@ -745,7 +727,8 @@ public static class AbyssNavRuntimeHost
             _masterReadySinceTime = now;
         }
 
-        if (!abilityStoreReady && now - _masterReadySinceTime < CodeCatalogAbilityWaitTimeoutSeconds)
+        if (!abilityStoreReady &&
+            (_codeCatalogWarmedBasic || now - _masterReadySinceTime < CodeCatalogAbilityWaitTimeoutSeconds))
         {
             return;
         }
@@ -759,14 +742,15 @@ public static class AbyssNavRuntimeHost
             }
 
             UpdateCachedCatalog(snapshot);
-            AbyssCodeCatalogReader.ExportToFiles(snapshot, _dataDir);
-            _codeCatalogAutoExported = true;
-            Plugin.Log.LogInfo(
-                $"[AbyssNav] Exported abyss code catalog: codes={snapshot.TotalCodes}, resolved={snapshot.AbilityResolvedCount}, categorySkills={snapshot.CategorySkills.Count}, abilityStoreReady={snapshot.AbilityStoreReady} -> {snapshot.ExportedMarkdownPath}");
+            _codeCatalogWarmedBasic = true;
+            if (snapshot.AbilityStoreReady)
+            {
+                _codeCatalogWarmedWithAbilities = true;
+            }
         }
         catch (Exception ex)
         {
-            Plugin.Log.LogWarning($"[AbyssNav] Auto-export abyss code catalog failed: {ex.Message}");
+            Plugin.Log.LogWarning($"[AbyssNav] Warm abyss code catalog cache failed: {ex.Message}");
         }
     }
 
@@ -940,61 +924,6 @@ public static class AbyssNavRuntimeHost
         {
             _cachedCatalogSnapshot = snapshot;
             _cachedCatalogIndex = index;
-        }
-    }
-
-    private static bool TryLoadCachedCatalogFromDisk(
-        out AbyssCodeCatalogSnapshot? snapshot,
-        out AbyssCodeCatalogIndex? index)
-    {
-        snapshot = null;
-        index = null;
-
-        string dataDir;
-        lock (StateLock)
-        {
-            dataDir = _dataDir;
-        }
-
-        if (string.IsNullOrWhiteSpace(dataDir))
-        {
-            return false;
-        }
-
-        string path = Path.Combine(dataDir, AbyssCodeCatalogReader.JsonFileName);
-        if (!File.Exists(path))
-        {
-            return false;
-        }
-
-        try
-        {
-            string json = File.ReadAllText(path);
-            AbyssCodeCatalogSnapshot? parsed = JsonSerializer.Deserialize<AbyssCodeCatalogSnapshot>(
-                json,
-                AbyssCodeJsonOptions.Indented);
-            if (parsed == null || !parsed.Available)
-            {
-                return false;
-            }
-
-            AbyssCodeCatalogIndex builtIndex = AbyssCodeCatalogIndex.FromSnapshot(parsed);
-            lock (StateLock)
-            {
-                _cachedCatalogSnapshot = parsed;
-                _cachedCatalogIndex = builtIndex;
-            }
-
-            snapshot = parsed;
-            index = builtIndex;
-            Plugin.Log.LogInfo(
-                $"[AbyssNav] Loaded cached abyss code catalog from '{path}': codes={parsed.TotalCodes}.");
-            return true;
-        }
-        catch (Exception ex) when (ex is JsonException or NotSupportedException or IOException or UnauthorizedAccessException)
-        {
-            Plugin.Log.LogWarning($"[AbyssNav] Failed to load cached abyss code catalog from '{path}': {ex.Message}");
-            return false;
         }
     }
 

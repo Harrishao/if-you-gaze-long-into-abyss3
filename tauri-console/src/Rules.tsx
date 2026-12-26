@@ -11,7 +11,6 @@ import {
   type Mode,
   type Rule,
   type Rules,
-  type Scope,
 } from "./model";
 import { message, useRuleMutation, type Plugin } from "./plugin";
 import { Toggle } from "./ui";
@@ -74,7 +73,6 @@ function Edit({
       onBlur={() => flush()}
     />
   );
-  const scopes = plugin.catalog.data?.battleScopes ?? [];
   return (
     <fieldset className="ac-edit" disabled={deleting}>
       <div className="ac-line ac-scope">
@@ -91,25 +89,21 @@ function Edit({
         <label>
           楼层 {floor("floorMin")} 至 {floor("floorMax")}
         </label>
-        <label>
-          战斗
-          <select
-            value={scope.battleScope}
-            aria-label="战斗范围"
-            title="强敌包含 MiniBoss、Boss 和事件"
+        <label className="ac-check" title="仅对强敌生效（包含 MiniBoss、Boss 和事件）">
+          <input
+            type="checkbox"
+            checked={scope.battleScope === "strong"}
             onChange={(e) =>
-              change({ ...rule, scope: { ...scope, battleScope: e.target.value as Scope } }, true)
+              change(
+                { ...rule, scope: { ...scope, battleScope: e.target.checked ? "strong" : "any" } },
+                true,
+              )
             }
-          >
-            {!scopes.some((c) => c.value === scope.battleScope) && (
-              <option value={scope.battleScope}>{scopeNames[scope.battleScope]}</option>
-            )}
-            {scopes.map((c) => (
-              <option key={c.value} value={c.value} title={c.label}>
-                {scopeNames[c.value]}
-              </option>
-            ))}
-          </select>
+          />
+          <span>仅强敌</span>
+          {scope.battleScope !== "any" && scope.battleScope !== "strong" && (
+            <small>（当前：{scopeNames[scope.battleScope]}）</small>
+          )}
         </label>
         {rule.id && (
           <button

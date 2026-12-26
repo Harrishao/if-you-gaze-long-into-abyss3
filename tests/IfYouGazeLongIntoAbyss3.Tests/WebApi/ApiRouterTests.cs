@@ -549,7 +549,7 @@ public class ApiRouterTests : IDisposable
     }
 
     [Fact]
-    public void AbyssCodeCatalog_SupportsOptionalExportFlagAndRejectsNonGet()
+    public void AbyssCodeCatalog_IgnoresExportFlagAndRejectsNonGet()
     {
         ApiResponse defaultResp = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/catalog", EmptyQuery(), ""));
         Assert.Equal(200, defaultResp.StatusCode);
@@ -562,13 +562,13 @@ public class ApiRouterTests : IDisposable
         qTrue["export"] = "true";
         ApiResponse exportTrueResp = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/catalog", qTrue, ""));
         Assert.Equal(200, exportTrueResp.StatusCode);
-        Assert.True(_backend.LastCatalogExportToDisk);
+        Assert.False(_backend.LastCatalogExportToDisk);
 
         var qOne = EmptyQuery();
         qOne["export"] = "1";
         ApiResponse exportOneResp = _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/catalog", qOne, ""));
         Assert.Equal(200, exportOneResp.StatusCode);
-        Assert.True(_backend.LastCatalogExportToDisk);
+        Assert.False(_backend.LastCatalogExportToDisk);
 
         var qFalse = EmptyQuery();
         qFalse["export"] = "false";

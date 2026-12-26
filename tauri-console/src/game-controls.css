@@ -3,11 +3,38 @@
   --button-ink: #313859;
   --button-font: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", sans-serif;
 
-  & .ac-edit input {
+  & .ac-edit input:not([type="checkbox"]) {
     color-scheme: light;
     background: #c1cbd6;
     color: #303033;
     &::placeholder { color: #4a5060; opacity: 1 }
+  }
+  & .ac-check input[type="checkbox"] {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    padding: 0;
+    position: relative;
+    background: #58515f;
+    border: none;
+    border-radius: 0;
+    box-shadow: inset 0 0 0 1px #333559, inset 0 0 0 2px #4a4561, inset 0 0 0 3px #8888a3;
+    &:checked {
+      background: #2189cf;
+      box-shadow: inset 0 0 0 1px #4ab4dc, inset 0 0 0 2px #51cdfc, inset 0 0 0 3px #309ee1;
+    }
+    &:checked::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: white;
+      clip-path: polygon(12% 44%, 17% 31%, 21% 30%, 42% 51%, 79% 15%, 85% 22%, 84% 31%, 43% 79%, 37% 76%);
+    }
+    @media (forced-colors: active) {
+      & { appearance: auto }
+      &:checked::after { display: none }
+    }
   }
   & .ac-chart .ac-graphhead {
     background: #48215b;
@@ -285,7 +312,6 @@
   }
   & .ac-stats select { height: 31px; font-size: 12px }
   & .ac-atom .ac-quality { min-width: 105px }
-  & .ac-scope select { min-width: 106px }
   @supports (appearance: base-select) {
     & select, & select::picker(select) { appearance: base-select }
     & select {

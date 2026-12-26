@@ -159,7 +159,6 @@ it("wires all 13 abyss-nav code policy, catalog, preset, resume, and preview end
     .mockResolvedValueOnce(
       new Response('{"available":true,"codes":[{"id":9223372036854775807}]}', { status: 200 }),
     )
-    .mockResolvedValueOnce(respond({ available: true, codes: [] }))
     .mockResolvedValueOnce(respond(sampleDoc))
     .mockResolvedValueOnce(respond({ document: sampleDoc, warnings: [] }))
     .mockResolvedValueOnce(respond(sampleProfile))
@@ -190,8 +189,7 @@ it("wires all 13 abyss-nav code policy, catalog, preset, resume, and preview end
   vi.stubGlobal("fetch", call);
   const client = api(4396);
 
-  const catalog = await client.codeCatalog(true);
-  await client.codeCatalog();
+  const catalog = await client.codeCatalog();
   await client.codePolicy();
   const savedDoc = await client.saveCodePolicy(sampleDoc);
   await client.codePolicyProfile("nether1");
@@ -217,7 +215,6 @@ it("wires all 13 abyss-nav code policy, catalog, preset, resume, and preview end
 
   const base = "http://127.0.0.1:4396/api/v1/abyss-nav/codes";
   expect(call.mock.calls.map((c) => [c[1]?.method ?? "GET", c[0]])).toEqual([
-    ["GET", `${base}/catalog?export=true`],
     ["GET", `${base}/catalog`],
     ["GET", `${base}/policy`],
     ["PUT", `${base}/policy`],
@@ -233,13 +230,13 @@ it("wires all 13 abyss-nav code policy, catalog, preset, resume, and preview end
     ["POST", `${base}/evaluate-preview`],
   ]);
 
-  expect(call.mock.calls[3][1].body).toContain('"pinIds":[30024,9223372036854775807]');
-  expect(call.mock.calls[6][1].body).toBe('{"targetMode":"nether2","clearLists":true}');
-  expect(call.mock.calls[11][1].body).toBe('{"targetMode":"nether2","clearLists":true}');
-  expect(call.mock.calls[13][1].body).toContain('"codeIds":[10001,9223372036854775807]');
-  expect(call.mock.calls[13][1].body).toContain('"canReroll":true');
-  expect(call.mock.calls[13][1].body).toContain('"remainingReroll":1');
-  expect(call.mock.calls[13][1].body).toContain('"canDecline":false');
+  expect(call.mock.calls[2][1].body).toContain('"pinIds":[30024,9223372036854775807]');
+  expect(call.mock.calls[5][1].body).toBe('{"targetMode":"nether2","clearLists":true}');
+  expect(call.mock.calls[10][1].body).toBe('{"targetMode":"nether2","clearLists":true}');
+  expect(call.mock.calls[12][1].body).toContain('"codeIds":[10001,9223372036854775807]');
+  expect(call.mock.calls[12][1].body).toContain('"canReroll":true');
+  expect(call.mock.calls[12][1].body).toContain('"remainingReroll":1');
+  expect(call.mock.calls[12][1].body).toContain('"canDecline":false');
 });
 
 it("sends codePickerObserveOnly in navSettings patch", async () => {

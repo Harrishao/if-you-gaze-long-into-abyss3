@@ -485,6 +485,10 @@ export function buildPreview(saved: Rule[], edited: Rule) {
   return edited.id ? saved.map((r) => (r.id === edited.id ? edited : r)) : [...saved, edited];
 }
 export type Order = "rarity" | "totalAmount" | "updateSeq" | "displayName" | "contentId";
+export function filterLedgerItems(items: LedgerItem[], equipmentOnly: boolean): LedgerItem[] {
+  return equipmentOnly ? items.filter((item) => item.kind === "bag") : items;
+}
+
 export function sortedItems(items: LedgerItem[], by: Order) {
   return [...items].sort((a, b) => {
     if (by === "displayName") return a.displayName.localeCompare(b.displayName, "zh");

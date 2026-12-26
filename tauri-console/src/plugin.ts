@@ -84,7 +84,7 @@ export function usePlugin(inAbyss: boolean, showCodePolicy: boolean, inGeneralSl
   const codeCatalog = useQuery({
     queryKey: [port, "codeCatalog"],
     enabled: online && showCodePolicy,
-    queryFn: ({ signal }) => client.codeCatalog(false, signal),
+    queryFn: ({ signal }) => client.codeCatalog(signal),
     staleTime: (q) => (q.state.data?.available ? Infinity : 0),
     refetchInterval: (q) =>
       q.state.status === "error" || !q.state.data?.available ? 5000 : false,
