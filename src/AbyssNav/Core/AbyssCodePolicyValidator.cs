@@ -230,6 +230,7 @@ public static class AbyssCodePolicyValidator
             return null;
         }
 
+        string normalizedModeKey = (modeKey ?? string.Empty).Trim();
         var validIds = new HashSet<long>();
         if (catalog.Codes != null)
         {
@@ -237,7 +238,9 @@ public static class AbyssCodePolicyValidator
             for (int i = 0; i < catalog.Codes.Count; i++)
             {
                 AbyssCodeEntryDto? entry = catalog.Codes[i];
-                if (entry != null && string.Equals(entry.ModeKey, modeKey, StringComparison.Ordinal))
+                if (entry != null &&
+                    entry.ModeKey != null &&
+                    string.Equals(entry.ModeKey.Trim(), normalizedModeKey, StringComparison.OrdinalIgnoreCase))
                 {
                     validIds.Add(entry.Id);
                 }

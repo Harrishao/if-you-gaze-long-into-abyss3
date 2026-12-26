@@ -355,6 +355,55 @@ public sealed class AbyssCodePolicyTests : IDisposable
         Assert.True(skipped.IsValid, string.Join("; ", skipped.Errors));
     }
 
+    [Fact]
+    public void Validator_CatalogOwnership_NormalizesEntryModeKeyCaseAndWhitespace()
+    {
+        var catalog = new AbyssCodeCatalogSnapshot
+        {
+            Available = true,
+            Codes = new List<AbyssCodeEntryDto>
+            {
+                new() { Id = 20001, ModeKey = "  Nether1 ", Category = 1 },
+                new() { Id = 40024, ModeKey = "NETHER1", Category = 4 },
+                new() { Id = 120001, ModeKey = "  Nether2\t", Category = 1 }
+            }
+        };
+
+        AbyssCodePolicyProfile p = AbyssCodePolicyDocument.CreateDefaultProfile(AbyssMode.Nether1);
+        p.PinIds = new List<long> { 20001 };
+        p.BanIds = new List<long> { 40024 };
+
+        AbyssCodePolicyValidationResult valid = AbyssCodePolicyValidator.ValidateProfile("nether1", p, catalog);
+        Assert.True(valid.IsValid, string.Join("; ", valid.Errors));
+
+        // Cross-mode entry with mixed case / whitespace is still rejected for nether1.
+        p.PinIds.Add(120001);
+        AbyssCodePolicyValidationResult invalid = AbyssCodePolicyValidator.ValidateProfile("nether1", p, catalog);
+        Assert.False(invalid.IsValid);
+        Assert.Contains(invalid.Errors, e => e.Contains("120001"));
+
+        // Store ApplyPresetToMode shares BuildValidModeCodeIds and keeps/filters using the same normalization.
+        var store = new AbyssCodePolicyStore(TempFile("norm-catalog.json"));
+        AbyssCodePolicyProfile n2 = store.GetSnapshot().GetProfile(AbyssMode.Nether2);
+        n2.PinIds = new List<long> { 120001, 20001 };
+        Assert.True(store.UpdateProfile(AbyssMode.Nether2, n2, catalog: null, out _, out _));
+
+        Assert.True(
+            store.ApplyPresetToMode(
+                AbyssCodePolicyDocument.DefaultPresetId,
+                AbyssMode.Nether2,
+                catalog,
+                clearLists: false,
+                out AbyssCodePolicyProfile? appliedN2,
+                out List<string> applyErrors,
+                out List<string> applyWarnings,
+                out bool notFound),
+            string.Join("; ", applyErrors));
+        Assert.False(notFound);
+        Assert.Equal(new[] { 120001L }, appliedN2!.PinIds);
+        Assert.NotEmpty(applyWarnings);
+    }
+
     [Theory]
     [InlineData(new[] { 1.0, 2.0, 3.0 })]
     [InlineData(new[] { 1.0, 2.0, 3.0, 4.0, 5.0 })]
