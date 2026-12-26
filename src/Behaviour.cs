@@ -8,6 +8,7 @@ using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Unity;
+using IfYouGazeLongIntoAbyss3.UI;
 using IfYouGazeLongIntoAbyss3.WebApi.Core;
 using IfYouGazeLongIntoAbyss3.WebApi.Unity;
 using Il2CppInterop.Runtime.Attributes;
@@ -24,6 +25,10 @@ public class Behaviour : MonoBehaviour
 
     private bool _isPanelVisible = true;
     private bool _isPanelCollapsed;
+    private float _panelX = 15f;
+    private float _panelY = 15f;
+    private readonly ControlPanelDrag _panelDrag = new();
+    private readonly ImGuiRaycastBlocker _uiBlocker = new();
     private float _toastTimer;
     private string _toastText = string.Empty;
     private bool _toastStatus;
@@ -70,8 +75,24 @@ public class Behaviour : MonoBehaviour
         LootRuntimeHost.Shutdown();
     }
 
+    private void OnDisable()
+    {
+        _panelDrag.Cancel();
+        _uiBlocker.Dispose();
+    }
+
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        if (!hasFocus)
+        {
+            _panelDrag.Cancel();
+        }
+    }
+
     private void OnDestroy()
     {
+        _panelDrag.Cancel();
+        _uiBlocker.Dispose();
         if (_instance == this)
         {
             _instance = null;
@@ -128,15 +149,32 @@ public class Behaviour : MonoBehaviour
             _toastTimer -= unscaledDt;
         }
 
-        if (PluginConfig.EnableDebugDumpHotkey.Value && Input.GetKeyDown(PluginConfig.DumpUiKey.Value))
-        {
-            var (success, toastMessage) = UiHoverDumper.CaptureAndDump();
-            ShowToast(toastMessage, success);
-        }
-
         if (Input.GetKeyDown(PluginConfig.TogglePanelKey.Value))
         {
             _isPanelVisible = !_isPanelVisible;
+            _panelDrag.Cancel();
+        }
+
+        if (_panelDrag.IsDragging && !Input.GetMouseButton(0))
+        {
+            _panelDrag.Cancel();
+        }
+
+        // Run even while no automation is active or Update returns early.
+        SyncPanelBlocker();
+
+        if (PluginConfig.EnableDebugDumpHotkey.Value && Input.GetKeyDown(PluginConfig.DumpUiKey.Value))
+        {
+            _uiBlocker.SetSuppressed(true);
+            try
+            {
+                var (success, toastMessage) = UiHoverDumper.CaptureAndDump();
+                ShowToast(toastMessage, success);
+            }
+            finally
+            {
+                _uiBlocker.SetSuppressed(false);
+            }
         }
 
         bool autoDismissEnabled = PluginConfig.EnableAutoDismissPopups.Value;
@@ -205,6 +243,9 @@ public class Behaviour : MonoBehaviour
             DrawControlPanel();
         }
 
+        // Apply changes from this IMGUI event (drag/collapse) without waiting for Update.
+        SyncPanelBlocker();
+
         if (_toastTimer > 0f)
         {
             DrawToast();
@@ -212,62 +253,96 @@ public class Behaviour : MonoBehaviour
     }
 
     [HideFromIl2Cpp]
+    private ControlPanelRect GetCurrentPanelRect() => ControlPanelLayout.ComputePanelRect(
+        _panelX, _panelY, Screen.width, Screen.height,
+        _isPanelCollapsed, _coordinator.SummaryNotes.Count > 0);
+
+    [HideFromIl2Cpp]
+    private void SyncPanelBlocker() => _uiBlocker.Sync(_isPanelVisible, GetCurrentPanelRect());
+
+    [HideFromIl2Cpp]
+    private ControlPanelRect HandleHeaderDrag(ControlPanelRect panel)
+    {
+        Event current = Event.current;
+        if (current == null)
+        {
+            return panel;
+        }
+
+        if (current.type == EventType.MouseDown && current.button == 0)
+        {
+            _panelDrag.Cancel();
+            if (_panelDrag.TryBegin(panel, current.mousePosition.x, current.mousePosition.y))
+            {
+                current.Use();
+            }
+        }
+        else if (current.type == EventType.MouseDrag && _panelDrag.TryMove(
+            current.mousePosition.x, current.mousePosition.y, Screen.width, Screen.height,
+            _isPanelCollapsed, _coordinator.SummaryNotes.Count > 0, out ControlPanelRect moved))
+        {
+            panel = moved;
+            current.Use();
+        }
+        else if (_panelDrag.IsDragging && (current.type == EventType.MouseUp || current.rawType == EventType.MouseUp))
+        {
+            _panelDrag.Cancel();
+            current.Use();
+        }
+
+        return panel;
+    }
+
+    [HideFromIl2Cpp]
     private void DrawControlPanel()
     {
         InitPanelStyles();
 
-        const float panelX = 16f;
-        const float panelY = 16f;
-        const float panelW = 304f;
-        const float pad = 12f;
-        const float innerW = panelW - pad * 2f;
-        const float headerHeight = 24f;
-        const float collapsedPanelH = 12f + headerHeight + 12f;
-        const float sectionTitleHeight = 16f;
-        const float toggleRowStep = 28f;
-        const float buttonHeight = 32f;
-        const float statusHeight = 82f;
-        const float slStatusHeight = 36f;
-        const float summaryHeight = 66f;
+        ControlPanelRect panel = HandleHeaderDrag(GetCurrentPanelRect());
+        _panelX = panel.X;
+        _panelY = panel.Y;
+        const float border = ControlPanelLayout.Border;
+        float panelX = panel.X + border;
+        float panelY = panel.Y + border;
+        float panelW = panel.Width - border * 2f;
+        float panelH = panel.Height - border * 2f;
+        const float pad = ControlPanelLayout.Pad;
+        float innerW = panelW - pad * 2f;
+        const float sectionTitleHeight = ControlPanelLayout.SectionTitleHeight;
+        const float toggleRowStep = ControlPanelLayout.ToggleRowStep;
+        const float buttonHeight = ControlPanelLayout.ButtonHeight;
+        const float statusHeight = ControlPanelLayout.StatusHeight;
+        const float slStatusHeight = ControlPanelLayout.SlStatusHeight;
+        const float summaryHeight = ControlPanelLayout.SummaryHeight;
 
         string summaryText = BuildSummaryDisplay();
         bool hasSummary = !string.IsNullOrEmpty(summaryText);
-        float bodyHeight =
-            30f + 8f +
-            sectionTitleHeight + 2f + 6f * toggleRowStep + 2f + buttonHeight + 6f + 8f +
-            sectionTitleHeight + 2f + 2f * toggleRowStep + 2f + buttonHeight + 6f + 8f +
-            sectionTitleHeight + 2f + 2f * toggleRowStep + 2f + slStatusHeight + 6f + 8f +
-            30f + 8f +
-            statusHeight +
-            (hasSummary ? 4f + summaryHeight : 0f);
-        float panelH = _isPanelCollapsed
-            ? collapsedPanelH
-            : 12f + bodyHeight + 12f;
 
-        GUI.Box(new Rect(panelX - 1f, panelY - 1f, panelW + 2f, panelH + 2f), GUIContent.none, _panelBorderStyle!);
+        GUI.Box(new Rect(panel.X, panel.Y, panel.Width, panel.Height), GUIContent.none, _panelBorderStyle!);
         GUI.Box(new Rect(panelX, panelY, panelW, panelH), GUIContent.none, _panelBoxStyle!);
 
         float x = panelX + pad;
-        float y = panelY + 12f;
+        float y = panel.Y + (ControlPanelLayout.HeaderHeight - ControlPanelLayout.HeaderContentHeight) * 0.5f;
 
-        const float arrowBtnW = 23f;
-        const float arrowBtnH = 23f;
+        ControlPanelRect arrow = ControlPanelLayout.GetCollapseButtonRect(panel);
+        var arrowBtnRect = new Rect(arrow.X, arrow.Y, arrow.Width, arrow.Height);
         string headerTitle = _isPanelCollapsed && _coordinator.Status == AutomationRunStatus.Running
             ? $"当你凝视深渊时... [{(_coordinator.CurrentFlow == TaskFlowKind.RewardClaim ? "领奖中" : "日常中")}]"
             : "当你凝视深渊时...";
 
         GUI.Label(
-            new Rect(x, y, innerW - arrowBtnW - 6f, headerHeight),
+            new Rect(x, y, arrow.X - x - 6f, ControlPanelLayout.HeaderContentHeight),
             new GUIContent(headerTitle),
             _panelHeaderStyle!);
 
-        var arrowBtnRect = new Rect(x + innerW - arrowBtnW, y, arrowBtnW, arrowBtnH);
         if (GUI.Button(arrowBtnRect, GUIContent.none, _collapseButtonStyle!))
         {
             _isPanelCollapsed = !_isPanelCollapsed;
+            _panelDrag.Cancel();
+            return;
         }
 
-        const float arrowIconSize = 15f;
+        const float arrowIconSize = 13f;
         var arrowIconRect = new Rect(
             arrowBtnRect.x + (arrowBtnRect.width - arrowIconSize) * 0.5f,
             arrowBtnRect.y + (arrowBtnRect.height - arrowIconSize) * 0.5f,
@@ -280,7 +355,7 @@ public class Behaviour : MonoBehaviour
             return;
         }
 
-        y += 30f;
+        y = panel.Y + ControlPanelLayout.HeaderHeight - border;
         GUI.DrawTexture(new Rect(x, y, innerW, 1f), _dividerTexture!);
         y += 8f;
 
