@@ -11,10 +11,15 @@ using Project;
 using Project.Master;
 using Project.Master.NoaMessagePack;
 using Project.Nether;
+using Project.Nether.AbyssCodeBuffListPopup;
+using Project.Nether.AbyssCodeLevelUpPopup;
 using Project.Nether.AbyssCodeReceivedPopup;
+using Project.Nether.AbyssCodeReplaceCompletePopup;
+using Project.Nether.AbyssCodeReplacePopup;
 using Project.Nether.AbyssCodeSelectPopup;
 using Project.Nether.FloorSelection;
 using FloorSubViewController = Project.Nether.FloorSelection.SubViewController;
+using Project.Nether.NetherAbyssCodeListPopup;
 using Project.Nether.NetherBoostConfirmPopup;
 using Project.Nether.NetherContentAcquiredPopup;
 using Project.Nether.NetherContinueConfirmPopup;
@@ -40,6 +45,10 @@ public sealed class AbyssActivePopupSnapshot
     public List<AbyssShopItemSnapshot>? ShopItems { get; init; }
     public int CodeCandidateCount { get; init; }
     public List<string>? CodeCandidateSummaries { get; init; }
+    public AbyssCodeSelectPopupSnapshot? CodeSelectSnapshot { get; init; }
+    public AbyssCodeReplaceListPopupSnapshot? CodeReplaceListSnapshot { get; init; }
+    public AbyssCodeReplaceConfirmPopupSnapshot? CodeReplaceConfirmSnapshot { get; init; }
+    public string? InventorySignature { get; init; }
 }
 
 public static class AbyssStateAndMapReader
@@ -49,9 +58,25 @@ public static class AbyssStateAndMapReader
 
     private static readonly Regex RichTextTagRegex = new("<[^>]+>", RegexOptions.Compiled);
 
+    private static readonly NetherCodeCategoryType[] AllCodeCategories =
+    {
+        NetherCodeCategoryType.Technique,
+        NetherCodeCategoryType.Strength,
+        NetherCodeCategoryType.ErosionResistance,
+        NetherCodeCategoryType.ErosionEnhancement
+    };
+
     private static Dictionary<long, int>? _floorTypeById;
     private static Dictionary<long, int>? _battleCodeDropRatioByFloorId;
     private static Dictionary<long, List<MNetherFloorShopContents>>? _shopContentsByShopId;
+    private static Dictionary<long, int>? _netherTypeByNetherId;
+    private static Dictionary<long, int>? _netherCodeCategoryById;
+    private static Dictionary<long, int>? _netherCodeTypeById;
+    private static Dictionary<long, long>? _netherCodeNetherIdById;
+    private static Dictionary<long, long>? _netherCodeDefaultParam1ById;
+    private static Dictionary<long, int>? _netherCodeDefaultPowerById;
+    private static Dictionary<(long CodeId, int Level), long>? _netherCodeLevelParam1ByKey;
+    private static Dictionary<(long CodeId, int Level), int>? _netherCodeLevelPowerByKey;
     private static float _lastMasterRefreshTime = -999f;
 
     private static readonly Dictionary<NetherType, (long MapId, int StartFloor, HashSet<string> VisitedKeys)> VisitedStateByType = new();
@@ -195,6 +220,8 @@ public static class AbyssStateAndMapReader
 
     public static AbyssTelemetrySnapshot ReadTelemetry(NetherType netherType, FloorSubViewController? svc = null)
     {
+        EnsureMasterCachesSafe();
+
         var snapshot = new AbyssTelemetrySnapshot();
         svc ??= FindBestSubViewController(netherType);
         NetherModel? netherModel = svc?._netherModel;
@@ -281,8 +308,10 @@ public static class AbyssStateAndMapReader
         // Party members & HP stats.
         try
         {
-            Il2CppReferenceArray<NetherPartyCharacterModel>? chars = netherModel?.PartyModel?.CharacterModels;
-            if (chars != null)
+            List<AbyssPartyMemberSnapshot> members = ReadPartyMembers(netherModel?.PartyModel);
+            snapshot.PartyMembers = members;
+
+            if (members.Count > 0)
             {
                 int aliveCount = 0;
                 double? minHp = null;
@@ -290,49 +319,33 @@ public static class AbyssStateAndMapReader
                 double sumHp = 0.0;
                 int hpCount = 0;
 
-                for (int i = 0; i < chars.Length; i++)
+                for (int i = 0; i < members.Count; i++)
                 {
-                    NetherPartyCharacterModel? ch = chars[i];
-                    if (ch == null)
+                    AbyssPartyMemberSnapshot ch = members[i];
+                    if (!ch.IsAlive)
                     {
                         continue;
                     }
 
-                    double? hpPercent = NormalizeHpRatioToPercent(ch.HpRatio);
-                    bool isAlive = ch.IsAlive;
-
-                    snapshot.PartyMembers.Add(new AbyssPartyMemberSnapshot
+                    if (ch.HpPercent.HasValue)
                     {
-                        PartyIndex = ch.PartyIndex,
-                        CharacterId = ch.MCharacterId,
-                        PartyPosition = (int)ch.PartyPosition,
-                        IsAlive = isAlive,
-                        HpPercent = hpPercent,
-                        Power = ch.Power
-                    });
-
-                    if (isAlive)
-                    {
-                        if (hpPercent.HasValue)
+                        if (ch.HpPercent.Value > 0.0)
                         {
-                            if (hpPercent.Value > 0.0)
-                            {
-                                aliveCount++;
-                                sumHp += hpPercent.Value;
-                                hpCount++;
-                                if (!minHp.HasValue || hpPercent.Value < minHp.Value) minHp = hpPercent.Value;
-                                if (!maxHp.HasValue || hpPercent.Value > maxHp.Value) maxHp = hpPercent.Value;
-                            }
-                            else
-                            {
-                                snapshot.Diagnostics.Add($"队员 #{ch.PartyIndex} IsAlive=true 但 HpPercent=0");
-                            }
+                            aliveCount++;
+                            sumHp += ch.HpPercent.Value;
+                            hpCount++;
+                            if (!minHp.HasValue || ch.HpPercent.Value < minHp.Value) minHp = ch.HpPercent.Value;
+                            if (!maxHp.HasValue || ch.HpPercent.Value > maxHp.Value) maxHp = ch.HpPercent.Value;
                         }
                         else
                         {
-                            aliveCount++;
-                            snapshot.Diagnostics.Add($"队员 #{ch.PartyIndex} IsAlive=true 但 HpRatio 异常 ({ch.HpRatio})");
+                            snapshot.Diagnostics.Add($"队员 #{ch.PartyIndex} IsAlive=true 但 HpPercent=0");
                         }
+                    }
+                    else
+                    {
+                        aliveCount++;
+                        snapshot.Diagnostics.Add($"队员 #{ch.PartyIndex} IsAlive=true 但 HpRatio 异常");
                     }
                 }
 
@@ -381,9 +394,8 @@ public static class AbyssStateAndMapReader
         snapshot.EffectiveMultiplier = Math.Max(1, snapshot.UsedTicket ?? 1);
         snapshot.CanNetherBoost = SafeCallBool(() => NetherUtility.CanNetherBoost(netherType));
 
-        // Erosion-modifying codes.
-        snapshot.HasErosionReduceCode30024 = SafeHasCode(netherDataStore, 30024L);
-        snapshot.HasErosionEnhanceCode40024 = SafeHasCode(netherDataStore, 40024L);
+        // Mode-isolated possession & erosion modifiers (§4.2).
+        PopulateModeScopedErosionModifiers(snapshot, netherType, netherDataStore);
 
         try
         {
@@ -674,11 +686,26 @@ public static class AbyssStateAndMapReader
     {
         AbyssNavHooks.ClearInactive();
 
+        NetherDataStore? store = null;
+        try
+        {
+            store = Engine.Get<UserData>()?.NetherDataStore;
+        }
+        catch
+        {
+            store = null;
+        }
+
+        string? inventorySignature = ReadInventorySignature(activeNetherType, store);
         PopupBase? frontMost = TryGetFrontMostPopup();
         AbyssNavPopupKind kind = ResolveTopPopupKind(frontMost);
         if (kind == AbyssNavPopupKind.None)
         {
-            return new AbyssActivePopupSnapshot();
+            return new AbyssActivePopupSnapshot
+            {
+                Kind = AbyssNavPopupKind.None,
+                InventorySignature = inventorySignature
+            };
         }
 
         switch (kind)
@@ -689,7 +716,8 @@ public static class AbyssStateAndMapReader
                     return new AbyssActivePopupSnapshot
                     {
                         Kind = kind,
-                        EventOptions = ReadLiveEventOptions(evCtrl, activeNetherType)
+                        EventOptions = ReadLiveEventOptions(evCtrl, activeNetherType),
+                        InventorySignature = inventorySignature
                     };
                 }
                 break;
@@ -700,7 +728,8 @@ public static class AbyssStateAndMapReader
                     return new AbyssActivePopupSnapshot
                     {
                         Kind = kind,
-                        EventOptions = ReadLiveTreasureOptions(trCtrl, activeNetherType)
+                        EventOptions = ReadLiveTreasureOptions(trCtrl, activeNetherType),
+                        InventorySignature = inventorySignature
                     };
                 }
                 break;
@@ -711,52 +740,164 @@ public static class AbyssStateAndMapReader
                     return new AbyssActivePopupSnapshot
                     {
                         Kind = kind,
-                        ShopItems = ReadLiveShopItems(shCtrl, shPopup, ToAbyssMode(activeNetherType), currentFloorLevel ?? 0, slRules)
+                        ShopItems = ReadLiveShopItems(shCtrl, shPopup, ToAbyssMode(activeNetherType), currentFloorLevel ?? 0, slRules),
+                        InventorySignature = inventorySignature
                     };
                 }
                 break;
 
             case AbyssNavPopupKind.CodeSelectPopup:
-                if (AbyssNavHooks.TryGetActiveCodeSelect(out AbyssCodeSelectPopupController codeCtrl, out AbyssCodeSelectPopup codePopup))
+                if (AbyssNavHooks.TryGetActiveCodeSelect(out AbyssCodeSelectPopupController codeCtrl, out AbyssCodeSelectPopup codePopup) &&
+                    (frontMost == null || frontMost.TryCast<AbyssCodeSelectPopup>()?.Pointer == codePopup.Pointer))
                 {
-                    List<string> summaries = ReadCodeSelectSummaries(codeCtrl, codePopup, out int count);
+                    EnsureMasterCachesSafe();
+                    AbyssCodeSelectPopupSnapshot selectSnap = ReadCodeSelectSnapshot(codeCtrl, codePopup, store, out List<string> summaries);
                     return new AbyssActivePopupSnapshot
                     {
                         Kind = kind,
-                        CodeCandidateCount = count,
-                        CodeCandidateSummaries = summaries
+                        CodeCandidateCount = selectSnap.Candidates.Count,
+                        CodeCandidateSummaries = summaries,
+                        CodeSelectSnapshot = selectSnap,
+                        InventorySignature = inventorySignature
+                    };
+                }
+                break;
+
+            case AbyssNavPopupKind.CodeReplaceListPopup:
+                if (AbyssNavHooks.TryGetActiveCodeList(out AbyssCodeListPopupController listCtrl, out AbyssCodeListPopup listPopup) &&
+                    (frontMost == null || frontMost.TryCast<AbyssCodeListPopup>()?.Pointer == listPopup.Pointer))
+                {
+                    EnsureMasterCachesSafe();
+                    AbyssCodeReplaceListPopupSnapshot replaceListSnap = ReadCodeReplaceListSnapshot(listCtrl, listPopup);
+                    return new AbyssActivePopupSnapshot
+                    {
+                        Kind = kind,
+                        CodeReplaceListSnapshot = replaceListSnap,
+                        InventorySignature = inventorySignature
+                    };
+                }
+                break;
+
+            case AbyssNavPopupKind.CodeReplacePopup:
+                if (AbyssNavHooks.TryGetActiveCodeReplace(out AbyssCodeReplacePopupController repCtrl, out AbyssCodeReplacePopup repPopup) &&
+                    (frontMost == null || frontMost.TryCast<AbyssCodeReplacePopup>()?.Pointer == repPopup.Pointer))
+                {
+                    EnsureMasterCachesSafe();
+                    AbyssCodeReplaceConfirmPopupSnapshot replaceConfirmSnap = ReadCodeReplaceConfirmSnapshot(repCtrl, repPopup);
+                    return new AbyssActivePopupSnapshot
+                    {
+                        Kind = kind,
+                        CodeReplaceConfirmSnapshot = replaceConfirmSnap,
+                        InventorySignature = inventorySignature
                     };
                 }
                 break;
         }
 
-        return new AbyssActivePopupSnapshot { Kind = kind };
+        return new AbyssActivePopupSnapshot
+        {
+            Kind = kind,
+            InventorySignature = inventorySignature
+        };
+    }
+
+    public static string? ReadInventorySignature(NetherType netherType, NetherDataStore? store = null)
+    {
+        try
+        {
+            store ??= Engine.Get<UserData>()?.NetherDataStore;
+            if (store == null)
+            {
+                return null;
+            }
+
+            var possessedEnum = store.GetPossessionNetherCodeDataEnumerable(netherType);
+            if (possessedEnum == null)
+            {
+                return null;
+            }
+
+            var list = new Il2CppSystem.Collections.Generic.List<NetherCodeData>(possessedEnum);
+            var tokens = new List<string>(list.Count);
+            for (int i = 0; i < list.Count; i++)
+            {
+                NetherCodeData? data = list[i];
+                if (data == null)
+                {
+                    continue;
+                }
+
+                tokens.Add($"{data.MNetherCodeId}:{data.NetherCodeLevel}:{data.Amount}");
+            }
+
+            tokens.Sort(StringComparer.Ordinal);
+            return $"{ToAbyssMode(netherType).ToKey()}|n={tokens.Count}|{string.Join(",", tokens)}";
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static AbyssNavPopupKind ResolveTopPopupKind(PopupBase? frontMost)
     {
         if (frontMost != null)
         {
+            // Strict topmost modal priority & anti-passthrough (§6.2).
+            if (frontMost.TryCast<AbyssCodeReplaceCompletePopup>() != null) return AbyssNavPopupKind.CodeReplaceCompletePopup;
+            if (frontMost.TryCast<AbyssCodeLevelUpPopup>() != null) return AbyssNavPopupKind.CodeLevelUpPopup;
+            if (frontMost.TryCast<AbyssCodeReceivedPopup>() != null) return AbyssNavPopupKind.CodeReceivedPopup;
+            if (frontMost.TryCast<AbyssCodeReplacePopup>() != null) return AbyssNavPopupKind.CodeReplacePopup;
+
+            AbyssCodeListPopup? listPopup = frontMost.TryCast<AbyssCodeListPopup>();
+            if (listPopup != null)
+            {
+                if (AbyssNavHooks.TryGetActiveCodeList(out AbyssCodeListPopupController? listCtrl, out AbyssCodeListPopup? cachedListPopup) &&
+                    listCtrl != null &&
+                    cachedListPopup != null &&
+                    cachedListPopup.Pointer == listPopup.Pointer &&
+                    (listCtrl.IsReplaceMode || listCtrl._popupType == AbyssCodeListPopupType.Replace))
+                {
+                    return AbyssNavPopupKind.CodeReplaceListPopup;
+                }
+
+                return AbyssNavPopupKind.UnknownBlockingPopup;
+            }
+
+            if (frontMost.TryCast<AbyssCodeSelectPopup>() != null) return AbyssNavPopupKind.CodeSelectPopup;
+            if (frontMost.TryCast<AbyssCodeBuffListPopup>() != null) return AbyssNavPopupKind.UnknownBlockingPopup;
+
             if (frontMost.TryCast<NetherShopConfirmPopup>() != null) return AbyssNavPopupKind.ShopConfirmPopup;
             if (frontMost.TryCast<NetherBoostConfirmPopup>() != null) return AbyssNavPopupKind.BoostConfirmPopup;
             if (frontMost.TryCast<NetherContinueConfirmPopup>() != null) return AbyssNavPopupKind.ContinueConfirmPopup;
-            if (frontMost.TryCast<AbyssCodeSelectPopup>() != null) return AbyssNavPopupKind.CodeSelectPopup;
             if (frontMost.TryCast<NetherShopPopup>() != null) return AbyssNavPopupKind.ShopPopup;
             if (frontMost.TryCast<NetherRecoverPopup>() != null) return AbyssNavPopupKind.RecoverPopup;
             if (frontMost.TryCast<NetherEventPopup>() != null) return AbyssNavPopupKind.EventPopup;
             if (frontMost.TryCast<NetherTreasurePopup>() != null) return AbyssNavPopupKind.TreasurePopup;
             if (frontMost.TryCast<NetherSkipPopup>() != null) return AbyssNavPopupKind.SkipPopup;
-            if (frontMost.TryCast<AbyssCodeReceivedPopup>() != null) return AbyssNavPopupKind.CodeReceivedPopup;
             if (frontMost.TryCast<NetherFloorEventHintBoxPopup>() != null) return AbyssNavPopupKind.HintBoxPopup;
             if (frontMost.TryCast<HintBoxPopup>() != null) return AbyssNavPopupKind.HintBoxPopup;
             if (frontMost.TryCast<NetherContentAcquiredPopup>() != null) return AbyssNavPopupKind.ContentAcquiredPopup;
+
+            // Any other unrecognized active front-most popup blocks automation (never fall through).
+            return AbyssNavPopupKind.UnknownBlockingPopup;
         }
 
-        // Fallback priority check from cached hook references (child confirm popups ahead of parents).
+        // Only fallback to cached hook references when frontMost is null (§6.2 priority order).
+        if (AbyssNavHooks.TryGetActiveCodeReplaceComplete(out _, out _)) return AbyssNavPopupKind.CodeReplaceCompletePopup;
+        if (AbyssNavHooks.TryGetActiveCodeLevelUp(out _, out _)) return AbyssNavPopupKind.CodeLevelUpPopup;
+        if (AbyssNavHooks.TryGetActiveCodeReceived(out _, out _)) return AbyssNavPopupKind.CodeReceivedPopup;
+        if (AbyssNavHooks.TryGetActiveCodeReplace(out _, out _)) return AbyssNavPopupKind.CodeReplacePopup;
+        if (AbyssNavHooks.TryGetActiveCodeList(out AbyssCodeListPopupController? activeListCtrl, out _))
+        {
+            return activeListCtrl != null && (activeListCtrl.IsReplaceMode || activeListCtrl._popupType == AbyssCodeListPopupType.Replace)
+                ? AbyssNavPopupKind.CodeReplaceListPopup
+                : AbyssNavPopupKind.UnknownBlockingPopup;
+        }
+        if (AbyssNavHooks.TryGetActiveCodeSelect(out _, out _)) return AbyssNavPopupKind.CodeSelectPopup;
+
         if (AbyssNavHooks.TryGetActiveShopConfirm(out _, out _)) return AbyssNavPopupKind.ShopConfirmPopup;
         if (AbyssNavHooks.TryGetActiveBoostConfirm(out _, out _)) return AbyssNavPopupKind.BoostConfirmPopup;
-        if (AbyssNavHooks.TryGetActiveCodeSelect(out _, out _)) return AbyssNavPopupKind.CodeSelectPopup;
-        if (AbyssNavHooks.TryGetActiveCodeReceived(out _, out _)) return AbyssNavPopupKind.CodeReceivedPopup;
         if (AbyssNavHooks.TryGetActiveFloorEventHintBox(out _, out _)) return AbyssNavPopupKind.HintBoxPopup;
         if (AbyssNavHooks.TryGetActiveHintBox(out _, out _)) return AbyssNavPopupKind.HintBoxPopup;
         if (AbyssNavHooks.TryGetActiveContentAcquired(out _, out _)) return AbyssNavPopupKind.ContentAcquiredPopup;
@@ -1134,13 +1275,13 @@ public static class AbyssStateAndMapReader
         return items;
     }
 
-    private static List<string> ReadCodeSelectSummaries(
+    private static AbyssCodeSelectPopupSnapshot ReadCodeSelectSnapshot(
         AbyssCodeSelectPopupController ctrl,
         AbyssCodeSelectPopup popup,
-        out int count)
+        NetherDataStore? store,
+        out List<string> summaries)
     {
-        var summaries = new List<string>();
-        count = 0;
+        summaries = new List<string>();
         try
         {
             AbyssCodeObserver.ObserveCodeSelectPopup(ctrl, popup);
@@ -1150,53 +1291,755 @@ public static class AbyssStateAndMapReader
             // Passive observer failure must not affect popup snapshots.
         }
 
+        NetherType netherType = ctrl._netherType;
+        bool isTouchGuardActive = SafeCallBool(() => popup._touchGuardRoot != null && popup._touchGuardRoot.activeInHierarchy) ?? false;
+        AbyssCodeSelectPopupModel? model = null;
+        Il2CppReferenceArray<Il2CppSystem.ValueTuple<AbyssCodeDetailViewModel, bool, int>>? detailVms = null;
+        Il2CppStructArray<long>? selectableIds = null;
+        bool hasDetailViews = false;
+
         try
         {
-            var detailVms = ctrl._model?.DetailViewModels;
-            if (detailVms != null && detailVms.Length > 0)
+            model = ctrl._model;
+            detailVms = model?.DetailViewModels;
+            selectableIds = ctrl._selectableMNetherCodeIds;
+            hasDetailViews = popup._abyssCodeDetailViews != null;
+        }
+        catch
+        {
+            // Leave nulls so IsReady evaluates to false.
+        }
+
+        int maxCodeCount = 0;
+        try
+        {
+            if (model?.CurrentInfoViewModel?.Max > 0)
             {
-                count = detailVms.Length;
-                for (int i = 0; i < detailVms.Length; i++)
+                maxCodeCount = model.CurrentInfoViewModel.Max;
+            }
+        }
+        catch
+        {
+            maxCodeCount = 0;
+        }
+
+        if (maxCodeCount <= 0)
+        {
+            maxCodeCount = SafeCallInt(() => store != null ? store.GetMaxNetherCodeCount(netherType) : 0) ?? 0;
+            if (maxCodeCount <= 0)
+            {
+                maxCodeCount = netherType == NetherType.Nether2 ? 15 : 20;
+            }
+        }
+
+        var ownedCodes = new List<AbyssOwnedCodeSnapshot>();
+        var ownedLevelById = new Dictionary<long, int>();
+        try
+        {
+            Il2CppSystem.Collections.Generic.List<NetherCodeData>? codeList = ctrl._netherCodeList;
+            if (codeList == null && store != null)
+            {
+                var possessedEnum = store.GetPossessionNetherCodeDataEnumerable(netherType);
+                if (possessedEnum != null)
+                {
+                    codeList = new Il2CppSystem.Collections.Generic.List<NetherCodeData>(possessedEnum);
+                }
+            }
+
+            if (codeList != null)
+            {
+                for (int i = 0; i < codeList.Count; i++)
+                {
+                    NetherCodeData? data = codeList[i];
+                    if (data == null || data.MNetherCodeId <= 0)
+                    {
+                        continue;
+                    }
+
+                    long codeId = data.MNetherCodeId;
+                    int level = Math.Max(1, data.NetherCodeLevel);
+                    int maxLevel = SafeCallInt(() => NetherUtility.GetNetherCodeMaxLevel(codeId)) ?? level;
+                    int category = LookupCodeCategory(codeId);
+                    bool isHappening = SafeCallBool(() => NetherUtility.IsHappeningMNetherCode(codeId))
+                        ?? (LookupCodeType(codeId) == (int)NetherCodeType.Happening);
+                    bool canRemove = SafeCallBool(() => NetherUtility.CanRemoveNetherCodeOnReplace(codeId)) ?? !isHappening;
+
+                    ownedCodes.Add(new AbyssOwnedCodeSnapshot
+                    {
+                        CodeId = codeId,
+                        Level = level,
+                        MaxLevel = maxLevel,
+                        Category = category,
+                        IsHappening = isHappening,
+                        CanRemoveOnReplace = canRemove,
+                        IsInteractable = true,
+                        Power = LookupLevelPower(codeId, level)
+                    });
+
+                    ownedLevelById[codeId] = level;
+                }
+            }
+        }
+        catch
+        {
+            // Keep partial owned list.
+        }
+
+        var candidates = new List<AbyssCodeCandidateSnapshot>();
+        bool anyRequiresCompletion = false;
+        bool anyCanRemoveHappening = false;
+        long? selectedCodeId = null;
+
+        if (selectableIds != null)
+        {
+            for (int i = 0; i < selectableIds.Length; i++)
+            {
+                long id = selectableIds[i];
+                AbyssCodeDetailViewModel? vm = null;
+                AbyssCodeThumbnailModel? thumb = null;
+                int? runtimePowerDelta = null;
+
+                if (detailVms != null && i < detailVms.Length)
                 {
                     var tuple = detailVms[i];
-                    AbyssCodeDetailViewModel? vm = tuple?.Item1;
-                    string codeName = vm?.ThumbnailModel?.NetherCodeName ?? string.Empty;
-                    string desc = StripRichText(vm?.Description);
-                    summaries.Add(!string.IsNullOrWhiteSpace(codeName) ? $"{codeName}: {desc}" : desc);
-                }
-                return summaries;
-            }
-
-            var ids = ctrl._selectableMNetherCodeIds;
-            if (ids != null && ids.Length > 0)
-            {
-                count = ids.Length;
-                for (int i = 0; i < ids.Length; i++)
-                {
-                    summaries.Add($"code#{ids[i]}");
-                }
-                return summaries;
-            }
-
-            var views = popup._abyssCodeDetailViews;
-            if (views != null)
-            {
-                for (int i = 0; i < views.Length; i++)
-                {
-                    GameObject? root = views[i]?._root;
-                    if (root != null && root.activeInHierarchy)
+                    if (tuple != null)
                     {
-                        count++;
+                        vm = tuple.Item1;
+                        thumb = vm?.ThumbnailModel;
+                        runtimePowerDelta = tuple.Item3;
+                    }
+                }
+
+                int ownedLevel = ownedLevelById.TryGetValue(id, out int lv) ? lv : 0;
+                int grantPreviewLevel = SafeCallInt(() => NetherUtility.GetNetherCodeGrantPreviewLevel(id))
+                    ?? Math.Max(1, ownedLevel > 0 ? ownedLevel + 1 : 1);
+                bool canLevelUp = SafeCallBool(() => NetherUtility.CanLevelUpNetherCode(id)) ?? false;
+                bool? needsReplace = SafeCallBool(() => NetherUtility.NeedsReplaceBeforeGrantNetherCode(netherType, id));
+                bool isHappening = SafeCallBool(() => NetherUtility.IsHappeningMNetherCode(id))
+                    ?? (LookupCodeType(id) == (int)NetherCodeType.Happening);
+
+                if (SafeCallBool(() => NetherUtility.RequiresAbyssCodeGrantCompletion(netherType, id)) == true)
+                {
+                    anyRequiresCompletion = true;
+                }
+
+                if (SafeCallBool(() => NetherUtility.CanRemoveHappeningCodeOnGrant(netherType, id)) == true)
+                {
+                    anyCanRemoveHappening = true;
+                }
+
+                bool isInteractable = thumb?.IsInteractable ?? true;
+                bool isSelected = thumb?.IsSelected ?? false;
+                if (isSelected && !selectedCodeId.HasValue)
+                {
+                    selectedCodeId = id;
+                }
+
+                string codeName = thumb?.NetherCodeName ?? string.Empty;
+                string desc = StripRichText(vm?.Description);
+                string summary = !string.IsNullOrWhiteSpace(codeName)
+                    ? $"{codeName}: {desc}"
+                    : (!string.IsNullOrWhiteSpace(desc) ? desc : $"code#{id}");
+                summaries.Add(summary);
+
+                candidates.Add(new AbyssCodeCandidateSnapshot
+                {
+                    SlotIndex = i,
+                    CodeId = id,
+                    IsInteractable = isInteractable,
+                    IsSelected = isSelected,
+                    IsHappening = isHappening,
+                    OwnedLevel = ownedLevel,
+                    GrantPreviewLevel = grantPreviewLevel,
+                    CanLevelUp = canLevelUp,
+                    NeedsReplaceBeforeGrant = needsReplace,
+                    RuntimePowerDelta = runtimePowerDelta,
+                    ReplaceRemoveExcludeCodeId = id,
+                    Summary = summary
+                });
+            }
+        }
+
+        bool isForcedGrant = (SafeCallBool(() => NetherUtility.IsPendingHappeningAbyssCodeSelect(netherType)) ?? false) ||
+                             anyRequiresCompletion;
+
+        NetherPartyModel? partyModel = null;
+        try
+        {
+            partyModel = ctrl._partyModel;
+        }
+        catch
+        {
+            partyModel = null;
+        }
+
+        partyModel ??= FindBestSubViewController(netherType)?._netherModel?.PartyModel;
+
+        int remainingReroll = 0;
+        try
+        {
+            remainingReroll = model?.RemainingReroll ?? 0;
+        }
+        catch
+        {
+            remainingReroll = 0;
+        }
+
+        return new AbyssCodeSelectPopupSnapshot
+        {
+            PopupInstanceId = SafeGetInstanceId(popup),
+            Mode = ToAbyssMode(netherType),
+            IsTouchGuardActive = isTouchGuardActive,
+            IsReady = !isTouchGuardActive &&
+                      AbyssNavHooks.IsPopupActive(popup) &&
+                      detailVms != null &&
+                      hasDetailViews &&
+                      selectableIds != null,
+            CanReceive = IsAppButtonReady(popup._receiveButton),
+            CanReroll = IsAppButtonReady(popup._rerollButton),
+            CanDecline = IsAppButtonReady(popup._declineButton),
+            RemainingReroll = remainingReroll,
+            RerollSequence = AbyssNavHooks.GetCodeSelectRerollSequence(popup),
+            MaxCodeCount = maxCodeCount,
+            OwnedCodes = ownedCodes,
+            Candidates = candidates,
+            IsForcedGrant = isForcedGrant,
+            AllowHappeningAsReplaceSource = anyCanRemoveHappening,
+            SelectedCodeId = selectedCodeId,
+            PartyMembers = ReadPartyMembers(partyModel)
+        };
+    }
+
+    private static AbyssCodeReplaceListPopupSnapshot ReadCodeReplaceListSnapshot(
+        AbyssCodeListPopupController ctrl,
+        AbyssCodeListPopup popup)
+    {
+        NetherType netherType = ctrl._netherType;
+        bool isReplaceMode = false;
+        try
+        {
+            isReplaceMode = ctrl.IsReplaceMode || ctrl._popupType == AbyssCodeListPopupType.Replace;
+        }
+        catch
+        {
+            isReplaceMode = false;
+        }
+
+        bool isReady = false;
+        try
+        {
+            isReady = isReplaceMode &&
+                      AbyssNavHooks.IsPopupActive(popup) &&
+                      ctrl._modelDictionary != null &&
+                      ctrl._popup != null &&
+                      popup._tabGroupView != null;
+        }
+        catch
+        {
+            isReady = false;
+        }
+
+        long afterCodeId = ctrl._afterMNetherCodeId;
+        int afterGrantLevel = SafeCallInt(() => NetherUtility.GetNetherCodeGrantPreviewLevel(afterCodeId)) ?? 1;
+        int currentTabIndex = SafeCallInt(() => popup.CurrentIndex) ?? -1;
+        int tabGroupCurrentIndex = -1;
+        try
+        {
+            tabGroupCurrentIndex = popup._tabGroupView != null ? popup._tabGroupView.CurrentIndex : -1;
+        }
+        catch
+        {
+            tabGroupCurrentIndex = -1;
+        }
+
+        var ownedCodes = new List<AbyssOwnedCodeSnapshot>();
+        try
+        {
+            var tabIndexes = AbyssCodeListPopupController.TabIndexes;
+            var modelDict = ctrl._modelDictionary;
+            if (tabIndexes != null && modelDict != null)
+            {
+                for (int c = 0; c < AllCodeCategories.Length; c++)
+                {
+                    NetherCodeCategoryType cat = AllCodeCategories[c];
+                    if (!tabIndexes.TryGetValue(cat, out int tabIndex))
+                    {
+                        continue;
+                    }
+
+                    if (!modelDict.TryGetValue(tabIndex, out var list) || list == null)
+                    {
+                        continue;
+                    }
+
+                    for (int m = 0; m < list.Count; m++)
+                    {
+                        AbyssCodeThumbnailModel? tm = list[m];
+                        if (tm == null || tm.MNetherCodeId <= 0)
+                        {
+                            continue;
+                        }
+
+                        long codeId = tm.MNetherCodeId;
+                        int level = tm.NetherCodeLevel;
+                        ownedCodes.Add(new AbyssOwnedCodeSnapshot
+                        {
+                            CodeId = codeId,
+                            Level = level,
+                            MaxLevel = tm.MaxNetherCodeLevel,
+                            Category = (int)tm.NetherCodeCategoryType,
+                            IsHappening = tm.NetherCodeType == NetherCodeType.Happening,
+                            CanRemoveOnReplace = SafeCallBool(() => ctrl.CanSelectAsReplaceRemoveTarget(codeId)) ?? false,
+                            IsInteractable = tm.IsInteractable,
+                            IsSelected = tm.IsSelected,
+                            TabIndex = tabIndex,
+                            ModelIndex = m,
+                            Power = LookupLevelPower(codeId, level)
+                        });
                     }
                 }
             }
         }
         catch
         {
-            // Return best effort count.
+            // Keep partial owned list.
         }
 
-        return summaries;
+        long? selectedRemoveCodeId = null;
+        if (currentTabIndex >= 0)
+        {
+            long? sel = SafeCallLong(() => ctrl.GetSelectedThumbnailModel(currentTabIndex)?.MNetherCodeId ?? 0L);
+            if (sel is > 0)
+            {
+                selectedRemoveCodeId = sel.Value;
+            }
+        }
+
+        return new AbyssCodeReplaceListPopupSnapshot
+        {
+            PopupInstanceId = SafeGetInstanceId(popup),
+            Mode = ToAbyssMode(netherType),
+            IsReady = isReady,
+            IsReplaceMode = isReplaceMode,
+            AfterCodeId = afterCodeId,
+            AfterGrantLevel = afterGrantLevel,
+            CanCancelReplace = ctrl._canCancelReplace,
+            AllowHappeningAsReplaceSource = ctrl._allowHappeningAsReplaceSource,
+            CurrentTabIndex = currentTabIndex,
+            TabGroupCurrentIndex = tabGroupCurrentIndex,
+            SelectedRemoveCodeId = selectedRemoveCodeId,
+            CanClickReplace = IsAppButtonReady(popup._replace),
+            OwnedCodes = ownedCodes,
+            PartyMembers = ReadPartyMembers(FindBestSubViewController(netherType)?._netherModel?.PartyModel)
+        };
+    }
+
+    private static AbyssCodeReplaceConfirmPopupSnapshot ReadCodeReplaceConfirmSnapshot(
+        AbyssCodeReplacePopupController ctrl,
+        AbyssCodeReplacePopup popup)
+    {
+        long beforeCodeId = ctrl._beforeMNetherCodeId;
+        long afterCodeId = ctrl._afterMNetherCodeId;
+        return new AbyssCodeReplaceConfirmPopupSnapshot
+        {
+            PopupInstanceId = SafeGetInstanceId(popup),
+            Mode = InferModeFromCodeId(afterCodeId, beforeCodeId),
+            IsReady = AbyssNavHooks.IsPopupActive(popup),
+            BeforeCodeId = beforeCodeId,
+            AfterCodeId = afterCodeId,
+            CanConfirm = IsAppButtonReady(ResolveConfirmButton(popup))
+        };
+    }
+
+    private static List<AbyssPartyMemberSnapshot> ReadPartyMembers(NetherPartyModel? partyModel)
+    {
+        var members = new List<AbyssPartyMemberSnapshot>();
+        if (partyModel == null || partyModel.Pointer == IntPtr.Zero)
+        {
+            return members;
+        }
+
+        Il2CppReferenceArray<NetherPartyCharacterModel>? chars = null;
+        try
+        {
+            chars = partyModel.GetValidCharacterModels();
+        }
+        catch
+        {
+            chars = null;
+        }
+
+        if (chars == null || chars.Length == 0)
+        {
+            try
+            {
+                chars = partyModel.CharacterModels;
+            }
+            catch
+            {
+                chars = null;
+            }
+        }
+
+        if (chars == null)
+        {
+            return members;
+        }
+
+        for (int i = 0; i < chars.Length; i++)
+        {
+            NetherPartyCharacterModel? ch = chars[i];
+            if (ch == null || ch.Pointer == IntPtr.Zero || ch.MCharacterId <= 0)
+            {
+                continue;
+            }
+
+            members.Add(new AbyssPartyMemberSnapshot
+            {
+                PartyIndex = ch.PartyIndex,
+                CharacterId = ch.MCharacterId,
+                PartyPosition = (int)ch.PartyPosition,
+                IsAlive = ch.IsAlive,
+                HpPercent = NormalizeHpRatioToPercent(ch.HpRatio),
+                Power = ch.Power,
+                ElementType = (int)ch.ElementType,
+                ManaType = (int)ch.ManaType
+            });
+        }
+
+        return members;
+    }
+
+    private static void PopulateModeScopedErosionModifiers(
+        AbyssTelemetrySnapshot snapshot,
+        NetherType netherType,
+        NetherDataStore? netherDataStore)
+    {
+        snapshot.HasErosionReduceCode30024 = false;
+        snapshot.HasErosionEnhanceCode40024 = false;
+        snapshot.BlueNetCount = null;
+        snapshot.HasBlue5ErosionSkill = null;
+        snapshot.ErosionRiseDelta = null;
+        snapshot.ErosionFallDelta = null;
+        snapshot.HasResolvedErosionModifiers = false;
+
+        if (netherDataStore == null)
+        {
+            snapshot.Diagnostics.Add("NetherDataStore 不可用，无法解析侵蚀修正");
+            return;
+        }
+
+        try
+        {
+            var possessedEnum = netherDataStore.GetPossessionNetherCodeDataEnumerable(netherType);
+            if (possessedEnum == null)
+            {
+                snapshot.Diagnostics.Add("持有代码集合为空，无法解析侵蚀修正");
+                return;
+            }
+
+            var list = new Il2CppSystem.Collections.Generic.List<NetherCodeData>(possessedEnum);
+            var mNetherCodes = Engine.Get<MasterDataStore>()?.GetCache<MNetherCodes>();
+            if (mNetherCodes == null || mNetherCodes.Length == 0)
+            {
+                snapshot.Diagnostics.Add("MNetherCodes 主表不可用，无法解析蓝5分类收益");
+                return;
+            }
+
+            Il2CppReferenceArray<MNetherCodes>? mNetherCodesArr = mNetherCodes as Il2CppReferenceArray<MNetherCodes>;
+            if (mNetherCodesArr == null)
+            {
+                mNetherCodesArr = new Il2CppReferenceArray<MNetherCodes>(mNetherCodes.Length);
+                for (int m = 0; m < mNetherCodes.Length; m++)
+                {
+                    mNetherCodesArr[m] = mNetherCodes[m];
+                }
+            }
+
+            var iterArg = list.TryCast<Il2CppSystem.Collections.Generic.IEnumerable<NetherCodeData>>() ?? possessedEnum;
+            var rawDict = NetherUtility.CreateBenefitLevelSumByCategoryFromPossessedCodes(iterArg, mNetherCodesArr);
+            var roDict = rawDict?.TryCast<Il2CppSystem.Collections.Generic.IReadOnlyDictionary<NetherCodeCategoryType, int>>();
+            if (roDict == null)
+            {
+                snapshot.Diagnostics.Add("分类收益字典转换 IReadOnlyDictionary 失败，无法解析蓝5");
+                return;
+            }
+
+            int blueNet = NetherUtility.GetExclusiveBenefitLevelRaw(NetherCodeCategoryType.ErosionResistance, roDict);
+            bool hasBlue5 = blueNet >= 5;
+
+            bool hasReduce = false;
+            bool hasEnhance = false;
+            int reduceParam = 0;
+            int enhanceParam = 0;
+            bool paramsResolved = true;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                NetherCodeData? data = list[i];
+                if (data == null)
+                {
+                    continue;
+                }
+
+                long codeId = data.MNetherCodeId;
+                int rawLevel = data.NetherCodeLevel;
+
+                if (netherType == NetherType.Nether1)
+                {
+                    if (codeId == 30024L)
+                    {
+                        hasReduce = true;
+                        reduceParam = LookupNether1ErosionParam(30024L, rawLevel);
+                    }
+                    else if (codeId == 40024L)
+                    {
+                        hasEnhance = true;
+                        enhanceParam = LookupNether1ErosionParam(40024L, rawLevel);
+                    }
+                }
+                else if (netherType == NetherType.Nether2)
+                {
+                    if (codeId == 130024L)
+                    {
+                        hasReduce = true;
+                        int? p = LookupNether2ErosionParam(130024L, rawLevel);
+                        if (p.HasValue)
+                        {
+                            reduceParam = p.Value;
+                        }
+                        else
+                        {
+                            paramsResolved = false;
+                            snapshot.Diagnostics.Add($"未找到 130024 Lv{rawLevel} 的 Param1 缓存");
+                        }
+                    }
+                    else if (codeId == 140024L)
+                    {
+                        hasEnhance = true;
+                        int? p = LookupNether2ErosionParam(140024L, rawLevel);
+                        if (p.HasValue)
+                        {
+                            enhanceParam = p.Value;
+                        }
+                        else
+                        {
+                            paramsResolved = false;
+                            snapshot.Diagnostics.Add($"未找到 140024 Lv{rawLevel} 的 Param1 缓存");
+                        }
+                    }
+                }
+            }
+
+            if (netherType == NetherType.Nether1)
+            {
+                snapshot.HasErosionReduceCode30024 = hasReduce;
+                snapshot.HasErosionEnhanceCode40024 = hasEnhance;
+            }
+
+            snapshot.BlueNetCount = blueNet;
+            snapshot.HasBlue5ErosionSkill = hasBlue5;
+
+            if (paramsResolved)
+            {
+                snapshot.ErosionRiseDelta = -(hasReduce ? reduceParam : 0) + (hasEnhance ? enhanceParam : 0) - (hasBlue5 ? 5 : 0);
+                snapshot.ErosionFallDelta = (hasReduce ? reduceParam : 0) - (hasEnhance ? enhanceParam : 0) + (hasBlue5 ? 5 : 0);
+                snapshot.HasResolvedErosionModifiers = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            snapshot.Diagnostics.Add($"解析模式隔离侵蚀修正失败: {ex.Message}");
+        }
+    }
+
+    private static int LookupNether1ErosionParam(long codeId, int rawLevel)
+    {
+        int clampedLevel = ClampToRuntimeMaxLevel(codeId, rawLevel);
+        if (_netherCodeLevelParam1ByKey != null &&
+            _netherCodeLevelParam1ByKey.TryGetValue((codeId, clampedLevel), out long levelParam) &&
+            levelParam > 0)
+        {
+            return (int)levelParam;
+        }
+
+        if (_netherCodeDefaultParam1ById != null &&
+            _netherCodeDefaultParam1ById.TryGetValue(codeId, out long defaultParam) &&
+            defaultParam > 0)
+        {
+            return (int)defaultParam;
+        }
+
+        return 5;
+    }
+
+    private static int? LookupNether2ErosionParam(long codeId, int rawLevel)
+    {
+        int clampedLevel = ClampToRuntimeMaxLevel(codeId, rawLevel);
+        if (_netherCodeLevelParam1ByKey != null &&
+            _netherCodeLevelParam1ByKey.TryGetValue((codeId, clampedLevel), out long levelParam))
+        {
+            return (int)levelParam;
+        }
+
+        return null;
+    }
+
+    private static int ClampToRuntimeMaxLevel(long codeId, int rawLevel)
+    {
+        int? runtimeMax = SafeCallInt(() => NetherUtility.GetNetherCodeMaxLevel(codeId));
+        int maxLevel = runtimeMax is > 0 ? runtimeMax.Value : Math.Max(1, rawLevel);
+        return Math.Clamp(rawLevel, 1, maxLevel);
+    }
+
+    private static int LookupCodeCategory(long codeId) =>
+        codeId > 0 && _netherCodeCategoryById != null && _netherCodeCategoryById.TryGetValue(codeId, out int category)
+            ? category
+            : 0;
+
+    private static int LookupCodeType(long codeId) =>
+        codeId > 0 && _netherCodeTypeById != null && _netherCodeTypeById.TryGetValue(codeId, out int codeType)
+            ? codeType
+            : 0;
+
+    private static int? LookupLevelPower(long codeId, int level)
+    {
+        if (codeId <= 0)
+        {
+            return null;
+        }
+
+        int clampedLevel = Math.Max(1, level);
+        if (_netherCodeLevelPowerByKey != null &&
+            _netherCodeLevelPowerByKey.TryGetValue((codeId, clampedLevel), out int levelPower))
+        {
+            return levelPower;
+        }
+
+        if (_netherCodeDefaultPowerById != null &&
+            _netherCodeDefaultPowerById.TryGetValue(codeId, out int defaultPower))
+        {
+            return defaultPower;
+        }
+
+        return null;
+    }
+
+    private static AbyssMode? InferModeFromCodeId(long afterCodeId, long beforeCodeId)
+    {
+        AbyssMode? fromAfter = LookupModeForCodeId(afterCodeId);
+        if (fromAfter.HasValue)
+        {
+            return fromAfter;
+        }
+
+        return LookupModeForCodeId(beforeCodeId);
+    }
+
+    private static AbyssMode? LookupModeForCodeId(long codeId)
+    {
+        if (codeId <= 0 || _netherCodeNetherIdById == null ||
+            !_netherCodeNetherIdById.TryGetValue(codeId, out long netherId))
+        {
+            return null;
+        }
+
+        if (_netherTypeByNetherId != null && _netherTypeByNetherId.TryGetValue(netherId, out int rawType))
+        {
+            if (rawType == (int)NetherType.Nether1) return AbyssMode.Nether1;
+            if (rawType == (int)NetherType.Nether2) return AbyssMode.Nether2;
+        }
+
+        return netherId switch
+        {
+            1L => AbyssMode.Nether1,
+            2L => AbyssMode.Nether2,
+            _ => null
+        };
+    }
+
+    private static bool IsAppButtonReady(AppButton? btn)
+    {
+        try
+        {
+            return btn != null &&
+                   btn.Pointer != IntPtr.Zero &&
+                   btn.gameObject != null &&
+                   btn.gameObject.activeInHierarchy &&
+                   btn.interactable &&
+                   btn.IsInteractable() &&
+                   (!btn.HasRaycastReceiver || btn.RaycastActiveSelf);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static AppButton? ResolveConfirmButton(PopupBase? popup)
+    {
+        if (popup == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            AppButton? direct = popup.GetConfirmButton();
+            if (direct != null)
+            {
+                return direct;
+            }
+
+            PopupBaseButtonGroup? group = popup._baseButtonGroup ?? popup.GetComponent<PopupBaseButtonGroup>();
+            if (group != null && group._confirmButton != null)
+            {
+                return group._confirmButton._button;
+            }
+
+            return FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet3/Button_Confirm")
+                ?? FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet2/Button_Confirm")
+                ?? FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet/Button_Confirm");
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static AppButton? FindChildAppButton(Transform? root, string path)
+    {
+        if (root == null)
+        {
+            return null;
+        }
+
+        Transform? child = root.Find(path);
+        return child != null ? child.GetComponent<AppButton>() : null;
+    }
+
+    private static long? SafeCallLong(Func<long> fn)
+    {
+        try
+        {
+            return fn();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static long SafeGetInstanceId(UnityEngine.Object obj)
+    {
+        try
+        {
+            return obj.GetInstanceID();
+        }
+        catch
+        {
+            return 0;
+        }
     }
 
     private static HashSet<string> UpdateVisitedTracking(
@@ -1291,23 +2134,6 @@ public static class AbyssStateAndMapReader
         }
     }
 
-    private static bool SafeHasCode(NetherDataStore? store, long codeId)
-    {
-        if (store == null)
-        {
-            return false;
-        }
-
-        try
-        {
-            return store.HasPossessionNetherCode(codeId);
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
     private static int? LookupMasterFloorType(long mapFloorId) =>
         mapFloorId > 0 && _floorTypeById != null && _floorTypeById.TryGetValue(mapFloorId, out int type) && type > 0
             ? type
@@ -1323,7 +2149,17 @@ public static class AbyssStateAndMapReader
         try
         {
             float now = Time.unscaledTime;
-            if (_floorTypeById != null && _battleCodeDropRatioByFloorId != null && _shopContentsByShopId != null &&
+            if (_floorTypeById != null &&
+                _battleCodeDropRatioByFloorId != null &&
+                _shopContentsByShopId != null &&
+                _netherTypeByNetherId != null &&
+                _netherCodeCategoryById != null &&
+                _netherCodeTypeById != null &&
+                _netherCodeNetherIdById != null &&
+                _netherCodeDefaultParam1ById != null &&
+                _netherCodeDefaultPowerById != null &&
+                _netherCodeLevelParam1ByKey != null &&
+                _netherCodeLevelPowerByKey != null &&
                 now - _lastMasterRefreshTime < MasterCacheSeconds)
             {
                 return;
@@ -1389,6 +2225,75 @@ public static class AbyssStateAndMapReader
                     list.Add(row);
                 }
                 _shopContentsByShopId = shopMap;
+            }
+
+            var nethers = master.GetCache<MNethers>();
+            if (nethers != null && nethers.Length > 0)
+            {
+                var netherTypeMap = new Dictionary<long, int>(nethers.Length);
+                for (int i = 0; i < nethers.Length; i++)
+                {
+                    MNethers? row = nethers[i];
+                    if (row != null)
+                    {
+                        netherTypeMap[row.id] = row.type;
+                    }
+                }
+                _netherTypeByNetherId = netherTypeMap;
+            }
+
+            var codes = master.GetCache<MNetherCodes>();
+            if (codes != null && codes.Length > 0)
+            {
+                var catMap = new Dictionary<long, int>(codes.Length);
+                var typeMap = new Dictionary<long, int>(codes.Length);
+                var netherIdMap = new Dictionary<long, long>(codes.Length);
+                var param1Map = new Dictionary<long, long>(codes.Length);
+                var powerMap = new Dictionary<long, int>(codes.Length);
+
+                for (int i = 0; i < codes.Length; i++)
+                {
+                    MNetherCodes? row = codes[i];
+                    if (row == null)
+                    {
+                        continue;
+                    }
+
+                    catMap[row.id] = row.category;
+                    typeMap[row.id] = row.type;
+                    netherIdMap[row.id] = row.m_nether_id;
+                    param1Map[row.id] = row.effect_parameter_1;
+                    powerMap[row.id] = row.power;
+                }
+
+                _netherCodeCategoryById = catMap;
+                _netherCodeTypeById = typeMap;
+                _netherCodeNetherIdById = netherIdMap;
+                _netherCodeDefaultParam1ById = param1Map;
+                _netherCodeDefaultPowerById = powerMap;
+            }
+
+            var levelEffects = master.GetCache<MNetherCodeLevelEffects>();
+            if (levelEffects != null && levelEffects.Length > 0)
+            {
+                var levelParam1Map = new Dictionary<(long CodeId, int Level), long>(levelEffects.Length);
+                var levelPowerMap = new Dictionary<(long CodeId, int Level), int>(levelEffects.Length);
+
+                for (int i = 0; i < levelEffects.Length; i++)
+                {
+                    MNetherCodeLevelEffects? row = levelEffects[i];
+                    if (row == null)
+                    {
+                        continue;
+                    }
+
+                    var key = (row.m_nether_code_id, row.level);
+                    levelParam1Map[key] = row.effect_parameter_1;
+                    levelPowerMap[key] = row.power;
+                }
+
+                _netherCodeLevelParam1ByKey = levelParam1Map;
+                _netherCodeLevelPowerByKey = levelPowerMap;
             }
 
             _lastMasterRefreshTime = now;

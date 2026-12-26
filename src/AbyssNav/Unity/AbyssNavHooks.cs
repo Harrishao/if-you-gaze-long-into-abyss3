@@ -8,9 +8,13 @@ using Project;
 using Project.Api;
 using Project.Master;
 using Project.Master.NoaMessagePack;
+using Project.Nether.AbyssCodeLevelUpPopup;
 using Project.Nether.AbyssCodeReceivedPopup;
+using Project.Nether.AbyssCodeReplaceCompletePopup;
+using Project.Nether.AbyssCodeReplacePopup;
 using Project.Nether.AbyssCodeSelectPopup;
 using Project.Nether.FloorSelection;
+using Project.Nether.NetherAbyssCodeListPopup;
 using Project.Nether.NetherBoostConfirmPopup;
 using Project.Nether.NetherContentAcquiredPopup;
 using Project.Nether.NetherContinueConfirmPopup;
@@ -25,6 +29,15 @@ using Project.Outgame;
 using UnityEngine;
 
 namespace IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
+
+public enum AbyssPopupReadiness
+{
+    None,
+    Captured,
+    Initializing,
+    Ready,
+    Closing
+}
 
 public static class AbyssNavHooks
 {
@@ -47,10 +60,20 @@ public static class AbyssNavHooks
     private static (NetherContinueConfirmPopupController Controller, NetherContinueConfirmPopup Popup)? _continueConfirm;
     private static (NetherBoostConfirmPopupController Controller, NetherBoostConfirmPopup Popup)? _boostConfirm;
     private static (AbyssCodeSelectPopupController Controller, AbyssCodeSelectPopup Popup)? _codeSelect;
+    private static (AbyssCodeListPopupController Controller, AbyssCodeListPopup Popup)? _codeList;
+    private static (AbyssCodeReplacePopupController Controller, AbyssCodeReplacePopup Popup)? _codeReplace;
+    private static (AbyssCodeReplaceCompletePopupController Controller, AbyssCodeReplaceCompletePopup Popup)? _codeReplaceComplete;
+    private static (AbyssCodeLevelUpPopupController Controller, AbyssCodeLevelUpPopup Popup)? _codeLevelUp;
     private static (AbyssCodeReceivedPopupController Controller, AbyssCodeReceivedPopup Popup)? _codeReceived;
     private static (HintBoxPopupController Controller, HintBoxPopup Popup)? _hintBox;
     private static (NetherFloorEventHintBoxPopupController Controller, NetherFloorEventHintBoxPopup Popup)? _floorEventHintBox;
     private static (NetherContentAcquiredPopupController Controller, NetherContentAcquiredPopup Popup)? _contentAcquired;
+
+    private static AbyssPopupReadiness _codeSelectReadiness;
+    private static AbyssPopupReadiness _codeListReadiness;
+    private static IntPtr _codeSelectRerollPopupPtr;
+    private static int _codeSelectRerollPopupInstanceId;
+    private static int _codeSelectRerollSequence;
 
     public static long MapDirtyVersion
     {
@@ -179,6 +202,54 @@ public static class AbyssNavHooks
             nameof(CodeSelectInitAsyncPostfix));
 
         TryPatch(ref total, ref patched,
+            "AbyssCodeSelectPopup.UpdateReroll",
+            () => AccessTools.DeclaredMethod(
+                typeof(AbyssCodeSelectPopup),
+                nameof(AbyssCodeSelectPopup.UpdateReroll),
+                new[] { typeof(int), typeof(int) }),
+            nameof(CodeSelectUpdateRerollPostfix));
+
+        TryPatch(ref total, ref patched,
+            "AbyssCodeListPopupController.SetupPopupEvent",
+            () => AccessTools.DeclaredMethod(
+                typeof(AbyssCodeListPopupController),
+                nameof(AbyssCodeListPopupController.SetupPopupEvent),
+                new[] { typeof(AbyssCodeListPopup), typeof(Il2CppSystem.Action) }),
+            nameof(CodeListSetupPostfix));
+
+        TryPatch(ref total, ref patched,
+            "AbyssCodeListPopupController.InitializePopupAsync",
+            () => AccessTools.DeclaredMethod(
+                typeof(AbyssCodeListPopupController),
+                nameof(AbyssCodeListPopupController.InitializePopupAsync),
+                new[] { typeof(AbyssCodeListPopup) }),
+            nameof(CodeListInitAsyncPostfix));
+
+        TryPatch(ref total, ref patched,
+            "AbyssCodeReplacePopupController.SetupPopupEvent",
+            () => AccessTools.DeclaredMethod(
+                typeof(AbyssCodeReplacePopupController),
+                nameof(AbyssCodeReplacePopupController.SetupPopupEvent),
+                new[] { typeof(AbyssCodeReplacePopup), typeof(Il2CppSystem.Action) }),
+            nameof(CodeReplaceSetupPostfix));
+
+        TryPatch(ref total, ref patched,
+            "AbyssCodeReplaceCompletePopupController.SetupPopupEvent",
+            () => AccessTools.DeclaredMethod(
+                typeof(AbyssCodeReplaceCompletePopupController),
+                nameof(AbyssCodeReplaceCompletePopupController.SetupPopupEvent),
+                new[] { typeof(AbyssCodeReplaceCompletePopup), typeof(Il2CppSystem.Action) }),
+            nameof(CodeReplaceCompleteSetupPostfix));
+
+        TryPatch(ref total, ref patched,
+            "AbyssCodeLevelUpPopupController.SetupPopupEvent",
+            () => AccessTools.DeclaredMethod(
+                typeof(AbyssCodeLevelUpPopupController),
+                nameof(AbyssCodeLevelUpPopupController.SetupPopupEvent),
+                new[] { typeof(AbyssCodeLevelUpPopup), typeof(Il2CppSystem.Action) }),
+            nameof(CodeLevelUpSetupPostfix));
+
+        TryPatch(ref total, ref patched,
             "AbyssCodeReceivedPopupController.SetupPopupEvent",
             () => AccessTools.DeclaredMethod(
                 typeof(AbyssCodeReceivedPopupController),
@@ -237,10 +308,16 @@ public static class AbyssNavHooks
             _continueConfirm = null;
             _boostConfirm = null;
             _codeSelect = null;
+            _codeList = null;
+            _codeReplace = null;
+            _codeReplaceComplete = null;
+            _codeLevelUp = null;
             _codeReceived = null;
             _hintBox = null;
             _floorEventHintBox = null;
             _contentAcquired = null;
+            ResetCodeSelectTrackingLocked();
+            _codeListReadiness = AbyssPopupReadiness.None;
         }
     }
 
@@ -256,7 +333,19 @@ public static class AbyssNavHooks
             if (_skip.HasValue && !IsPopupActive(_skip.Value.Popup)) _skip = null;
             if (_continueConfirm.HasValue && !IsPopupActive(_continueConfirm.Value.Popup)) _continueConfirm = null;
             if (_boostConfirm.HasValue && !IsPopupActive(_boostConfirm.Value.Popup)) _boostConfirm = null;
-            if (_codeSelect.HasValue && !IsPopupActive(_codeSelect.Value.Popup)) _codeSelect = null;
+            if (_codeSelect.HasValue && !IsPopupActive(_codeSelect.Value.Popup))
+            {
+                _codeSelect = null;
+                ResetCodeSelectTrackingLocked();
+            }
+            if (_codeList.HasValue && !IsPopupActive(_codeList.Value.Popup))
+            {
+                _codeList = null;
+                _codeListReadiness = AbyssPopupReadiness.None;
+            }
+            if (_codeReplace.HasValue && !IsPopupActive(_codeReplace.Value.Popup)) _codeReplace = null;
+            if (_codeReplaceComplete.HasValue && !IsPopupActive(_codeReplaceComplete.Value.Popup)) _codeReplaceComplete = null;
+            if (_codeLevelUp.HasValue && !IsPopupActive(_codeLevelUp.Value.Popup)) _codeLevelUp = null;
             if (_codeReceived.HasValue && !IsPopupActive(_codeReceived.Value.Popup)) _codeReceived = null;
             if (_hintBox.HasValue && !IsPopupActive(_hintBox.Value.Popup)) _hintBox = null;
             if (_floorEventHintBox.HasValue && !IsPopupActive(_floorEventHintBox.Value.Popup)) _floorEventHintBox = null;
@@ -331,7 +420,194 @@ public static class AbyssNavHooks
         => TryGetActive(ref _boostConfirm, out controller, out popup);
 
     public static bool TryGetActiveCodeSelect(out AbyssCodeSelectPopupController controller, out AbyssCodeSelectPopup popup)
-        => TryGetActive(ref _codeSelect, out controller, out popup);
+    {
+        lock (CacheLock)
+        {
+            if (_codeSelect.HasValue && IsPopupActive(_codeSelect.Value.Popup))
+            {
+                controller = _codeSelect.Value.Controller;
+                popup = _codeSelect.Value.Popup;
+                return true;
+            }
+
+            _codeSelect = null;
+            ResetCodeSelectTrackingLocked();
+        }
+
+        controller = null!;
+        popup = null!;
+        return false;
+    }
+
+    public static bool TryGetActiveCodeList(out AbyssCodeListPopupController controller, out AbyssCodeListPopup popup)
+    {
+        lock (CacheLock)
+        {
+            if (_codeList.HasValue && IsPopupActive(_codeList.Value.Popup))
+            {
+                controller = _codeList.Value.Controller;
+                popup = _codeList.Value.Popup;
+                return true;
+            }
+
+            _codeList = null;
+            _codeListReadiness = AbyssPopupReadiness.None;
+        }
+
+        controller = null!;
+        popup = null!;
+        return false;
+    }
+
+    public static bool TryGetActiveCodeReplace(out AbyssCodeReplacePopupController controller, out AbyssCodeReplacePopup popup)
+        => TryGetActive(ref _codeReplace, out controller, out popup);
+
+    public static bool TryGetActiveCodeReplaceComplete(out AbyssCodeReplaceCompletePopupController controller, out AbyssCodeReplaceCompletePopup popup)
+        => TryGetActive(ref _codeReplaceComplete, out controller, out popup);
+
+    public static bool TryGetActiveCodeLevelUp(out AbyssCodeLevelUpPopupController controller, out AbyssCodeLevelUpPopup popup)
+        => TryGetActive(ref _codeLevelUp, out controller, out popup);
+
+    public static AbyssPopupReadiness GetCodeSelectReadiness()
+    {
+        lock (CacheLock)
+        {
+            if (!_codeSelect.HasValue)
+            {
+                _codeSelectReadiness = AbyssPopupReadiness.None;
+                return AbyssPopupReadiness.None;
+            }
+
+            AbyssCodeSelectPopupController ctrl = _codeSelect.Value.Controller;
+            AbyssCodeSelectPopup popup = _codeSelect.Value.Popup;
+            if (popup == null || popup.Pointer == IntPtr.Zero)
+            {
+                _codeSelect = null;
+                ResetCodeSelectTrackingLocked();
+                return AbyssPopupReadiness.None;
+            }
+
+            if (SafeIsClosing(popup))
+            {
+                _codeSelectReadiness = AbyssPopupReadiness.Closing;
+                return AbyssPopupReadiness.Closing;
+            }
+
+            if (!IsPopupActive(popup))
+            {
+                _codeSelect = null;
+                ResetCodeSelectTrackingLocked();
+                return AbyssPopupReadiness.None;
+            }
+
+            bool ready = false;
+            try
+            {
+                ready = ctrl._model?.DetailViewModels != null &&
+                        popup._abyssCodeDetailViews != null &&
+                        !(popup._touchGuardRoot != null && popup._touchGuardRoot.activeInHierarchy);
+            }
+            catch
+            {
+                ready = false;
+            }
+
+            if (ready)
+            {
+                _codeSelectReadiness = AbyssPopupReadiness.Ready;
+                return AbyssPopupReadiness.Ready;
+            }
+
+            if (_codeSelectReadiness == AbyssPopupReadiness.Ready)
+            {
+                _codeSelectReadiness = AbyssPopupReadiness.Initializing;
+            }
+
+            return _codeSelectReadiness == AbyssPopupReadiness.None
+                ? AbyssPopupReadiness.Captured
+                : _codeSelectReadiness;
+        }
+    }
+
+    public static AbyssPopupReadiness GetCodeListReadiness()
+    {
+        lock (CacheLock)
+        {
+            if (!_codeList.HasValue)
+            {
+                _codeListReadiness = AbyssPopupReadiness.None;
+                return AbyssPopupReadiness.None;
+            }
+
+            AbyssCodeListPopupController ctrl = _codeList.Value.Controller;
+            AbyssCodeListPopup popup = _codeList.Value.Popup;
+            if (popup == null || popup.Pointer == IntPtr.Zero)
+            {
+                _codeList = null;
+                _codeListReadiness = AbyssPopupReadiness.None;
+                return AbyssPopupReadiness.None;
+            }
+
+            if (SafeIsClosing(popup))
+            {
+                _codeListReadiness = AbyssPopupReadiness.Closing;
+                return AbyssPopupReadiness.Closing;
+            }
+
+            if (!IsPopupActive(popup))
+            {
+                _codeList = null;
+                _codeListReadiness = AbyssPopupReadiness.None;
+                return AbyssPopupReadiness.None;
+            }
+
+            bool ready = false;
+            try
+            {
+                ready = ctrl._modelDictionary != null &&
+                        ctrl._popup != null &&
+                        popup._tabGroupView != null;
+            }
+            catch
+            {
+                ready = false;
+            }
+
+            if (ready)
+            {
+                _codeListReadiness = AbyssPopupReadiness.Ready;
+                return AbyssPopupReadiness.Ready;
+            }
+
+            if (_codeListReadiness == AbyssPopupReadiness.Ready)
+            {
+                _codeListReadiness = AbyssPopupReadiness.Initializing;
+            }
+
+            return _codeListReadiness == AbyssPopupReadiness.None
+                ? AbyssPopupReadiness.Captured
+                : _codeListReadiness;
+        }
+    }
+
+    public static int GetCodeSelectRerollSequence(AbyssCodeSelectPopup? popup)
+    {
+        if (popup == null || popup.Pointer == IntPtr.Zero)
+        {
+            return 0;
+        }
+
+        int instanceId = SafeGetInstanceId(popup);
+        lock (CacheLock)
+        {
+            if (popup.Pointer == _codeSelectRerollPopupPtr && instanceId == _codeSelectRerollPopupInstanceId)
+            {
+                return _codeSelectRerollSequence;
+            }
+
+            return 0;
+        }
+    }
 
     public static bool TryGetActiveCodeReceived(out AbyssCodeReceivedPopupController controller, out AbyssCodeReceivedPopup popup)
         => TryGetActive(ref _codeReceived, out controller, out popup);
@@ -558,10 +834,46 @@ public static class AbyssNavHooks
         => Capture(ref _boostConfirm, __instance, __0);
 
     private static void CodeSelectSetupPostfix(AbyssCodeSelectPopupController __instance, AbyssCodeSelectPopup __0)
-        => Capture(ref _codeSelect, __instance, __0);
+        => CaptureCodeSelect(__instance, __0, isInitAsync: false);
 
     private static void CodeSelectInitAsyncPostfix(AbyssCodeSelectPopupController __instance, AbyssCodeSelectPopup __0)
-        => Capture(ref _codeSelect, __instance, __0);
+        => CaptureCodeSelect(__instance, __0, isInitAsync: true);
+
+    private static void CodeSelectUpdateRerollPostfix(AbyssCodeSelectPopup __instance)
+    {
+        if (__instance == null || __instance.Pointer == IntPtr.Zero)
+        {
+            return;
+        }
+
+        int instanceId = SafeGetInstanceId(__instance);
+        lock (CacheLock)
+        {
+            if (__instance.Pointer != _codeSelectRerollPopupPtr || instanceId != _codeSelectRerollPopupInstanceId)
+            {
+                _codeSelectRerollPopupPtr = __instance.Pointer;
+                _codeSelectRerollPopupInstanceId = instanceId;
+                _codeSelectRerollSequence = 0;
+            }
+
+            _codeSelectRerollSequence++;
+        }
+    }
+
+    private static void CodeListSetupPostfix(AbyssCodeListPopupController __instance, AbyssCodeListPopup __0)
+        => CaptureAsyncPopup(ref _codeList, ref _codeListReadiness, __instance, __0, isInitAsync: false);
+
+    private static void CodeListInitAsyncPostfix(AbyssCodeListPopupController __instance, AbyssCodeListPopup __0)
+        => CaptureAsyncPopup(ref _codeList, ref _codeListReadiness, __instance, __0, isInitAsync: true);
+
+    private static void CodeReplaceSetupPostfix(AbyssCodeReplacePopupController __instance, AbyssCodeReplacePopup __0)
+        => Capture(ref _codeReplace, __instance, __0);
+
+    private static void CodeReplaceCompleteSetupPostfix(AbyssCodeReplaceCompletePopupController __instance, AbyssCodeReplaceCompletePopup __0)
+        => Capture(ref _codeReplaceComplete, __instance, __0);
+
+    private static void CodeLevelUpSetupPostfix(AbyssCodeLevelUpPopupController __instance, AbyssCodeLevelUpPopup __0)
+        => Capture(ref _codeLevelUp, __instance, __0);
 
     private static void CodeReceivedSetupPostfix(AbyssCodeReceivedPopupController __instance, AbyssCodeReceivedPopup __0)
         => Capture(ref _codeReceived, __instance, __0);
@@ -574,6 +886,103 @@ public static class AbyssNavHooks
 
     private static void ContentAcquiredSetupPostfix(NetherContentAcquiredPopupController __instance, NetherContentAcquiredPopup __0)
         => Capture(ref _contentAcquired, __instance, __0);
+
+    private static void CaptureCodeSelect(AbyssCodeSelectPopupController? controller, AbyssCodeSelectPopup? popup, bool isInitAsync)
+    {
+        if (controller == null || popup == null || popup.Pointer == IntPtr.Zero)
+        {
+            return;
+        }
+
+        int instanceId = SafeGetInstanceId(popup);
+        lock (CacheLock)
+        {
+            bool isSameTracked = _codeSelect.HasValue &&
+                                 _codeSelect.Value.Popup != null &&
+                                 _codeSelect.Value.Popup.Pointer == popup.Pointer &&
+                                 _codeSelectRerollPopupPtr == popup.Pointer &&
+                                 _codeSelectRerollPopupInstanceId == instanceId &&
+                                 _codeSelectReadiness != AbyssPopupReadiness.Closing;
+
+            _codeSelect = (controller, popup);
+            if (!isSameTracked)
+            {
+                _codeSelectRerollPopupPtr = popup.Pointer;
+                _codeSelectRerollPopupInstanceId = instanceId;
+                _codeSelectRerollSequence = 0;
+                _codeSelectReadiness = isInitAsync ? AbyssPopupReadiness.Initializing : AbyssPopupReadiness.Captured;
+            }
+            else if (isInitAsync && _codeSelectReadiness is AbyssPopupReadiness.None or AbyssPopupReadiness.Captured)
+            {
+                _codeSelectReadiness = AbyssPopupReadiness.Initializing;
+            }
+        }
+    }
+
+    private static void CaptureAsyncPopup<TController, TPopup>(
+        ref (TController Controller, TPopup Popup)? slot,
+        ref AbyssPopupReadiness readiness,
+        TController? controller,
+        TPopup? popup,
+        bool isInitAsync)
+        where TController : class
+        where TPopup : PopupBase
+    {
+        if (controller == null || popup == null || popup.Pointer == IntPtr.Zero)
+        {
+            return;
+        }
+
+        lock (CacheLock)
+        {
+            bool isSame = slot.HasValue &&
+                          slot.Value.Popup != null &&
+                          slot.Value.Popup.Pointer == popup.Pointer &&
+                          readiness != AbyssPopupReadiness.Closing;
+
+            slot = (controller, popup);
+            if (!isSame)
+            {
+                readiness = isInitAsync ? AbyssPopupReadiness.Initializing : AbyssPopupReadiness.Captured;
+            }
+            else if (isInitAsync && readiness is AbyssPopupReadiness.None or AbyssPopupReadiness.Captured)
+            {
+                readiness = AbyssPopupReadiness.Initializing;
+            }
+        }
+    }
+
+    private static void ResetCodeSelectTrackingLocked()
+    {
+        _codeSelectReadiness = AbyssPopupReadiness.None;
+        _codeSelectRerollPopupPtr = IntPtr.Zero;
+        _codeSelectRerollPopupInstanceId = 0;
+        _codeSelectRerollSequence = 0;
+    }
+
+    private static bool SafeIsClosing(PopupBase popup)
+    {
+        try
+        {
+            return popup.IsClosing;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static int SafeGetInstanceId(UnityEngine.Object obj)
+    {
+        try
+        {
+            return obj.GetInstanceID();
+        }
+        catch
+        {
+            return 0;
+        }
+    }
 
     private static void Capture<TController, TPopup>(
         ref (TController Controller, TPopup Popup)? slot,
