@@ -1,7 +1,14 @@
 import { useRef, useState } from "react";
 import { Navigation2, RefreshCw, Repeat2, ShieldCheck } from "lucide-react";
 import { message, type Plugin } from "./plugin";
-import { decisions, isNavPausedState, modes, navStateLabel, normalizeNavState } from "./model";
+import {
+  decisions,
+  generalSlStateLabel,
+  isNavPausedState,
+  modes,
+  navStateLabel,
+  normalizeNavState,
+} from "./model";
 
 interface ToggleProps {
   active: boolean;
@@ -70,8 +77,21 @@ export function Toggle({ active, label, onToggle, ...props }: ToggleProps) {
 }
 
 export function Switches({ plugin, home = false }: { plugin: Plugin; home?: boolean }) {
-  const { status, controls, navControls, online } = plugin;
+  const { status, controls, generalSlControls, navControls, online } = plugin;
   const sl = status?.abyssSl;
+  const gsl = status?.generalSl;
+  const gslState = normalizeNavState(gsl?.state);
+  const gslInfo = !online
+    ? "未连接"
+    : !gsl
+      ? "待接入"
+      : gslState && gslState !== "idle"
+        ? generalSlStateLabel(gsl.state)
+        : gsl.enabled
+          ? gsl.hasCondition
+            ? "已开启"
+            : "未设条件"
+          : "已关闭";
   const nav = status?.abyssNav;
   const navState = normalizeNavState(nav?.state);
   const navInfo = !online
@@ -101,10 +121,10 @@ export function Switches({ plugin, home = false }: { plugin: Plugin; home?: bool
     home ? {
       name: "通用 SL",
       Icon: Repeat2,
-      on: false,
-      info: "接口未接入",
-      pending: false,
-      change: undefined,
+      on: !!gsl?.enabled,
+      info: gslInfo,
+      pending: generalSlControls.isPending,
+      change: gsl ? () => generalSlControls.mutate({ enabled: !gsl.enabled }) : undefined,
     } : {
       name: "战败保护",
       Icon: ShieldCheck,
@@ -243,14 +263,22 @@ export function Context({ plugin }: { plugin: Plugin }) {
 }
 
 export function RunNotice({ plugin }: { plugin: Plugin }) {
-  const { online, status, controls, navControls, resumeCodePicker } = plugin;
+  const { online, status, controls, generalSlControls, navControls, resumeCodePicker } = plugin;
   const sl = status?.abyssSl;
+  const gsl = status?.generalSl;
   const nav = status?.abyssNav;
   if (controls.error)
     return (
       <div role="alert" className="ac-alert">
         {message(controls.error)}
         <button onClick={() => controls.reset()}>关闭</button>
+      </div>
+    );
+  if (generalSlControls.error)
+    return (
+      <div role="alert" className="ac-alert">
+        {message(generalSlControls.error)}
+        <button onClick={() => generalSlControls.reset()}>关闭</button>
       </div>
     );
   if (navControls.error)
@@ -274,6 +302,15 @@ export function RunNotice({ plugin }: { plugin: Plugin }) {
         {sl.statusMessage}
         <button disabled={controls.isPending} onClick={() => controls.mutate("abort")}>
           中止本次返图
+        </button>
+      </div>
+    );
+  if (gsl && gsl.state && gsl.state.toLowerCase() !== "idle")
+    return (
+      <div role="status" className="ac-alert">
+        {gsl.statusMessage}
+        <button disabled={generalSlControls.isPending} onClick={() => generalSlControls.mutate("abort")}>
+          中止本次重试
         </button>
       </div>
     );
@@ -342,7 +379,7 @@ export function RunNotice({ plugin }: { plugin: Plugin }) {
           </button>
         </div>
       );
-    if (sl.enabled && !status.loot.captureEnabled)
+    if ((sl.enabled || !!gsl?.enabled) && !status.loot.captureEnabled)
       return (
         <div role="alert" className="ac-alert">
           掉落捕获已关闭，自动 SL 无法获取掉落。
@@ -350,7 +387,7 @@ export function RunNotice({ plugin }: { plugin: Plugin }) {
       );
     return null;
   }
-  if (sl.enabled && !status.loot.captureEnabled)
+  if ((sl.enabled || !!gsl?.enabled) && !status.loot.captureEnabled)
     return (
       <div role="alert" className="ac-alert">
         掉落捕获已关闭，自动 SL 无法获取掉落。

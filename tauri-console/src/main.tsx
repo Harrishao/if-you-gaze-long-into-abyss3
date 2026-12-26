@@ -33,7 +33,7 @@ function App() {
   const [section, select] = useSection();
   const abyss = section === "abyss";
   const [page, setPage] = useState<Page>();
-  const plugin = usePlugin(abyss, abyss && page === "code");
+  const plugin = usePlugin(abyss, abyss && page === "code", section === "general");
   const appearance = useAppearance();
   const [zoom, setZoom] = useState(false);
   const workspace = useRef<HTMLDivElement>(null);

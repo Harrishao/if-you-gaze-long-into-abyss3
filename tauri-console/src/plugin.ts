@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, discover, ports } from "./api";
-import type { AbyssNavSettings, Rules, Settings, Status } from "./model";
+import type {
+  AbyssNavSettings,
+  Condition,
+  GeneralSlConditionDocument,
+  GeneralSlSettings,
+  Rules,
+  Settings,
+  Status,
+} from "./model";
 
 export const message = (error: Error) =>
   error instanceof ApiError && error.status !== 504
@@ -19,7 +27,7 @@ export function useDebounced<T>(value: T, delay: number) {
 }
 type Connection = { port: number; status: Status };
 
-export function usePlugin(inAbyss: boolean, showCodePolicy: boolean) {
+export function usePlugin(inAbyss: boolean, showCodePolicy: boolean, inGeneralSl = false) {
   const cache = useQueryClient();
   const verified = useRef<number>();
   const connection = useQuery({
@@ -81,6 +89,12 @@ export function usePlugin(inAbyss: boolean, showCodePolicy: boolean) {
     refetchInterval: (q) =>
       q.state.status === "error" || !q.state.data?.available ? 5000 : false,
   });
+  const generalSlCondition = useQuery({
+    queryKey: [port, "generalSlCondition"],
+    enabled: online && inGeneralSl && !!status?.generalSl,
+    queryFn: ({ signal }) => client.generalSlCondition(signal),
+    refetchInterval: (q) => (q.state.status === "error" ? 5000 : false),
+  });
   const seen = useRef<string>();
   const count = status?.loot;
   useEffect(() => {
@@ -103,6 +117,40 @@ export function usePlugin(inAbyss: boolean, showCodePolicy: boolean) {
       );
     },
     onError: () => void connection.refetch(),
+  });
+
+  const generalSlControls = useMutation({
+    mutationFn: (patch: GeneralSlSettings | "abort") =>
+      patch === "abort" ? client.generalSlAbort() : client.generalSlSettings(patch),
+    onSuccess: async (generalSl) => {
+      await cache.cancelQueries({ queryKey: ["connection"] });
+      cache.setQueryData<Connection>(["connection"], (old) =>
+        old?.port === port ? { ...old, status: { ...old.status, generalSl } } : old,
+      );
+    },
+    onError: () => void connection.refetch(),
+  });
+
+  const saveGeneralSlCondition = useMutation({
+    mutationFn: (condition: Condition | null) =>
+      condition === null ? client.clearGeneralSlCondition() : client.saveGeneralSlCondition(condition),
+    onSuccess: async (doc) => {
+      await cache.cancelQueries({ queryKey: [port, "generalSlCondition"] });
+      cache.setQueryData<GeneralSlConditionDocument>([port, "generalSlCondition"], doc);
+      await cache.cancelQueries({ queryKey: ["connection"] });
+      cache.setQueryData<Connection>(["connection"], (old) =>
+        old?.port === port && old.status.generalSl
+          ? {
+              ...old,
+              status: {
+                ...old.status,
+                generalSl: { ...old.status.generalSl, hasCondition: doc.condition !== null },
+              },
+            }
+          : old,
+      );
+    },
+    onError: () => void generalSlCondition.refetch(),
   });
 
   const automation = useMutation({
@@ -148,6 +196,9 @@ export function usePlugin(inAbyss: boolean, showCodePolicy: boolean) {
     status,
     connection,
     controls,
+    generalSlControls,
+    saveGeneralSlCondition,
+    generalSlCondition,
     automation,
     navControls,
     resumeCodePicker,

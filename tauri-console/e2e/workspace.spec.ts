@@ -25,10 +25,29 @@ async function connect(page: Page, width = 630) {
   };
   const status = {
     abyssSl: { enabled: false, state: "Idle", defeatProtectionEnabled: true },
+    generalSl: {
+      enabled: false,
+      state: "Idle",
+      statusMessage: "空闲",
+      isBattleActive: false,
+      activeEngine: null as string | null,
+      activeQuestType: null as number | null,
+      activeQuestId: null as number | null,
+      isCombatTimeFrozen: false,
+      hasCondition: false,
+      totalEvaluatedCount: 0,
+      totalKeepCount: 0,
+      totalRerollCount: 0,
+      totalPassThroughCount: 0,
+      totalDefeatTriggeredCount: 0,
+      totalRetryClickedCount: 0,
+      lastEvaluation: null,
+    },
     abyssNav: { enabled: false, state: "idle", enableSmartTripleTicket: true, tripleTicketStartFloor: 90 },
     loot: { captureEnabled: true, recentCount: 500 },
     automation,
   };
+  let generalConditionRaw = '{"schemaVersion":1,"updatedAtUtc":"2026-12-27T00:00:00Z","condition":null}';
   const stamp = "2026-12-23T09:20:11Z";
   const logs = ["每日免费钻", "未找到任务", "领取邮件失败"].map((message, i) => ({
     id: i + 1,
@@ -42,8 +61,15 @@ async function connect(page: Page, width = 630) {
       url = new URL(req.url());
     const key = url.pathname.slice(8);
     const body = req.postDataJSON();
-    if (req.method() !== "GET") writes.push([key, body]);
+    const rawBody = req.postData();
+    if (req.method() !== "GET") writes.push([key, key === "general-sl/condition" && rawBody ? rawBody : body]);
     const reply = (json: unknown) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "*" }, json });
+    const replyRaw = (raw: string) =>
+      route.fulfill({
+        headers: { "Access-Control-Allow-Origin": "*" },
+        contentType: "application/json",
+        body: raw,
+      });
     switch (key) {
       case "health":
         return reply({ ok: true, apiVersion: 1, pluginName: "IfYouGazeLongIntoAbyss3" });
@@ -51,10 +77,32 @@ async function connect(page: Page, width = 630) {
         return reply(status);
       case "catalog":
         return reply({ dailyTasks, rewardTasks, presetItems: [] });
+      case "catalog/resolve-item":
+        return reply({ name: "炎之弓", contentType: 70 });
       case "abyss-sl/rules":
         return reply({ nether1: [], nether2: [] });
       case "abyss-sl/settings":
         return reply(Object.assign(status.abyssSl, body));
+      case "general-sl/status":
+        return reply(status.generalSl);
+      case "general-sl/settings":
+        return reply(Object.assign(status.generalSl, body));
+      case "general-sl/abort":
+        status.generalSl.state = "Idle";
+        return reply(status.generalSl);
+      case "general-sl/condition":
+        if (req.method() === "GET") return replyRaw(generalConditionRaw);
+        if (req.method() === "DELETE") {
+          status.generalSl.hasCondition = false;
+          generalConditionRaw = '{"schemaVersion":1,"updatedAtUtc":"2026-12-27T00:00:02Z","condition":null}';
+          return replyRaw(generalConditionRaw);
+        }
+        status.generalSl.hasCondition = true;
+        generalConditionRaw =
+          '{"schemaVersion":1,"updatedAtUtc":"2026-12-27T00:00:01Z","condition":' +
+          rawBody!.slice(rawBody!.indexOf('{"type"'), -1) +
+          "}";
+        return replyRaw(generalConditionRaw);
       case "automation/settings":
         if ("autoDismissPopups" in body) automation.autoDismissPopupsEnabled = body.autoDismissPopups;
         else Object.assign(automation.tasks, body);
@@ -256,13 +304,31 @@ test("log cursor, level and search remain separate from captures and local SL co
   await page.getByLabel("搜索捕获记录").fill("110001");
   await expect(page.getByText("110001")).toBeVisible();
   await tab(page, "通用 SL").click();
-  await expect(page.getByRole("switch", { name: "通用 SL" })).toBeDisabled();
+  await expect(page.getByRole("switch", { name: "通用 SL" })).toBeEnabled();
+  await page.getByRole("switch", { name: "通用 SL" }).click();
+  await expect(page.getByRole("switch", { name: "通用 SL" })).toBeChecked();
   await button(page, "添加").click();
   await expect(button(page, "装备袋")).toHaveCount(0);
   await button(page, "物品").click();
   await page.getByLabel("物品 ID").fill("9223372036854775807");
-  await button(page, "保存本地草稿").click();
+  await button(page, "保存").click();
+  await expect(page.getByText("已同步到插件")).toBeVisible();
+  await tab(page, "主页").click();
+  await expect(page.getByRole("switch", { name: "通用 SL" })).toBeChecked();
+  await expect(page.getByText("透镜 × 2")).toBeVisible();
   await page.reload();
+  await expect(page.getByText("已连接", { exact: true })).toBeVisible();
+  await tab(page, "通用 SL").click();
   await expect(page.getByLabel("物品 ID")).toHaveValue("9223372036854775807");
-  expect(writes).toEqual([["logs/clear", null]]);
+  await button(page, "清空条件").click();
+  await expect(page.getByText("当前未设置放行条件（默认全部放行）").first()).toBeVisible();
+  expect(writes).toEqual([
+    ["logs/clear", null],
+    ["general-sl/settings", { enabled: true }],
+    [
+      "general-sl/condition",
+      '{"condition":{"type":"or","children":[{"type":"item","contentIds":[9223372036854775807],"contentType":null,"minCount":1,"label":null}]}}',
+    ],
+    ["general-sl/condition", null],
+  ]);
 });

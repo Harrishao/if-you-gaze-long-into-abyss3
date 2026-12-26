@@ -65,6 +65,51 @@ export interface AbyssStatus {
   lastEvaluation: Evaluation | null;
 }
 export type Settings = Partial<Pick<AbyssStatus, "enabled" | "defeatProtectionEnabled">>;
+export interface GeneralSlEvaluation {
+  decision: "keep" | "reroll" | "passThrough";
+  captureId: Id;
+  source: string;
+  questType: number;
+  questId: Id;
+  reason: string;
+  matchedDropIndices: number[];
+  warnings: string[];
+}
+export interface GeneralSlStatus {
+  enabled: boolean;
+  state: string;
+  statusMessage: string;
+  isBattleActive: boolean;
+  activeEngine: string | null;
+  activeQuestType: number | null;
+  activeQuestId: Id | null;
+  isCombatTimeFrozen: boolean;
+  hasCondition: boolean;
+  totalEvaluatedCount: number;
+  totalKeepCount: number;
+  totalRerollCount: number;
+  totalPassThroughCount: number;
+  totalDefeatTriggeredCount: number;
+  totalRetryClickedCount: number;
+  lastEvaluation: GeneralSlEvaluation | null;
+}
+export interface GeneralSlConditionDocument {
+  schemaVersion: number;
+  updatedAtUtc: string;
+  condition: Condition | null;
+}
+export type GeneralSlSettings = Partial<Pick<GeneralSlStatus, "enabled">>;
+export const generalDecisions = { keep: "命中保留", reroll: "战败再战", passThrough: "直接放行" } as const;
+const generalSlStateLabels: Record<string, string> = {
+  idle: "待命",
+  waitingforbattlescene: "等待进战",
+  waitingforbattleready: "等待就绪",
+  waitingforretry: "等待再挑战",
+};
+export function generalSlStateLabel(state?: string | null): string {
+  const key = (state ?? "").trim().toLowerCase();
+  return generalSlStateLabels[key] ?? (state || "待命");
+}
 export type AbyssNavState =
   | "idle"
   | "running"
@@ -331,6 +376,7 @@ export interface Status {
   automation?: Automation;
   activeScene?: string;
   abyssSl: AbyssStatus;
+  generalSl?: GeneralSlStatus;
   abyssNav?: AbyssNavStatus;
   loot: {
     captureEnabled: boolean;

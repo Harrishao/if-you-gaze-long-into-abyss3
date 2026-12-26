@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowDownToLine, Check, Gift, Play, Square } from "lucide-react";
 import { ApiError } from "./api";
 import { CaptureRow, clockText, useCaptures, useFollow } from "./Logs";
-import { decisions, type Automation, type Flow } from "./model";
+import { decisions, generalDecisions, type Automation, type Flow } from "./model";
 import { message, type Plugin } from "./plugin";
 import { Switches, Toggle } from "./ui";
 
@@ -131,11 +131,16 @@ function Monitor({ plugin, visible }: { plugin: Plugin; visible: boolean }) {
   const auto = status?.automation;
   const activities = auto?.recentActivities ?? [];
   const sl = status?.abyssSl;
-  const autoLoot = !!sl?.enabled && !running(auto);
+  const gsl = status?.generalSl;
+  const autoLoot = (!!sl?.enabled || !!gsl?.enabled) && !running(auto);
   const [loot, setLoot] = useState(autoLoot);
   useEffect(() => setLoot(autoLoot), [autoLoot, auto?.runSeq]);
   const capture = useCaptures(plugin, visible && loot, 12);
-  const last = sl?.lastEvaluation;
+  const lastAbyss = sl?.lastEvaluation;
+  const lastGeneral = gsl?.lastEvaluation;
+  const showGeneral =
+    !!lastGeneral &&
+    (!lastAbyss || BigInt(lastGeneral.captureId) >= BigInt(lastAbyss.captureId));
   const tail = useFollow(visible && !loot, activities.at(-1)?.id);
   return (
     <section className="ac-sheet iy-monitor" aria-label="运行监控">
@@ -161,16 +166,23 @@ function Monitor({ plugin, visible }: { plugin: Plugin; visible: boolean }) {
         {!online
           ? "等待游戏连接"
           : loot
-            ? last
-              ? "最近深渊判定 #" +
-                last.captureId +
+            ? showGeneral && lastGeneral
+              ? "最近通用判定 #" +
+                String(lastGeneral.captureId) +
                 " · " +
-                decisions[last.decision] +
+                generalDecisions[lastGeneral.decision] +
                 "  " +
-                (last.matchedRuleNames?.join("、") || last.reason)
-              : status?.loot.captureEnabled
-                ? "最近 12 次捕获"
-                : "掉落捕获已关闭"
+                lastGeneral.reason
+              : lastAbyss
+                ? "最近深渊判定 #" +
+                  String(lastAbyss.captureId) +
+                  " · " +
+                  decisions[lastAbyss.decision] +
+                  "  " +
+                  (lastAbyss.matchedRuleNames?.join("、") || lastAbyss.reason)
+                : status?.loot.captureEnabled
+                  ? "最近 12 次捕获"
+                  : "掉落捕获已关闭"
             : auto?.statusMessage || flowStatus(plugin)}
       </div>
       {loot ? (

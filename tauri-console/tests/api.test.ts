@@ -251,3 +251,76 @@ it("sends codePickerObserveOnly in navSettings patch", async () => {
     body: '{"codePickerObserveOnly":true}',
   });
 });
+
+it("wires general-sl endpoints with BigInt preservation and optional resolve contentType probing", async () => {
+  const sampleCond = {
+    type: "item" as const,
+    contentIds: [9223372036854775807n],
+    contentType: null,
+    minCount: 1,
+  };
+  const call = vi
+    .fn()
+    .mockResolvedValueOnce(respond({ enabled: false, state: "Idle", hasCondition: false }))
+    .mockResolvedValueOnce(respond({ enabled: true, state: "Idle", hasCondition: false }))
+    .mockResolvedValueOnce(respond({ enabled: true, state: "Idle", hasCondition: false }))
+    .mockResolvedValueOnce(
+      new Response(
+        '{"schemaVersion":1,"updatedAtUtc":"2026-12-27T00:00:00Z","condition":{"type":"item","contentIds":[9223372036854775807],"contentType":null,"minCount":1}}',
+        { status: 200 },
+      ),
+    )
+    .mockResolvedValueOnce(respond({ schemaVersion: 1, updatedAtUtc: "2026-12-27T00:00:01Z", condition: sampleCond }))
+    .mockResolvedValueOnce(respond({ schemaVersion: 1, updatedAtUtc: "2026-12-27T00:00:02Z", condition: null }))
+    .mockResolvedValueOnce(
+      new Response(
+        '{"decision":"keep","captureId":9223372036854775807,"source":"EncounterQuest","questType":5,"questId":99,"reason":"ok","matchedDropIndices":[0],"warnings":[]}',
+        { status: 200 },
+      ),
+    )
+    .mockResolvedValueOnce(respond({ name: "炎之弓", contentType: 70 }))
+    .mockResolvedValueOnce(respond({ name: "鉴定透镜", contentType: 31 }));
+  vi.stubGlobal("fetch", call);
+  const client = api(4396);
+
+  await client.generalSlStatus();
+  await client.generalSlSettings({ enabled: true });
+  await client.generalSlAbort("手动停");
+  const loaded = await client.generalSlCondition();
+  await client.saveGeneralSlCondition(sampleCond);
+  await client.clearGeneralSlCondition();
+  const evalRes = await client.generalSlEvaluatePreview({
+    captureId: 9223372036854775807n,
+    condition: sampleCond,
+  });
+  await client.resolve(14000500, null);
+  await client.resolve(110001, 31);
+
+  expect((loaded.condition as { contentIds: Id[] }).contentIds[0]).toBe(9223372036854775807n);
+  expect(evalRes.captureId).toBe(9223372036854775807n);
+
+  const calls = call.mock.calls.map(([url, init]) => [
+    String(url).split("/v1/")[1],
+    init?.method ?? "GET",
+    init?.body,
+  ]);
+  expect(calls).toEqual([
+    ["general-sl/status", "GET", undefined],
+    ["general-sl/settings", "PUT", '{"enabled":true}'],
+    ["general-sl/abort", "POST", '{"reason":"手动停"}'],
+    ["general-sl/condition", "GET", undefined],
+    [
+      "general-sl/condition",
+      "PUT",
+      '{"condition":{"type":"item","contentIds":[9223372036854775807],"contentType":null,"minCount":1}}',
+    ],
+    ["general-sl/condition", "DELETE", undefined],
+    [
+      "general-sl/evaluate-preview",
+      "POST",
+      '{"captureId":9223372036854775807,"condition":{"type":"item","contentIds":[9223372036854775807],"contentType":null,"minCount":1}}',
+    ],
+    ["catalog/resolve-item?contentId=14000500", "GET", undefined],
+    ["catalog/resolve-item?contentId=110001&contentType=31", "GET", undefined],
+  ]);
+});

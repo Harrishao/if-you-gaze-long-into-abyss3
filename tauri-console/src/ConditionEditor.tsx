@@ -98,7 +98,7 @@ function ItemInput({
 }: {
   plugin: Plugin;
   id: Id;
-  type: number;
+  type?: number | null;
   label?: string | null;
   change: (id: Id) => void;
   flush?: () => void;
@@ -109,12 +109,14 @@ function ItemInput({
   }, [id]);
   const stable = useDebounced(id, 350);
   const lookup = useQuery({
-    queryKey: [plugin.port, "item", type, String(stable)],
+    queryKey: [plugin.port, "item", type ?? "auto", String(stable)],
     enabled: plugin.online && !!stable && stable === id,
     queryFn: ({ signal }) => plugin.client.resolve(stable, type, signal),
     staleTime: 300000,
   });
-  const preset = plugin.catalog.data?.presetItems?.find((p) => p.contentId === id && p.contentType === type);
+  const preset = plugin.catalog.data?.presetItems?.find(
+    (p) => p.contentId === id && (type == null || p.contentType === type),
+  );
   const name = (id === stable ? lookup.data?.name : null) || preset?.label || label || "物品 ID";
   return (
     <span className="ac-line ac-iteminput">
@@ -149,7 +151,7 @@ function ItemFields({ value, change, flush, plugin }: Props<Item>) {
           <ItemInput
             id={id}
             plugin={plugin}
-            type={value.contentType ?? 31}
+            type={value.contentType ?? null}
             label={value.contentIds.length === 1 ? value.label : null}
             flush={flush}
             change={(updated) =>
@@ -252,7 +254,7 @@ function ConditionNode({ value, plugin, change, flush, remove, itemsOnly }: Prop
     setAdding(false);
   };
   const newItem = (): Item => itemsOnly
-    ? { type: "item", contentIds: [0], contentType: 31, minCount: 1 }
+    ? { type: "item", contentIds: [0], contentType: null, minCount: 1 }
     : lens(plugin.catalog.data);
   return (
     <div className={"ac-group" + (remove ? "" : " ac-rootgroup")}>

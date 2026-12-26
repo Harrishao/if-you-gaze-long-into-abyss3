@@ -24,7 +24,12 @@ import type {
   Bucket,
   Capture,
   Catalog,
+  Condition,
   Evaluation,
+  GeneralSlConditionDocument,
+  GeneralSlEvaluation,
+  GeneralSlSettings,
+  GeneralSlStatus,
   Id,
   LogLevel,
   LogPage,
@@ -134,12 +139,37 @@ export function api(port: number) {
     stats: (signal?: AbortSignal) => get<Record<Bucket, Stats>>("loot/stats", signal),
     recent: (mode: Mode, signal?: AbortSignal) =>
       get<{ items: Capture[] }>("loot/recent?source=" + mode + "&limit=500", signal),
-    resolve: (id: Id, type: number, signal?: AbortSignal) =>
-      get<{ name: string }>("catalog/resolve-item?contentId=" + id + "&contentType=" + type, signal),
+    resolve: (id: Id, type?: number | null, signal?: AbortSignal) =>
+      get<{ name: string; contentType?: number }>(
+        "catalog/resolve-item?contentId=" + id + (type != null && type > 0 ? "&contentType=" + type : ""),
+        signal,
+      ),
     preview: (captureId: Id, rules: Rule[], signal?: AbortSignal) =>
       request<Evaluation>(port, "abyss-sl/evaluate-preview", "POST", { captureId, rules }, signal),
     settings: (patch: Settings) => request<AbyssStatus>(port, "abyss-sl/settings", "PUT", patch),
     abort: () => request<AbyssStatus>(port, "abyss-sl/abort", "POST"),
+    generalSlStatus: (signal?: AbortSignal) => get<GeneralSlStatus>("general-sl/status", signal),
+    generalSlSettings: (patch: GeneralSlSettings) =>
+      request<GeneralSlStatus>(port, "general-sl/settings", "PUT", patch),
+    generalSlAbort: (reason?: string) =>
+      request<GeneralSlStatus>(port, "general-sl/abort", "POST", reason ? { reason } : undefined),
+    generalSlCondition: (signal?: AbortSignal) =>
+      get<GeneralSlConditionDocument>("general-sl/condition", signal),
+    saveGeneralSlCondition: (condition: Condition | null) =>
+      request<GeneralSlConditionDocument>(port, "general-sl/condition", "PUT", { condition }),
+    clearGeneralSlCondition: () =>
+      request<GeneralSlConditionDocument>(port, "general-sl/condition", "DELETE"),
+    generalSlEvaluatePreview: (
+      req: {
+        captureId?: Id;
+        source?: string;
+        questType?: number;
+        questId?: Id;
+        drops?: unknown[];
+        condition?: Condition | null;
+      },
+      signal?: AbortSignal,
+    ) => request<GeneralSlEvaluation>(port, "general-sl/evaluate-preview", "POST", req, signal),
     navStatus: (signal?: AbortSignal) => get<AbyssNavStatus>("abyss-nav/status", signal),
     navSettings: (patch: AbyssNavSettings) =>
       request<AbyssNavStatus>(port, "abyss-nav/settings", "PUT", patch),
