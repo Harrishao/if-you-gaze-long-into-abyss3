@@ -167,12 +167,6 @@ function ItemFields({ value, change, flush, plugin }: Props<Item>) {
           />
         </span>
       ))}
-      <button
-        className="ac-textbtn"
-        onClick={() => change({ ...value, contentIds: [...value.contentIds, 0] }, true)}
-      >
-        + ID
-      </button>
       {value.contentIds.length > 1 && (
         <button
           className="ac-textbtn"
@@ -190,15 +184,6 @@ function ConditionNode({ value, plugin, change, flush, remove, itemsOnly }: Prop
   const close = remove && (
     <button aria-label="移除条件" className="ac-square" onClick={remove}>
       <X size={15} />
-    </button>
-  );
-  const flip = (
-    <button
-      className="ac-textbtn"
-      title="将此条件取反"
-      onClick={() => change({ type: "not", child: value }, true)}
-    >
-      非
     </button>
   );
   if (value.type === "not")
@@ -271,7 +256,6 @@ function ConditionNode({ value, plugin, change, flush, remove, itemsOnly }: Prop
         </select>
         {value.type === "and" && <span className="ac-note">同一件只计一次</span>}
         <span className="ac-space" />
-        {flip}
         <button className="ac-textbtn" aria-expanded={adding} onClick={() => setAdding(!adding)}>
           <Plus size={14} />
           添加
@@ -283,7 +267,6 @@ function ConditionNode({ value, plugin, change, flush, remove, itemsOnly }: Prop
           {!itemsOnly && <button onClick={() => add(bag())}>装备袋</button>}
           <button onClick={() => add(newItem())}>物品</button>
           <button onClick={() => add({ type: "and", children: [itemsOnly ? newItem() : bag()] })}>条件组</button>
-          <button onClick={() => add({ type: "not", child: newItem() })}>排除物品</button>
           <button className="ac-square" aria-label="取消添加" onClick={() => setAdding(false)}>
             <X size={14} />
           </button>

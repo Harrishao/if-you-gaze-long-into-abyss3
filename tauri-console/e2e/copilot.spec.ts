@@ -237,6 +237,9 @@ test("game controls drag once, keep the editor open on picker Escape and follow 
   await expect(op).toBeVisible();
   await expect(page.locator("select:open")).toHaveCount(0);
   await page.getByRole("button", { name: "添加" }).click();
+  await expect(page.getByRole("button", { name: "+ ID", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "非", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "排除物品", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "窗口主题" }).click();
   for (const theme of ["亮色", "暗色", "跟随系统", "游戏 UI"]) {
     await page.getByRole("button", { name: theme, exact: true }).click();
@@ -244,7 +247,7 @@ test("game controls drag once, keep the editor open on picker Escape and follow 
     await expect(op).toHaveCSS("appearance", theme === "游戏 UI" ? "base-select" : "auto");
     await expect(page.getByText("规则集试算")).toHaveCount(0);
     if (theme === "亮色" || theme === "暗色") {
-      for (const label of ["装备袋", "物品", "条件组", "排除物品"]) {
+      for (const label of ["装备袋", "物品", "条件组"]) {
         await expect(page.locator(".ac-addline").getByRole("button", { name: label, exact: true })).toHaveCSS(
           "border-top-width",
           "1px",

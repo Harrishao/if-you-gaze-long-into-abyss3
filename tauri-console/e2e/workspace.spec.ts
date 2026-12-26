@@ -385,6 +385,14 @@ test("log cursor, level and search remain separate from captures and local SL co
   await expect(page.getByRole("switch", { name: "通用 SL" })).toBeChecked();
   await expect(page.getByRole("button", { name: "保存", exact: true })).toHaveCount(0);
   await button(page, "新建规则").click();
+  await button(page, "添加").click();
+  await expect(button(page, "+ ID")).toHaveCount(0);
+  await expect(button(page, "非")).toHaveCount(0);
+  await expect(button(page, "排除物品")).toHaveCount(0);
+  await expect(button(page, "装备袋")).toHaveCount(0);
+  await expect(button(page, "物品")).toBeVisible();
+  await expect(button(page, "条件组")).toBeVisible();
+  await page.getByRole("button", { name: "取消添加" }).click();
   await page.getByLabel("规则名称").fill("炎之弓规则");
   await page.getByLabel("物品 ID").fill("9223372036854775807");
   await expect
