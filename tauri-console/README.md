@@ -17,7 +17,9 @@
 
 在 Alicia 勾选日常和领奖任务。执行顺序取自插件的任务目录，任务运行期间锁定选择。自动关闭弹窗可以单独开关。主页和 Alicia 都能启动或停止这两条流程，同一时间只运行一条。
 
-点击主页小人可以换人。深渊 SL 和自动寻路与深渊页共用开关。运行监控在日常或领奖开始时显示任务动态，深渊 SL 开启且没有日常流程运行时显示最近掉落。可以手动切换，向上滚动查看旧消息时暂停跟随，点击“回到最新”恢复。
+主页左列是像素小人和运行监控，点击小人可以换人。右列是任务按钮和开关，深渊 SL 和自动寻路与深渊页共用开关。游戏 UI 主题下，“一键做日常”为白色，“一键领奖励”为金色。
+
+运行监控在日常或领奖开始时显示任务动态，深渊 SL 开启且没有日常流程运行时显示最近掉落。可以手动切换，向上滚动查看旧消息时暂停跟随，点击“回到最新”恢复。
 
 ## 日志与通用 SL
 
@@ -51,7 +53,7 @@
 
 Windows 构建环境需要 Node.js、npm、Rust MSVC 工具链、Visual Studio C++ 构建工具和 WebView2。以下命令在 `tauri-console` 目录执行。
 
-Vite 构建时直接引用本仓库的 `reference/Title_Illust_SoundOption.png`，以及同级仓库 `if-you-gaze-long-into-abyss2` 的 `tools/all_sprites_dump/CommonUI_hd` 导航图标和 `tauri-console/web/src/assets/sprites` 小人序列帧。资源不提交到本仓库，缺失时使用备用图标或静态背景。已打包的 exe 无需访问这些目录。
+Vite 构建时直接引用本仓库的 `reference/Title_Illust_SoundOption.png`，以及同级仓库 `if-you-gaze-long-into-abyss2` 的 `tools/all_sprites_dump/CommonUI_hd` 导航图标和 `tauri-console/web/src/assets/sprites` 小人序列帧。资源不提交到本仓库。导航图片缺失时使用备用图标，小人序列帧缺失时由运行监控占满左列。已打包的 exe 无需访问这些目录。
 
 ```powershell
 npm ci

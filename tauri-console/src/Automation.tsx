@@ -47,7 +47,7 @@ function Sprite({ visible }: { visible: boolean }) {
       document.removeEventListener("visibilitychange", play);
     };
   }, [visible, character]);
-  if (!character) return <div className="iy-sprite" aria-hidden="true" />;
+  if (!character) return null;
   return (
     <button
       className="iy-sprite"
@@ -98,7 +98,7 @@ function FlowAction({ plugin, flow }: { plugin: Plugin; flow: Flow }) {
   const empty = tasks.length && !tasks.some((t) => auto?.tasks?.[t.key]);
   return (
     <button
-      className={stop ? "ac-outline ac-danger" : flow === "dailyRoutine" ? "ac-cta" : "ac-outline"}
+      className={stop ? "ac-outline ac-danger" : flow === "rewardClaim" ? "ac-cta" : "ac-outline"}
       disabled={!plugin.online || !auto?.tasks || plugin.automation.isPending || (!stop && (busy || !!empty))}
       title={!stop && empty ? "请在 Alicia 勾选任务" : undefined}
       onClick={() => plugin.automation.mutate(stop ? "stop" : { flow })}
@@ -143,9 +143,9 @@ function Monitor({ plugin, visible }: { plugin: Plugin; visible: boolean }) {
         <h3>运行监控</h3>
         <span className="ac-space" />
         {!loot && !tail.follow && (
-          <button className="ac-textbtn" onClick={tail.resume}>
+          <button className="ac-textbtn" aria-label="回到最新" title="回到最新" onClick={tail.resume}>
             <ArrowDownToLine size={14} />
-            回到最新
+            <span>回到最新</span>
           </button>
         )}
         <div className="ac-segment">
@@ -209,16 +209,16 @@ export function Home({ plugin, visible }: { plugin: Plugin; visible: boolean }) 
           {flowStatus(plugin)}
         </span>
       </div>
-      <section className="iy-stage">
+      <FlowError plugin={plugin} />
+      <div className="iy-home-columns">
         <Sprite visible={visible} />
         <div className="iy-actions">
           <FlowAction plugin={plugin} flow="dailyRoutine" />
           <FlowAction plugin={plugin} flow="rewardClaim" />
         </div>
-      </section>
-      <FlowError plugin={plugin} />
-      <Switches plugin={plugin} home />
-      <Monitor plugin={plugin} visible={visible} />
+        <Monitor plugin={plugin} visible={visible} />
+        <Switches plugin={plugin} home />
+      </div>
     </main>
   );
 }

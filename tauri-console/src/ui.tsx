@@ -31,7 +31,6 @@ export function Toggle({ active, label, onToggle, ...props }: ToggleProps) {
       onPointerDown={(e) => {
         if (props.disabled || !e.isPrimary || e.button !== 0) return;
         handled.current = undefined;
-        // 只有游戏主题提供滑动行程，常规开关沿用浏览器的点击行为。
         const travel = parseFloat(getComputedStyle(e.currentTarget).getPropertyValue("--switch-travel"));
         if (!travel) return;
         drag.current = { id: e.pointerId, start: e.clientX, travel, initial: active };
@@ -50,7 +49,6 @@ export function Toggle({ active, label, onToggle, ...props }: ToggleProps) {
         const dx = e.clientX - d.start;
         const moved = offset !== undefined || Math.abs(dx) >= dragThreshold;
         if (!moved && e.pointerType !== "touch") return;
-        // 只在松手时提交。触屏滑动后可能不派发 click，也可能紧接着派发一次。
         handled.current = e.pointerId;
         const end = (d.initial ? d.travel : 0) + dx;
         const next = moved ? end >= d.travel / 2 : !d.initial;

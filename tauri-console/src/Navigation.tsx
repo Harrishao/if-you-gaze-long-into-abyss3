@@ -37,7 +37,6 @@ export function useSection() {
 function layout() {
   const w = window.innerWidth;
   if (w < 704) return "bottom";
-  // Preserve at least the original 630px workspace even on smaller displays.
   return w >= Math.max(762, screen.availWidth / 2) ? "row" : "stack";
 }
 
@@ -158,7 +157,7 @@ export function Navigation({ section, select }: { section: Section; select: (key
                   <Fallback size={21} />
                 )}
               </span>
-              {key === "abyss" && mode !== "row" ? "深渊 SL" : label}
+              {key === "abyss" && mode !== "row" ? "Abyss Copilot" : label}
             </button>
           );
         })}

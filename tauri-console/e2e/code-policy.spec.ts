@@ -151,7 +151,7 @@ test("compact editor keeps both lists and protects unsaved changes through Escap
   await page.getByRole("navigation").getByText("主页").click();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "展开底部导航" }).click();
-  await page.getByRole("navigation").getByText("深渊 SL").click();
+  await page.getByRole("navigation").getByText("Abyss Copilot").click();
   await expect(page.getByLabel("预设名称")).toHaveValue("独立草稿");
   for (const width of [420, 580, 960]) {
     await page.setViewportSize({ width, height: 800 });

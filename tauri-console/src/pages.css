@@ -3,27 +3,24 @@
   & .iy-page > * { flex-shrink: 0 }
   & .iy-status { color: var(--soft); font-size: 12px }
   & [data-running="true"] { color: var(--mint) }
-  & .iy-stage {
-    flex: 0 0 auto;
-    border-radius: var(--rad);
-    overflow: hidden;
-    border: 1px solid var(--edge2);
+  & .iy-home-columns {
+    flex: 1;
+    min-height: 0;
     display: grid;
-    justify-items: center;
-    background: #19162e;
+    grid-template-columns: minmax(0, 1fr) clamp(196px, 35%, 310px);
+    grid-template-rows: auto minmax(200px, 1fr);
+    gap: 14px;
   }
   & .iy-sprite, & .iy-sprite:enabled:hover {
-    display: flex;
-    align-items: flex-end;
-    width: 100%;
-    padding: 0 0 4px;
-    height: clamp(110px, 23vh, 252px);
-    border-radius: 0;
-    background: url(./home-sky.svg) center / 100% 100%, linear-gradient(#151532 0%, #32316a 43%, #8864a2 82%, #efaa94);
+    place-self: center;
+    height: clamp(122px, 20vh, 234px);
+    max-width: 100%;
+    padding: 0;
+    background: none;
     & img {
       image-rendering: pixelated;
-      height: 87%;
-      max-width: 80%;
+      height: 100%;
+      max-width: 100%;
       object-fit: contain;
       transform-origin: bottom;
       transition: transform .16s;
@@ -33,32 +30,54 @@
     @media (prefers-reduced-motion: reduce) { & img { transition: none } }
   }
   & .iy-actions {
-    width: min(100%, 490px);
-    padding: 8px 15px 18px;
+    grid-column: 2;
+    align-self: center;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
+    gap: 12px;
   }
-  & .iy-actions button { min-height: 42px; font-size: 14px }
-  & .iy-home .ac-switches { flex: none }
-  & .iy-home .ac-switches > div { padding-inline: 12px; gap: 6px }
+  & .iy-home .iy-actions button:is(.ac-cta, .ac-outline) {
+    min-height: clamp(46px, 6.4vh, 64px);
+    font-size: 15px;
+  }
+  & .iy-home .ac-switches {
+    grid-column: 2;
+    align-self: start;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 4px 12px;
+  }
+  & .iy-home .ac-switches > div {
+    padding: 0;
+    min-height: clamp(58px, 7.6vh, 80px);
+    gap: 6px;
+  }
+  & .iy-home .ac-switches > div + div {
+    border-left: 0;
+    border-top: 1px solid var(--edge);
+  }
   & .iy-home .ac-switches strong { white-space: nowrap }
   @container app (max-width: 690px) {
     & .iy-home .ac-switches .ac-ficon { display: none }
   }
   & .iy-monitor {
-    min-height: 198px;
+    grid-area: 2 / 1;
+    container: monitor / inline-size;
     display: flex;
     flex-direction: column;
-    flex: 1 0 198px;
     overflow: hidden;
   }
+  & .iy-home-columns:not(:has(.iy-sprite)) .iy-monitor { grid-row: 1 / -1 }
   & .iy-monitor-head, & .iy-taskhead {
     min-height: 54px;
     padding: 10px 15px;
     border-bottom: 1px solid var(--edge);
     background: color-mix(in srgb,var(--title) 45%,transparent);
   }
+  @container monitor (max-width: 400px) {
+    & .iy-monitor-head { padding-inline: 10px; gap: 6px }
+    & .iy-monitor-head .ac-textbtn span { display: none }
+    & .iy-monitor-head .ac-segment button { padding-inline: 9px; font-size: 13px }
+  }
+  & .iy-monitor .iy-capture > .ac-line { flex-wrap: wrap; gap: 4px 8px }
   & .iy-summary {
     padding: 10px 15px;
     color: var(--key);
@@ -66,7 +85,12 @@
     overflow-wrap: anywhere;
     user-select: text;
   }
-  & .iy-monitor .iy-summary { border-bottom: 1px solid var(--edge); font-size: 12px }
+  & .iy-monitor .iy-summary {
+    border-bottom: 1px solid var(--edge);
+    font-size: 12px;
+    max-height: 76px;
+    overflow: auto;
+  }
   & .iy-tasklist { overflow: hidden }
   & .iy-task {
     padding: 11px 17px;
@@ -115,17 +139,6 @@
   & .iy-logpage .ac-wrap .ac-segment {
     grid-template-columns: repeat(4, 1fr);
     & button { padding-inline: 10px; font-size: 12px }
-  }
-  @media (max-height: 670px) {
-    & .iy-home { gap: 9px; padding-top: 8px }
-    & .iy-home .iy-stage {
-      grid-template-columns: 1fr 36%;
-      align-items: center;
-    }
-    & .iy-sprite { height: 120px }
-    & .iy-actions { padding: 10px 13px; grid-template-columns: 1fr; gap: 8px }
-    & .iy-home .ac-switches { padding-block: 8px }
-    & .iy-monitor { min-height: 165px; flex-basis: 165px }
   }
   & .iy-stream {
     flex: 1;

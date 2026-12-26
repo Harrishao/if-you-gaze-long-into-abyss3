@@ -99,11 +99,58 @@ async function connect(page: Page, width = 630) {
   });
   await page.goto("/");
   await expect(page.getByText("已连接", { exact: true })).toBeVisible();
-  return { writes, logs };
+  return { writes, logs, automation };
 }
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const nav = (page: Page) => page.getByRole("navigation", { name: "主导航" });
 const tab = (page: Page, name: string) => nav(page).getByRole("button", { name, exact: true });
+
+test("home keeps the transparent sprite and monitor to the left of both actions and switches", async ({
+  page,
+}) => {
+  await connect(page);
+  const sprite = button(page, "切换像素小人");
+  const monitor = page.getByRole("region", { name: "运行监控" });
+  const daily = button(page, "一键做日常");
+  const rewards = button(page, "一键领奖励");
+  const switches = page.locator(".iy-home .ac-switches");
+  await sprite.hover();
+  await expect(sprite).toHaveCSS("background-image", "none");
+  await expect(sprite).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(daily).toHaveClass(/ac-outline/);
+  await expect(rewards).toHaveClass(/ac-cta/);
+  for (const [width, height] of [[580, 560], [630, 1050], [800, 850], [960, 850]]) {
+    await page.setViewportSize({ width, height });
+    await expect(monitor).toBeInViewport({ ratio: 1 });
+    await expect(switches).toBeInViewport({ ratio: 1 });
+    const [character, feed, first, second, toggles] = await Promise.all(
+      [sprite, monitor, daily, rewards, switches].map(async (el) => (await el.boundingBox())!),
+    );
+    expect(character.y + character.height).toBeLessThanOrEqual(feed.y);
+    expect(Math.max(character.x + character.width, feed.x + feed.width)).toBeLessThan(
+      Math.min(first.x, second.x, toggles.x),
+    );
+    expect(first.y + first.height).toBeLessThan(second.y);
+    expect(second.y + second.height).toBeLessThan(toggles.y);
+  }
+});
+
+test("a long task history scrolls inside the monitor at the minimum window size", async ({ page }) => {
+  const { automation } = await connect(page, 580);
+  await page.setViewportSize({ width: 580, height: 560 });
+  for (let id = 1; id <= 40; id++) automation.recentActivities.push({ id, message: "任务记录 " + id });
+  automation.runSeq = 40;
+  await button(page, "一键做日常").click();
+  const monitor = page.getByRole("region", { name: "运行监控" });
+  const latest = monitor.getByText("执行 dailyRoutine");
+  await expect(monitor).toBeInViewport({ ratio: 1 });
+  await expect(latest).toBeInViewport();
+  await monitor.locator(".iy-stream").evaluate((el) => (el.scrollTop = 0));
+  await expect(latest).not.toBeInViewport();
+  await button(page, "回到最新").click();
+  await expect(latest).toBeInViewport();
+  await expect(page.locator(".iy-home .ac-switches")).toBeInViewport({ ratio: 1 });
+});
 
 test("navigation follows half-screen, stacked and bottom layouts without displacing the content", async ({
   page,
@@ -123,7 +170,7 @@ test("navigation follows half-screen, stacked and bottom layouts without displac
   await expect(page.locator(".iy-sprite img")).toBeVisible();
   await page.setViewportSize({ width: 800, height: 850 });
   await expect(rail).toHaveAttribute("data-mode", "stack");
-  await tab(page, "深渊 SL").click();
+  await tab(page, "Abyss Copilot").click();
   await button(page, "查看示例地图").click();
   const node = page.getByRole("button", { name: /91 层.*第 1 个节点/ });
   await node.click();
@@ -140,14 +187,14 @@ test("navigation follows half-screen, stacked and bottom layouts without displac
   await expect(nav(page)).toBeHidden();
   await trigger.focus();
   await page.keyboard.press("Enter");
-  await expect(tab(page, "深渊 SL")).toBeFocused();
+  await expect(tab(page, "Abyss Copilot")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(nav(page)).toBeHidden();
   await trigger.click();
   await tab(page, "Alicia").click();
   await expect(nav(page)).toBeHidden();
   await trigger.click();
-  await tab(page, "深渊 SL").click();
+  await tab(page, "Abyss Copilot").click();
   await expect(node).toHaveAttribute("aria-pressed", "true");
 });
 
