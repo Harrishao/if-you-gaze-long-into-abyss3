@@ -288,4 +288,26 @@ public class SlConditionEvaluatorTests
         Assert.False(SlConditionEvaluator.Evaluate(new SlConditionNode { Type = SlConditionTypes.Or, Children = new List<SlConditionNode>() }, drops).IsMatched);
         Assert.False(SlConditionEvaluator.Evaluate(new SlConditionNode { Type = SlConditionTypes.Not, Child = null }, drops).IsMatched);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(null)]
+    public void ItemLeaf_NonPositiveContentTypeNormalizesToNull_AndMatchesAcrossTypes(int? rawContentType)
+    {
+        var raw = new SlConditionNode
+        {
+            Type = SlConditionTypes.Item,
+            ContentIds = new List<long> { 14000500 },
+            ContentType = rawContentType,
+            MinCount = 1
+        };
+
+        SlConditionNode normalized = SlRuleValidator.NormalizeNode(raw);
+        Assert.Null(normalized.ContentType);
+
+        Assert.True(SlConditionEvaluator.Evaluate(normalized, new[] { MakeItem(14000500, amount: 1, contentType: 70) }).IsMatched);
+        Assert.True(SlConditionEvaluator.Evaluate(normalized, new[] { MakeItem(14000500, amount: 1, contentType: 30) }).IsMatched);
+        Assert.True(SlConditionEvaluator.Evaluate(normalized, new[] { MakeItem(14000500, amount: 1, contentType: 31) }).IsMatched);
+    }
 }

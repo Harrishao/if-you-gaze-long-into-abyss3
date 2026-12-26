@@ -32,6 +32,7 @@ public sealed class PluginApiBackend : IApiBackend
         {
             ActiveScene = AbyssSlRuntimeHost.SafeActiveSceneName(),
             AbyssSl = BuildAbyssSlStatus(),
+            GeneralSl = BuildGeneralSlStatus(),
             AbyssNav = AbyssNavRuntimeHost.GetStatusSnapshot(),
             Loot = new LootStatusDto
             {
@@ -48,8 +49,7 @@ public sealed class PluginApiBackend : IApiBackend
 
     public ResolvedItemDto ResolveItem(long contentId, int? contentType)
     {
-        int ct = contentType ?? LootItemClassifier.NetherItemContentType;
-        ResolvedItemMetadata meta = LootRuntimeHost.ResolveItemMetadata(ct, contentId);
+        ResolvedItemMetadata meta = LootRuntimeHost.ResolveItemMetadataWithProbe(contentId, contentType, out int ct);
 
         bool isLens = LootItemClassifier.IsAppraisalLens(ct, contentId);
         bool isBag = !isLens && LootItemClassifier.IsEquipmentBag(ct, contentId, meta.IsEquipmentBagFromMaster);
@@ -97,6 +97,102 @@ public sealed class PluginApiBackend : IApiBackend
     {
         AbyssSlRuntimeHost.Abort("通过 API 手动中止返回地图");
         return BuildAbyssSlStatus();
+    }
+
+    public GeneralSlStatusDto GetGeneralSlStatus() => BuildGeneralSlStatus();
+
+    public GeneralSlStatusDto UpdateGeneralSlSettings(bool? enabled)
+    {
+        if (enabled.HasValue)
+        {
+            PluginConfig.EnableGeneralSl.Value = enabled.Value;
+            if (!enabled.Value)
+            {
+                GeneralSlRuntimeHost.Abort("通过 API 关闭通用 SL");
+            }
+        }
+
+        return BuildGeneralSlStatus();
+    }
+
+    public GeneralSlStatusDto AbortGeneralSl(string? reason)
+    {
+        GeneralSlRuntimeHost.Abort(string.IsNullOrWhiteSpace(reason) ? "通过 API 手动中止通用 SL" : reason.Trim());
+        return BuildGeneralSlStatus();
+    }
+
+    public GeneralSlConditionDocument GetGeneralSlCondition() => GeneralSlRuntimeHost.GetConditionDocument();
+
+    public bool SaveGeneralSlCondition(
+        SlConditionNode? condition,
+        out GeneralSlConditionDocument? saved,
+        out List<string> errors) =>
+        GeneralSlRuntimeHost.SaveCondition(condition, out saved, out errors);
+
+    public GeneralSlConditionDocument ClearGeneralSlCondition() => GeneralSlRuntimeHost.ClearCondition();
+
+    public GeneralSlEvaluationResult? EvaluateGeneralSlPreview(
+        string? source,
+        int? questType,
+        long? questId,
+        IReadOnlyList<LootDropEntry>? drops,
+        SlConditionNode? overrideCondition,
+        long? captureId,
+        out string? error,
+        out List<string>? validationErrors)
+    {
+        error = null;
+        validationErrors = null;
+
+        SlConditionNode? conditionToUse;
+        if (overrideCondition != null)
+        {
+            conditionToUse = SlRuleValidator.NormalizeNode(overrideCondition);
+            var errs = new List<string>();
+            SlRuleValidator.ValidateCondition(conditionToUse, errs, depth: 0);
+            if (errs.Count > 0)
+            {
+                validationErrors = errs;
+                return null;
+            }
+        }
+        else
+        {
+            conditionToUse = GeneralSlRuntimeHost.GetConditionDocument().Condition;
+        }
+
+        LootCaptureRecord record;
+        if (captureId.HasValue && captureId.Value > 0)
+        {
+            LootCaptureRecord? found = FindCaptureById(captureId.Value);
+            if (found == null)
+            {
+                error = $"Capture #{captureId.Value} not found in recent history.";
+                return null;
+            }
+
+            record = found;
+        }
+        else
+        {
+            int resolvedQuestType = questType ?? 5;
+            int inferredStageType = resolvedQuestType is 4 or 102 ? 2 : 1;
+            string resolvedSource = !string.IsNullOrWhiteSpace(source)
+                ? source.Trim()
+                : LootSourceClassifier.FromQuestType(resolvedQuestType, inferredStageType).ToString();
+
+            record = new LootCaptureRecord
+            {
+                CaptureId = 0,
+                Source = resolvedSource,
+                QuestType = resolvedQuestType,
+                QuestId = questId ?? 0,
+                StageType = inferredStageType,
+                Drops = drops != null ? new List<LootDropEntry>(drops) : new List<LootDropEntry>()
+            };
+        }
+
+        return GeneralSlRuleEvaluator.Evaluate(record, conditionToUse);
     }
 
     public AbyssNavStatusSnapshot GetAbyssNavStatus() => AbyssNavRuntimeHost.GetStatusSnapshot();
@@ -377,6 +473,40 @@ public sealed class PluginApiBackend : IApiBackend
             TotalRerollCount = rerolled,
             TotalPassThroughCount = passedThrough,
             TotalDefeatInterceptCount = defeatIntercepted,
+            LastEvaluation = lastEval
+        };
+    }
+
+    private static GeneralSlStatusDto BuildGeneralSlStatus()
+    {
+        GeneralSlRuntimeHost.GetCounters(
+            out long evaluated,
+            out long kept,
+            out long rerolled,
+            out long passedThrough,
+            out long defeatTriggered,
+            out long retryClicked,
+            out GeneralSlEvaluationResult? lastEval);
+
+        GeneralSlConditionDocument doc = GeneralSlRuntimeHost.GetConditionDocument();
+
+        return new GeneralSlStatusDto
+        {
+            Enabled = PluginConfig.EnableGeneralSl.Value,
+            State = GeneralSlRuntimeHost.State.ToString(),
+            StatusMessage = GeneralSlRuntimeHost.StatusMessage,
+            IsBattleActive = GeneralSlRuntimeHost.IsBattleActive,
+            ActiveEngine = GeneralSlRuntimeHost.ActiveEngine?.ToKey(),
+            ActiveQuestType = GeneralSlRuntimeHost.ActiveQuestType,
+            ActiveQuestId = GeneralSlRuntimeHost.ActiveQuestId,
+            IsCombatTimeFrozen = GeneralSlRuntimeHost.IsCombatTimeFrozen,
+            HasCondition = doc.Condition != null,
+            TotalEvaluatedCount = evaluated,
+            TotalKeepCount = kept,
+            TotalRerollCount = rerolled,
+            TotalPassThroughCount = passedThrough,
+            TotalDefeatTriggeredCount = defeatTriggered,
+            TotalRetryClickedCount = retryClicked,
             LastEvaluation = lastEval
         };
     }

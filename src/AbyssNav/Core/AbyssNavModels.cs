@@ -28,9 +28,7 @@ public enum AbyssNodeType
     Recovery = 5,
     Shop = 6,
     Treasure = 7,
-    Default = 8,
-    Roulette = 9,
-    GreedAltar = 10
+    Default = 8
 }
 
 public enum AbyssNavPopupKind
@@ -223,6 +221,7 @@ public sealed class AbyssRoutePlan
     public int NormalBattleCount { get; set; }
     public int ShopMatchedBuyCount { get; set; }
     public int KeyedTreasureCount { get; set; }
+    public int AltarFullSpendCount { get; set; }
     public int EffectiveMultiplier { get; set; } = 1;
     public int EndErosion { get; set; }
     public int EndAliveCount { get; set; }
@@ -682,10 +681,17 @@ public static class AbyssNavHelpers
             telemetry?.HasErosionEnhanceCode40024 == true);
     }
 
-    public static AbyssNodeType MapNodeType(int rawFloorType) =>
-        Enum.IsDefined(typeof(AbyssNodeType), rawFloorType)
+    public static AbyssNodeType MapNodeType(int rawFloorType)
+    {
+        if (rawFloorType is 9 or 10)
+        {
+            return AbyssNodeType.Event;
+        }
+
+        return Enum.IsDefined(typeof(AbyssNodeType), rawFloorType)
             ? (AbyssNodeType)rawFloorType
             : AbyssNodeType.Unknown;
+    }
 
     public static int ComputeEffectiveMultiplier(AbyssTelemetrySnapshot? telemetry)
     {

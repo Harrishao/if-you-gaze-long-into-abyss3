@@ -250,7 +250,7 @@ describe("fromApiMap", () => {
     );
   });
 
-  it("maps nether2 roulette and greedAltar nodes with officialSummaryText, roulette rate, and SL shop items", () => {
+  it("maps nether2 roulette and greedAltar nodes as event with officialSummaryText, roulette rate, and SL shop items", () => {
     const apiSnapshot: ApiMapSnapshot = {
       available: true,
       mode: "nether2",
@@ -368,7 +368,7 @@ describe("fromApiMap", () => {
     const mapped = fromApiMap(apiSnapshot)!;
     expect(mapped.floors[0].nodes[0].kind).toBe("other");
     const floor12 = mapped.floors[1].nodes;
-    expect(floor12.map((n) => n.kind)).toEqual(["roulette", "altar", "shop"]);
+    expect(floor12.map((n) => n.kind)).toEqual(["event", "event", "shop"]);
     expect(floor12[0].eventOptions?.[0]).toMatchObject({
       officialSummaryText: "成功获得随机强化",
       isRoulette: true,
@@ -383,8 +383,9 @@ describe("fromApiMap", () => {
       name: "鉴定透镜",
       matchesSlRule: true,
     });
-    expect(mapped.floors[2].nodes[0].kind).toBe("altar");
-    expect(mapNodeKind(9)).toBe("roulette");
+    expect(mapped.floors[2].nodes[0].kind).toBe("event");
+    expect(mapNodeKind(9)).toBe("event");
+    expect(mapNodeKind(10)).toBe("event");
     expect(mapNodeKind(3)).toBe("elite");
     expect(mapNodeKind("Unknown")).toBe("other");
   });

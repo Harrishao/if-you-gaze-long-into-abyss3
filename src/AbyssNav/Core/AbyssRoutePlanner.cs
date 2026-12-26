@@ -13,6 +13,11 @@ public static class AbyssRoutePlanner
     public const int TargetTypeNetherGoldUsed = 5;
     public const int TargetTypeTreasureKeyUsed = 6;
     public const int TargetTypeBattle = 8;
+    public const int TargetTypeSubNetherGoldRatio = 11;
+    public const int TargetTypeToRoulette = 15;
+    public const int ContentTypeNetherGold = 165;
+    public const int ConservativeBattleGoldGain = 30;
+    public const long FullGoldRatioPermille = 1000;
 
     public const int BaseBattleErosionGain = 5;
     public const int BaseRecoveryCleanseReduction = 30;
@@ -82,6 +87,7 @@ public static class AbyssRoutePlanner
         public int NormalBattleCount { get; init; }
         public int ShopMatchedBuyCount { get; init; }
         public int KeyedTreasureCount { get; init; }
+        public int AltarFullSpendCount { get; init; }
         public int EndErosion { get; init; }
         public int EndAliveCount { get; init; }
         public double? EndMinAliveHp { get; init; }
@@ -103,6 +109,7 @@ public static class AbyssRoutePlanner
         public int NormalBattleCount;
         public int ShopMatchedBuyCount;
         public int KeyedTreasureCount;
+        public int AltarFullSpendCount;
         public double MaxPreBattleRisk;
         public bool HasBattle;
     }
@@ -251,6 +258,7 @@ public static class AbyssRoutePlanner
             NormalBattleCount = best.NormalBattleCount,
             ShopMatchedBuyCount = best.ShopMatchedBuyCount,
             KeyedTreasureCount = best.KeyedTreasureCount,
+            AltarFullSpendCount = best.AltarFullSpendCount,
             EffectiveMultiplier = multiplier,
             EndErosion = best.EndErosion,
             EndAliveCount = best.EndAliveCount,
@@ -312,8 +320,13 @@ public static class AbyssRoutePlanner
         int? gold = telemetry!.NetherGold;
         int keys = Math.Max(0, telemetry.TreasureKey ?? 0);
 
+        bool isAltarEvent = IsAltarEvent(options);
         AbyssEventOptionSnapshot? bestBattle = null;
         double bestBattleRisk = double.PositiveInfinity;
+        AbyssEventOptionSnapshot? bestLeave = null;
+        double bestLeaveRisk = double.PositiveInfinity;
+        AbyssEventOptionSnapshot? bestFullSpend = null;
+        double bestFullSpendRisk = double.PositiveInfinity;
         AbyssEventOptionSnapshot? bestOther = null;
         double bestOtherRisk = double.PositiveInfinity;
 
@@ -324,6 +337,14 @@ public static class AbyssRoutePlanner
             {
                 continue;
             }
+
+            if (IsRouletteOption(opt) || IsPartialAltarSpendOption(opt))
+            {
+                continue;
+            }
+
+            bool isFullAltarSpend = IsFullAltarSpendOption(opt);
+            bool isAltarLeave = isAltarEvent && !HasTargetType(opt, TargetTypeSubNetherGoldRatio);
 
             if (!TryApplyOptionEffects(
                     opt,
@@ -355,6 +376,22 @@ public static class AbyssRoutePlanner
                     bestBattle = opt;
                 }
             }
+            else if (isAltarLeave)
+            {
+                if (risk < bestLeaveRisk)
+                {
+                    bestLeaveRisk = risk;
+                    bestLeave = opt;
+                }
+            }
+            else if (isFullAltarSpend)
+            {
+                if (risk < bestFullSpendRisk)
+                {
+                    bestFullSpendRisk = risk;
+                    bestFullSpend = opt;
+                }
+            }
             else
             {
                 if (risk < bestOtherRisk)
@@ -365,7 +402,7 @@ public static class AbyssRoutePlanner
             }
         }
 
-        return bestBattle ?? bestOther;
+        return bestBattle ?? bestLeave ?? bestOther ?? bestFullSpend;
     }
 
     public static AbyssEventOptionSnapshot? PickFallbackTreasureOption(
@@ -507,6 +544,53 @@ public static class AbyssRoutePlanner
     public static bool HasTargetType(AbyssEventOptionSnapshot opt, int targetType) =>
         opt.TargetType1 == targetType || opt.TargetType2 == targetType || opt.TargetType3 == targetType;
 
+    public static bool IsRouletteOption(AbyssEventOptionSnapshot opt) =>
+        opt.IsRoulette || HasTargetType(opt, TargetTypeToRoulette);
+
+    public static bool TryGetSubNetherGoldRatio(AbyssEventOptionSnapshot opt, out long ratioPermille)
+    {
+        if (opt.TargetType1 == TargetTypeSubNetherGoldRatio)
+        {
+            ratioPermille = opt.Param1;
+            return true;
+        }
+
+        if (opt.TargetType2 == TargetTypeSubNetherGoldRatio)
+        {
+            ratioPermille = opt.Param2;
+            return true;
+        }
+
+        if (opt.TargetType3 == TargetTypeSubNetherGoldRatio)
+        {
+            ratioPermille = opt.Param3;
+            return true;
+        }
+
+        ratioPermille = 0;
+        return false;
+    }
+
+    public static bool IsFullAltarSpendOption(AbyssEventOptionSnapshot opt) =>
+        TryGetSubNetherGoldRatio(opt, out long ratio) && ratio >= FullGoldRatioPermille;
+
+    public static bool IsPartialAltarSpendOption(AbyssEventOptionSnapshot opt) =>
+        TryGetSubNetherGoldRatio(opt, out long ratio) && ratio > 0 && ratio < FullGoldRatioPermille;
+
+    private static bool IsAltarEvent(IReadOnlyList<AbyssEventOptionSnapshot> options)
+    {
+        for (int i = 0; i < options.Count; i++)
+        {
+            AbyssEventOptionSnapshot? opt = options[i];
+            if (opt != null && HasTargetType(opt, TargetTypeSubNetherGoldRatio))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static void ExpandNode(
         SearchContext ctx,
         AbyssMapNodeSnapshot node,
@@ -582,7 +666,28 @@ public static class AbyssRoutePlanner
                 for (int i = 0; i < node.EventOptions.Count; i++)
                 {
                     AbyssEventOptionSnapshot opt = node.EventOptions[i];
-                    if (opt == null || !opt.IsSelectable)
+                    if (opt == null)
+                    {
+                        continue;
+                    }
+
+                    if (IsRouletteOption(opt) || IsPartialAltarSpendOption(opt))
+                    {
+                        continue;
+                    }
+
+                    bool isFullAltarSpend = IsFullAltarSpendOption(opt);
+                    if (isFullAltarSpend)
+                    {
+                        bool canSpend = state.RemainingGold.HasValue
+                            ? state.RemainingGold.Value >= 1
+                            : opt.IsSelectable;
+                        if (!canSpend)
+                        {
+                            continue;
+                        }
+                    }
+                    else if (!opt.IsSelectable)
                     {
                         continue;
                     }
@@ -613,6 +718,10 @@ public static class AbyssRoutePlanner
                     next.Erosion = nextErosion;
                     next.RemainingGold = nextGold;
                     next.RemainingKeys = nextKeys;
+                    if (isFullAltarSpend)
+                    {
+                        next.AltarFullSpendCount += 1;
+                    }
                     if (triggeredBattle)
                     {
                         next.HasBattle = true;
@@ -632,7 +741,7 @@ public static class AbyssRoutePlanner
                         ChosenKind = "event_option",
                         OptionPartId = opt.PartId,
                         OptionSlotIndex = opt.SlotIndex,
-                        Reason = BuildOptionReason(opt, triggeredBattle),
+                        Reason = BuildOptionReason(opt, triggeredBattle, isFullAltarSpend),
                         ProjectedErosion = next.Erosion,
                         ProjectedAliveCount = CountAlive(next.Hps),
                         ProjectedRisk = risk
@@ -805,6 +914,10 @@ public static class AbyssRoutePlanner
                 {
                     BranchState next = state;
                     next.Erosion = nextErosion;
+                    if (next.RemainingGold.HasValue)
+                    {
+                        next.RemainingGold = next.RemainingGold.Value + ConservativeBattleGoldGain;
+                    }
                     next.HasBattle = true;
                     if (preBattleRisk > next.MaxPreBattleRisk)
                     {
@@ -916,6 +1029,7 @@ public static class AbyssRoutePlanner
             NormalBattleCount = state.NormalBattleCount,
             ShopMatchedBuyCount = state.ShopMatchedBuyCount,
             KeyedTreasureCount = state.KeyedTreasureCount,
+            AltarFullSpendCount = state.AltarFullSpendCount,
             EndErosion = state.Erosion,
             EndAliveCount = CountAlive(state.Hps),
             EndMinAliveHp = MinAliveHp(state.Hps),
@@ -941,6 +1055,11 @@ public static class AbyssRoutePlanner
         if (a.NormalScore != b.NormalScore)
         {
             return a.NormalScore > b.NormalScore;
+        }
+
+        if (a.AltarFullSpendCount != b.AltarFullSpendCount)
+        {
+            return a.AltarFullSpendCount > b.AltarFullSpendCount;
         }
 
         double riskDiff = a.PathRisk - b.PathRisk;
@@ -1058,7 +1177,17 @@ public static class AbyssRoutePlanner
             return false;
         }
 
-        return !SoftBarrierRisk.IsStatePruned(nextHps, nextErosion, requiredAlive, maxErosion);
+        if (SoftBarrierRisk.IsStatePruned(nextHps, nextErosion, requiredAlive, maxErosion))
+        {
+            return false;
+        }
+
+        if (opt.ContentType == ContentTypeNetherGold && opt.Amount > 0 && nextGold.HasValue)
+        {
+            nextGold = nextGold.Value + opt.Amount;
+        }
+
+        return true;
     }
 
     private static bool ApplySingleTarget(
@@ -1105,6 +1234,21 @@ public static class AbyssRoutePlanner
                 }
                 return true;
 
+            case TargetTypeSubNetherGoldRatio:
+                if (param > 0 && gold.HasValue)
+                {
+                    if (gold.Value < 1)
+                    {
+                        return false;
+                    }
+
+                    int consumed = param >= FullGoldRatioPermille
+                        ? gold.Value
+                        : (int)((gold.Value * param) / FullGoldRatioPermille);
+                    gold = Math.Max(0, gold.Value - consumed);
+                }
+                return true;
+
             case TargetTypeTreasureKeyUsed:
             {
                 int keyCost = param > 0 ? (int)param : 1;
@@ -1129,6 +1273,10 @@ public static class AbyssRoutePlanner
                 }
                 triggeredBattle = true;
                 erosion += battleGain;
+                if (gold.HasValue)
+                {
+                    gold = gold.Value + ConservativeBattleGoldGain;
+                }
                 return true;
             }
 
@@ -1245,11 +1393,17 @@ public static class AbyssRoutePlanner
         return min;
     }
 
-    private static string BuildOptionReason(AbyssEventOptionSnapshot opt, bool triggeredBattle)
+    private static string BuildOptionReason(AbyssEventOptionSnapshot opt, bool triggeredBattle, bool isFullAltarSpend = false)
     {
         if (!string.IsNullOrWhiteSpace(opt.SelectText))
         {
-            return triggeredBattle ? $"{opt.SelectText} (含强敌战)" : opt.SelectText;
+            string reason = triggeredBattle ? $"{opt.SelectText} (含强敌战)" : opt.SelectText;
+            return isFullAltarSpend ? $"{reason} (全额献祭)" : reason;
+        }
+
+        if (isFullAltarSpend)
+        {
+            return triggeredBattle ? "祭坛全额献祭 (含强敌战)" : "祭坛全额献祭";
         }
 
         return triggeredBattle ? "事件选项（含强敌战）" : "事件选项";

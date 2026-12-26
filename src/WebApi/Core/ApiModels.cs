@@ -50,6 +50,46 @@ public sealed class AbyssSlStatusDto
     public SlEvaluationResult? LastEvaluation { get; set; }
 }
 
+public sealed class GeneralSlStatusDto
+{
+    public bool Enabled { get; set; }
+    public string State { get; set; } = "idle";
+    public string StatusMessage { get; set; } = string.Empty;
+    public bool IsBattleActive { get; set; }
+    public string? ActiveEngine { get; set; }
+    public int? ActiveQuestType { get; set; }
+    public long? ActiveQuestId { get; set; }
+    public bool IsCombatTimeFrozen { get; set; }
+    public bool HasCondition { get; set; }
+    public long TotalEvaluatedCount { get; set; }
+    public long TotalKeepCount { get; set; }
+    public long TotalRerollCount { get; set; }
+    public long TotalPassThroughCount { get; set; }
+    public long TotalDefeatTriggeredCount { get; set; }
+    public long TotalRetryClickedCount { get; set; }
+    public GeneralSlEvaluationResult? LastEvaluation { get; set; }
+}
+
+public sealed class UpdateGeneralSlSettingsRequest
+{
+    public bool? Enabled { get; set; }
+}
+
+public sealed class AbortGeneralSlRequest
+{
+    public string? Reason { get; set; }
+}
+
+public sealed class GeneralSlEvaluatePreviewRequest
+{
+    public long? CaptureId { get; set; }
+    public string? Source { get; set; }
+    public int? QuestType { get; set; }
+    public long? QuestId { get; set; }
+    public List<LootDropEntry>? Drops { get; set; }
+    public SlConditionNode? Condition { get; set; }
+}
+
 public sealed class LootStatusDto
 {
     public bool CaptureEnabled { get; set; }
@@ -127,6 +167,7 @@ public sealed class PluginStatusResponse
 {
     public string ActiveScene { get; set; } = string.Empty;
     public AbyssSlStatusDto AbyssSl { get; set; } = new();
+    public GeneralSlStatusDto GeneralSl { get; set; } = new();
     public AbyssNavStatusSnapshot AbyssNav { get; set; } = new();
     public LootStatusDto Loot { get; set; } = new();
     public AutomationStatusDto Automation { get; set; } = new();
@@ -329,6 +370,25 @@ public interface IApiBackend
 
     AbyssSlStatusDto UpdateAbyssSlSettings(bool? enabled, bool? defeatProtectionEnabled);
     AbyssSlStatusDto AbortAbyssSl();
+
+    GeneralSlStatusDto GetGeneralSlStatus();
+    GeneralSlStatusDto UpdateGeneralSlSettings(bool? enabled);
+    GeneralSlStatusDto AbortGeneralSl(string? reason);
+    GeneralSlConditionDocument GetGeneralSlCondition();
+    bool SaveGeneralSlCondition(
+        SlConditionNode? condition,
+        out GeneralSlConditionDocument? saved,
+        out List<string> errors);
+    GeneralSlConditionDocument ClearGeneralSlCondition();
+    GeneralSlEvaluationResult? EvaluateGeneralSlPreview(
+        string? source,
+        int? questType,
+        long? questId,
+        IReadOnlyList<LootDropEntry>? drops,
+        SlConditionNode? overrideCondition,
+        long? captureId,
+        out string? error,
+        out List<string>? validationErrors);
 
     AbyssNavStatusSnapshot GetAbyssNavStatus();
     AbyssNavStatusSnapshot UpdateAbyssNavSettings(

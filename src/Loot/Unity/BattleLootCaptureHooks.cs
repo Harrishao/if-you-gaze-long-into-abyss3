@@ -151,8 +151,25 @@ public static class BattleLootCaptureHooks
             Plugin.Log.LogError("[LootCapture] Failed to locate Exploration.StageDetailData.Terminate().");
         }
 
+        MethodInfo? disasterTerminate = AccessTools.Method(
+            typeof(DisasterStageDetailData),
+            nameof(DisasterStageDetailData.OnTerminate),
+            Type.EmptyTypes);
+
+        if (disasterTerminate != null)
+        {
+            _harmony.Patch(
+                disasterTerminate,
+                prefix: new HarmonyMethod(typeof(BattleLootCaptureHooks), nameof(DisasterTerminatePrefix)));
+            patchedCount++;
+        }
+        else
+        {
+            Plugin.Log.LogError("[LootCapture] Failed to locate Disaster.StageDetailData.OnTerminate().");
+        }
+
         _installed = true;
-        Plugin.Log.LogInfo($"[LootCapture] Installed {patchedCount}/7 loot capture & context hooks.");
+        Plugin.Log.LogInfo($"[LootCapture] Installed {patchedCount}/8 loot capture & context hooks.");
     }
 
     private static void ExplorationTerminatePrefix(ExplorationStageDetailData __instance)
@@ -161,12 +178,29 @@ public static class BattleLootCaptureHooks
         {
             if (__instance != null)
             {
-                AbyssSlRuntimeHost.OnExplorationStageTerminated(__instance.Pointer.ToInt64());
+                long stagePtr = __instance.Pointer.ToInt64();
+                AbyssSlRuntimeHost.OnExplorationStageTerminated(stagePtr);
+                GeneralSlRuntimeHost.OnExplorationStageTerminated(stagePtr);
             }
         }
         catch (Exception ex)
         {
             Plugin.Log.LogWarning($"[LootCapture] Exploration.Terminate hook error: {ex.Message}");
+        }
+    }
+
+    private static void DisasterTerminatePrefix(DisasterStageDetailData __instance)
+    {
+        try
+        {
+            if (__instance != null)
+            {
+                GeneralSlRuntimeHost.OnDisasterStageTerminated(__instance.Pointer.ToInt64());
+            }
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogWarning($"[LootCapture] Disaster.OnTerminate hook error: {ex.Message}");
         }
     }
 
@@ -233,9 +267,15 @@ public static class BattleLootCaptureHooks
                 return;
             }
 
+            long stagePtr = __instance.Pointer.ToInt64();
             AbyssSlRuntimeHost.OnExplorationStageInitialized(
-                __instance.Pointer.ToInt64(),
+                stagePtr,
                 __0.quest_type,
+                __0.stage_type);
+            GeneralSlRuntimeHost.OnExplorationStageInitialized(
+                stagePtr,
+                __0.quest_type,
+                __0.quest_id,
                 __0.stage_type);
 
             if (!PluginConfig.EnableLootCapture.Value)
@@ -284,6 +324,11 @@ public static class BattleLootCaptureHooks
             }
 
             AbyssSlRuntimeHost.OnNonNetherBattleInitialized();
+            GeneralSlRuntimeHost.OnDisasterStageInitialized(
+                __instance.Pointer.ToInt64(),
+                __0.quest_type,
+                __0.quest_id,
+                __0.stage_type);
 
             if (!PluginConfig.EnableLootCapture.Value)
             {

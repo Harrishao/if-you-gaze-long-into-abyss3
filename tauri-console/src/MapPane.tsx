@@ -4,9 +4,7 @@ import {
   ArrowUpDown,
   CircleDot,
   Crown,
-  Dices,
   Expand,
-  Flame,
   HelpCircle,
   Map as MapIcon,
   Minimize,
@@ -29,11 +27,9 @@ const symbols: Record<Kind, readonly [string, typeof Sword, string]> = {
   heal: ["回复", Plus, "--mint"],
   box: ["宝箱", Package, "--gold"],
   shop: ["商店", Store, "--sky"],
-  roulette: ["轮盘", Dices, "--violet"],
-  altar: ["祭坛", Flame, "--gold"],
   other: ["其他", CircleDot, "--soft"],
 };
-const legend: Kind[] = ["sword", "elite", "event", "heal", "box", "shop", "roulette", "altar", "other"];
+const legend: Kind[] = ["sword", "elite", "event", "heal", "box", "shop", "other"];
 const sample = exampleMap();
 
 function formatPercent(value: number | null | undefined) {

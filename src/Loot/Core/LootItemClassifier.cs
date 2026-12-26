@@ -13,6 +13,56 @@ public static class LootItemClassifier
     public const long MinRankedBagContentId = 210001;
     public const long MaxRankedBagContentId = 210999;
 
+    public static readonly int[] AutoProbeContentTypes =
+    {
+        NetherItemContentType, // 31: NetherItem
+        70,                    // Weapon
+        80,                    // Armor
+        90,                    // Accessory
+        30,                    // Item
+        33                     // LimitedItem
+    };
+
+    public static ResolvedItemMetadata ResolveWithAutoProbe(
+        IItemMetadataLookup lookup,
+        long contentId,
+        int? explicitContentType,
+        out int resolvedContentType)
+    {
+        if (lookup == null)
+        {
+            throw new ArgumentNullException(nameof(lookup));
+        }
+
+        if (explicitContentType.HasValue && explicitContentType.Value > 0)
+        {
+            resolvedContentType = explicitContentType.Value;
+            return lookup.Resolve(resolvedContentType, contentId, dropRarityLevel: 0);
+        }
+
+        ResolvedItemMetadata? fallback = null;
+        for (int i = 0; i < AutoProbeContentTypes.Length; i++)
+        {
+            int candidateType = AutoProbeContentTypes[i];
+            ResolvedItemMetadata candidate = lookup.Resolve(candidateType, contentId, dropRarityLevel: 0);
+            if (i == 0)
+            {
+                fallback = candidate;
+            }
+
+            if (!string.IsNullOrWhiteSpace(candidate.Name) ||
+                candidate.Rarity != LootRarity.None ||
+                candidate.IsEquipmentBagFromMaster == true)
+            {
+                resolvedContentType = candidateType;
+                return candidate;
+            }
+        }
+
+        resolvedContentType = NetherItemContentType;
+        return fallback ?? new ResolvedItemMetadata(string.Empty, LootRarity.None);
+    }
+
     public static bool IsAppraisalLens(int contentType, long contentId) =>
         contentType == NetherItemContentType && contentId == AppraisalLensContentId;
 

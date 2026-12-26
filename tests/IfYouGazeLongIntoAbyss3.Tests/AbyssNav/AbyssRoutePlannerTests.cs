@@ -542,4 +542,451 @@ public sealed class AbyssRoutePlannerTests
         AbyssRoutePlan capPlan = AbyssRoutePlanner.Plan(singleBattle);
         Assert.False(capPlan.IsFeasible);
     }
+
+    private static AbyssSlRulesDocument MakeSsrBagRules() => new()
+    {
+        Nether1 =
+        {
+            new SlRule
+            {
+                Id = "r-ssr-bag",
+                Enabled = true,
+                Scope = new SlRuleScope { FloorMin = 90, FloorMax = 100 },
+                Condition = new SlConditionNode
+                {
+                    Type = SlConditionTypes.EquipmentBag,
+                    Rarity = (int)LootRarity.SSR,
+                    RarityOp = SlRarityOperator.AtLeast
+                }
+            }
+        }
+    };
+
+    private static List<AbyssEventOptionSnapshot> MakeGreedAltarOptions(bool spendSelectable = true) => new()
+    {
+        new()
+        {
+            PartId = 80011,
+            SlotIndex = 0,
+            SelectText = "【全投資】全コインを捧げる",
+            TargetType1 = AbyssRoutePlanner.TargetTypeSubNetherGoldRatio,
+            Param1 = 1000,
+            IsSelectable = spendSelectable
+        },
+        new()
+        {
+            PartId = 80012,
+            SlotIndex = 1,
+            SelectText = "【半投資】半コインを捧げる",
+            TargetType1 = AbyssRoutePlanner.TargetTypeSubNetherGoldRatio,
+            Param1 = 500,
+            ContentType = 160,
+            Amount = 1,
+            IsSelectable = spendSelectable
+        },
+        new()
+        {
+            PartId = 80013,
+            SlotIndex = 2,
+            SelectText = "【節約】立ち去る",
+            IsSelectable = true
+        }
+    };
+
+    private static AbyssMapNodeSnapshot MakeShopWithSsrBag(int floor, long id, int price, params string[] nextKeys)
+    {
+        var shop = MakeNode(floor, id, AbyssNodeType.Shop, pos: 0, isUnlocked: false, nextKeys: nextKeys);
+        shop.ShopItems.Add(new AbyssShopItemSnapshot
+        {
+            ShopContentId = id * 100 + 1,
+            SlotIndex = 0,
+            ContentType = 31,
+            ContentId = 210221,
+            Rarity = (int)LootRarity.SSR,
+            IsEquipmentBag = true,
+            Price = price,
+            Amount = 1
+        });
+        return shop;
+    }
+
+    [Fact]
+    public void MapNodeType_UnifiesRouletteAndGreedAltarIntoEvent()
+    {
+        Assert.Equal(AbyssNodeType.Event, AbyssNavHelpers.MapNodeType(4));
+        Assert.Equal(AbyssNodeType.Event, AbyssNavHelpers.MapNodeType(9));
+        Assert.Equal(AbyssNodeType.Event, AbyssNavHelpers.MapNodeType(10));
+        Assert.Equal(AbyssNodeType.Unknown, AbyssNavHelpers.MapNodeType(0));
+        Assert.Equal(AbyssNodeType.Unknown, AbyssNavHelpers.MapNodeType(99));
+    }
+
+    [Fact]
+    public void Plan_RouletteEvent_AlwaysLeavesAndNeverChallenges()
+    {
+        // Code roulette (80001 flagged IsRoulette + TargetType 15, 80002 leave)
+        var codeRoulette = MakeNode(92, 2, AbyssNodeType.Event, isUnlocked: true);
+        codeRoulette.EventOptions.Add(new AbyssEventOptionSnapshot
+        {
+            PartId = 80001,
+            SlotIndex = 0,
+            SelectText = "【挑戦】運を天に任せる",
+            TargetType1 = AbyssRoutePlanner.TargetTypeToRoulette,
+            Param1 = 1,
+            IsRoulette = true,
+            IsSelectable = true
+        });
+        codeRoulette.EventOptions.Add(new AbyssEventOptionSnapshot
+        {
+            PartId = 80002,
+            SlotIndex = 1,
+            SelectText = "【離脱】離脱する",
+            IsSelectable = true
+        });
+
+        var codeSnapshot = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(usedTicket: 3, gold: 100),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:2"),
+                codeRoulette
+            }
+        };
+
+        AbyssRoutePlan codePlan = AbyssRoutePlanner.Plan(codeSnapshot);
+        Assert.True(codePlan.IsFeasible);
+        Assert.Equal(80002, codePlan.NodeChoices.Single(c => c.NodeKey == "92:2").OptionPartId);
+
+        AbyssEventOptionSnapshot? codeFallback = AbyssRoutePlanner.PickFallbackEventOption(codeRoulette.EventOptions, codeSnapshot.Telemetry);
+        Assert.NotNull(codeFallback);
+        Assert.Equal(80002, codeFallback!.PartId);
+
+        // Coin roulette (80021 detected via TargetType 15 even when IsRoulette is false, 80022 leave)
+        var coinRoulette = MakeNode(92, 3, AbyssNodeType.Event, isUnlocked: true);
+        coinRoulette.EventOptions.Add(new AbyssEventOptionSnapshot
+        {
+            PartId = 80021,
+            SlotIndex = 0,
+            SelectText = "【挑戦】運を天に任せる",
+            TargetType1 = AbyssRoutePlanner.TargetTypeToRoulette,
+            Param1 = 2,
+            IsRoulette = false,
+            IsSelectable = true
+        });
+        coinRoulette.EventOptions.Add(new AbyssEventOptionSnapshot
+        {
+            PartId = 80022,
+            SlotIndex = 1,
+            SelectText = "【離脱】離脱する",
+            IsSelectable = true
+        });
+
+        var coinSnapshot = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(usedTicket: 3, gold: 100),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:3"),
+                coinRoulette
+            }
+        };
+
+        AbyssRoutePlan coinPlan = AbyssRoutePlanner.Plan(coinSnapshot);
+        Assert.True(coinPlan.IsFeasible);
+        Assert.Equal(80022, coinPlan.NodeChoices.Single(c => c.NodeKey == "92:3").OptionPartId);
+
+        AbyssEventOptionSnapshot? coinFallback = AbyssRoutePlanner.PickFallbackEventOption(coinRoulette.EventOptions, coinSnapshot.Telemetry);
+        Assert.NotNull(coinFallback);
+        Assert.Equal(80022, coinFallback!.PartId);
+    }
+
+    [Fact]
+    public void Plan_GreedAltar_ProtectsSameBlockShop_UsingConservativeBattleGold()
+    {
+        var altar = MakeNode(92, 2, AbyssNodeType.Event, isUnlocked: true, nextKeys: "93:3");
+        altar.EventOptions.AddRange(MakeGreedAltarOptions(spendSelectable: true));
+
+        var snapshot = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(usedTicket: 3, gold: 240),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:2"),
+                altar,
+                MakeNode(93, 3, AbyssNodeType.Battle, nextKeys: "94:4"),
+                MakeNode(94, 4, AbyssNodeType.Battle, nextKeys: "95:5"),
+                MakeShopWithSsrBag(95, 5, 300)
+            }
+        };
+
+        AbyssRoutePlan plan = AbyssRoutePlanner.Plan(snapshot, MakeSsrBagRules());
+        Assert.True(plan.IsFeasible);
+        Assert.Equal(80013, plan.NodeChoices.Single(c => c.NodeKey == "92:2").OptionPartId);
+        Assert.Equal(1, plan.ShopMatchedBuyCount);
+        Assert.Equal(1, plan.StrongScore);
+        Assert.Equal(0, plan.AltarFullSpendCount);
+    }
+
+    [Fact]
+    public void Plan_GreedAltar_ConservativeShortfall_SpendsAtAltarWhenShopUnreachable()
+    {
+        var altar = MakeNode(92, 2, AbyssNodeType.Event, isUnlocked: true, nextKeys: "93:3");
+        altar.EventOptions.AddRange(MakeGreedAltarOptions(spendSelectable: true));
+
+        var snapshot = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(usedTicket: 3, gold: 220),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:2"),
+                altar,
+                MakeNode(93, 3, AbyssNodeType.Battle, nextKeys: "94:4"),
+                MakeNode(94, 4, AbyssNodeType.Battle, nextKeys: "95:5"),
+                MakeShopWithSsrBag(95, 5, 300)
+            }
+        };
+
+        AbyssRoutePlan plan = AbyssRoutePlanner.Plan(snapshot, MakeSsrBagRules());
+        Assert.True(plan.IsFeasible);
+        Assert.Equal(80011, plan.NodeChoices.Single(c => c.NodeKey == "92:2").OptionPartId);
+        Assert.Equal(0, plan.ShopMatchedBuyCount);
+        Assert.Equal(1, plan.AltarFullSpendCount);
+    }
+
+    [Fact]
+    public void Plan_GreedAltar_LeavesBeforeShopAndFullSpendsAfterShop()
+    {
+        var altar1 = MakeNode(92, 2, AbyssNodeType.Event, isUnlocked: true, nextKeys: "93:3");
+        altar1.EventOptions.AddRange(MakeGreedAltarOptions(spendSelectable: true));
+
+        var altar2 = MakeNode(94, 4, AbyssNodeType.Event);
+        altar2.EventOptions.AddRange(MakeGreedAltarOptions(spendSelectable: true));
+
+        var snapshot = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(usedTicket: 3, gold: 500),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:2"),
+                altar1,
+                MakeShopWithSsrBag(93, 3, 300, "94:4"),
+                altar2
+            }
+        };
+
+        AbyssRoutePlan plan = AbyssRoutePlanner.Plan(snapshot, MakeSsrBagRules());
+        Assert.True(plan.IsFeasible);
+        Assert.Equal(80013, plan.NodeChoices.Single(c => c.NodeKey == "92:2").OptionPartId);
+        Assert.Equal(80011, plan.NodeChoices.Single(c => c.NodeKey == "94:4").OptionPartId);
+        Assert.Equal(1, plan.ShopMatchedBuyCount);
+        Assert.Equal(1, plan.StrongScore);
+        Assert.Equal(1, plan.AltarFullSpendCount);
+    }
+
+    [Fact]
+    public void Plan_GreedAltar_SimulatedZeroGoldAfterShop_CannotFullSpendEvenIfSnapshotSelectable()
+    {
+        var shop = MakeShopWithSsrBag(92, 2, 300, "93:3");
+        shop.IsUnlocked = true;
+
+        var altar = MakeNode(93, 3, AbyssNodeType.Event);
+        altar.EventOptions.AddRange(MakeGreedAltarOptions(spendSelectable: true));
+
+        var snapshot = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(usedTicket: 3, gold: 300),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:2"),
+                shop,
+                altar
+            }
+        };
+
+        AbyssRoutePlan plan = AbyssRoutePlanner.Plan(snapshot, MakeSsrBagRules());
+        Assert.True(plan.IsFeasible);
+        Assert.Equal(1, plan.ShopMatchedBuyCount);
+        Assert.Equal(80013, plan.NodeChoices.Single(c => c.NodeKey == "93:3").OptionPartId);
+        Assert.Equal(0, plan.AltarFullSpendCount);
+    }
+
+    [Fact]
+    public void Plan_GreedAltar_SimulatedGoldEarnedFromBattle_AllowsFullSpendEvenIfSnapshotUnselectable()
+    {
+        var altar = MakeNode(93, 3, AbyssNodeType.Event);
+        altar.EventOptions.AddRange(MakeGreedAltarOptions(spendSelectable: false));
+
+        var snapshot = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(usedTicket: 3, gold: 0),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:2"),
+                MakeNode(92, 2, AbyssNodeType.Battle, isUnlocked: true, nextKeys: "93:3"),
+                altar
+            }
+        };
+
+        AbyssRoutePlan plan = AbyssRoutePlanner.Plan(snapshot);
+        Assert.True(plan.IsFeasible);
+        Assert.Equal(80011, plan.NodeChoices.Single(c => c.NodeKey == "93:3").OptionPartId);
+        Assert.Equal(1, plan.AltarFullSpendCount);
+        Assert.Contains("全额献祭", plan.NodeChoices.Single(c => c.NodeKey == "93:3").Reason);
+    }
+
+    [Fact]
+    public void Plan_GreedAltar_NeverSacrificesBattleForAltarAndNeverPicksHalfSpend()
+    {
+        var altarBranch = MakeNode(92, 2, AbyssNodeType.Event, pos: 0, isUnlocked: true);
+        altarBranch.EventOptions.AddRange(MakeGreedAltarOptions(spendSelectable: true));
+
+        var battleSnapshot = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(usedTicket: 3, gold: 200),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: new[] { "92:2", "92:3" }),
+                altarBranch,
+                MakeNode(92, 3, AbyssNodeType.Battle, pos: 1, isUnlocked: true)
+            }
+        };
+
+        AbyssRoutePlan battlePlan = AbyssRoutePlanner.Plan(battleSnapshot);
+        Assert.True(battlePlan.IsFeasible);
+        Assert.Equal("92:3", battlePlan.PathNodeKeys[1]);
+        Assert.Equal(0, battlePlan.AltarFullSpendCount);
+        Assert.Equal(1, battlePlan.NormalBattleCount);
+
+        // Zero gold -> half and full spend are both excluded, only leave chosen.
+        var zeroGoldAltar = MakeNode(92, 4, AbyssNodeType.Event, isUnlocked: true);
+        zeroGoldAltar.EventOptions.AddRange(MakeGreedAltarOptions(spendSelectable: false));
+        var zeroGoldSnapshot = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(usedTicket: 3, gold: 0),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:4"),
+                zeroGoldAltar
+            }
+        };
+        AbyssRoutePlan zeroPlan = AbyssRoutePlanner.Plan(zeroGoldSnapshot);
+        Assert.True(zeroPlan.IsFeasible);
+        Assert.Equal(80013, zeroPlan.NodeChoices.Single(c => c.NodeKey == "92:4").OptionPartId);
+        Assert.Equal(0, zeroPlan.AltarFullSpendCount);
+
+        // Half spend + leave only (with 100g) -> never selects half spend (80012).
+        var halfOnlyAltar = MakeNode(92, 5, AbyssNodeType.Event, isUnlocked: true);
+        halfOnlyAltar.EventOptions.Add(new AbyssEventOptionSnapshot
+        {
+            PartId = 80012,
+            SlotIndex = 0,
+            SelectText = "【半投資】半コインを捧げる",
+            TargetType1 = AbyssRoutePlanner.TargetTypeSubNetherGoldRatio,
+            Param1 = 500,
+            ContentType = 160,
+            Amount = 1,
+            IsSelectable = true
+        });
+        halfOnlyAltar.EventOptions.Add(new AbyssEventOptionSnapshot
+        {
+            PartId = 80013,
+            SlotIndex = 1,
+            SelectText = "【節約】立ち去る",
+            IsSelectable = true
+        });
+        var halfSnapshot = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(usedTicket: 3, gold: 100),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:5"),
+                halfOnlyAltar
+            }
+        };
+        AbyssRoutePlan halfPlan = AbyssRoutePlanner.Plan(halfSnapshot);
+        Assert.True(halfPlan.IsFeasible);
+        Assert.Equal(80013, halfPlan.NodeChoices.Single(c => c.NodeKey == "92:5").OptionPartId);
+
+        // Fallback on Altar prefers leave (80013) over full (80011) or half (80012).
+        AbyssEventOptionSnapshot? fallback = AbyssRoutePlanner.PickFallbackEventOption(
+            MakeGreedAltarOptions(spendSelectable: true),
+            MakeTelemetry(usedTicket: 3, gold: 200));
+        Assert.NotNull(fallback);
+        Assert.Equal(80013, fallback!.PartId);
+    }
+
+    [Fact]
+    public void Plan_DirectGoldEventAndBattleEvent_ContributeToShopAffordability()
+    {
+        var goldEvent = MakeNode(92, 2, AbyssNodeType.Event, isUnlocked: true, nextKeys: "93:3");
+        goldEvent.EventOptions.Add(new AbyssEventOptionSnapshot
+        {
+            PartId = 11083,
+            SlotIndex = 0,
+            SelectText = "物資をよく調べる",
+            ContentType = AbyssRoutePlanner.ContentTypeNetherGold,
+            Amount = 100,
+            IsSelectable = true
+        });
+
+        var battleEvent = MakeNode(93, 3, AbyssNodeType.Event, nextKeys: "94:4");
+        battleEvent.EventOptions.Add(new AbyssEventOptionSnapshot
+        {
+            PartId = 31001,
+            SlotIndex = 0,
+            SelectText = "強敵に挑む",
+            TargetType1 = AbyssRoutePlanner.TargetTypeBattle,
+            IsSelectable = true
+        });
+
+        var snapshot = new AbyssMapSnapshot
+        {
+            Available = true,
+            Mode = AbyssMode.Nether1,
+            CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(usedTicket: 3, gold: 170),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:2"),
+                goldEvent,
+                battleEvent,
+                MakeShopWithSsrBag(94, 4, 300)
+            }
+        };
+
+        AbyssRoutePlan plan = AbyssRoutePlanner.Plan(snapshot, MakeSsrBagRules());
+        Assert.True(plan.IsFeasible);
+        Assert.Equal(1, plan.ShopMatchedBuyCount);
+        Assert.Equal(4, plan.StrongScore); // 1 battle event * 3 + 1 shop buy * 1
+    }
 }

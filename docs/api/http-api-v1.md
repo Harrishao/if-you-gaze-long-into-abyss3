@@ -91,16 +91,18 @@
 - `GET /api/v1/health`
   - 返回 `{ ok, pluginName, version, apiVersion: 1, serverTimeUtc }`。
 - `GET /api/v1/status`
-  - 返回 `{ activeScene, abyssSl, abyssNav, loot, automation }`，其中：
+  - 返回 `{ activeScene, abyssSl, generalSl, abyssNav, loot, automation }`，其中：
     - `abyssSl` 含开关、状态机状态、是否冻结时间、累计保/重/放行/拦截次数及 `lastEvaluation`；
+    - `generalSl` 为 `GeneralSlStatusDto`（见第 4.10 节）；
     - `abyssNav` 为 `AbyssNavStatusSnapshot`（见第 4.6 节）；
     - `automation` 为扩展后的 `AutomationStatusDto`（见第 4.8 节）。
 - `GET /api/v1/catalog`
   - 返回 `{ modes, rarities, equipmentTypes, battleScopes, presetItems, dailyTasks, rewardTasks }`。
   - `dailyTasks` 按日常固定执行顺序返回 6 项：`homeGifts` / `idleRewards` / `freeGems` / `unionRequest` / `encounterQuest` / `disaster`；`rewardTasks` 返回 2 项：`mission` / `presentBox`。
   - **刻意不含** `rarityOp`、`minBagRank`、`maxBagRank`。
-- `GET /api/v1/catalog/resolve-item?contentId=<id>&contentType=<type可选，默认31>`
+- `GET /api/v1/catalog/resolve-item?contentId=<id>&contentType=<type可选>`
   - 调用游戏内物品元数据解析器返回 `{ contentType, contentId, name, rarity, rarityLabel, isEquipmentBag, equipmentType, bagRank, isAppraisalLens }`。
+  - 省略 `contentType` 时按 `NetherItem(31) -> Weapon(70) -> Armor(80) -> Accessory(90) -> Item(30) -> LimitedItem(33)` 顺序自动探测，并返回实际命中的 `contentType`；全部未命中时回退 `31`。显式传入 `contentType` 时仅查询指定类型。
 
 ### 4.2 深渊 SL 控制
 - `PUT /api/v1/abyss-sl/settings`
@@ -389,3 +391,40 @@
 - `POST /api/v1/logs/clear`
   - 仅支持 `POST`（其他方法返回 `405`）。
   - 清空内存缓冲但保持 `latestId` 单调递增，返回清空后的 `PluginLogQueryResult`。
+
+### 4.10 通用 SL 控制与放行条件（General SL）
+
+适用于除深渊（`Nether1 = 110` / `Nether2 = 111` / `stage_type = 4`）及教学/试玩关卡（`0` / `None = 1` / `TutorialQuest = 7` / `CoachingQuest = 9` / `TryoutQuest = 11`）以外的所有战斗关卡（同时兼容 Exploration 与 Disaster 两套战斗体系）。未命中条件时自动触发战败，并在战败结算确认无弹窗、体力/消耗充足且再挑战按钮稳定后自动点击一次再挑战。
+
+单棵放行条件树持久化于插件数据目录 `data/general-sl-condition.json`，直接复用 `SlConditionNode`（`and` / `or` / `not` / `item` / `equipment_bag`）。`item` 节点省略 `contentType`（或传 `<= 0`）时会规范化为 `null`，表示跨类型匹配任意 `contentType`。
+
+- `GET /api/v1/general-sl/status`
+  - 仅支持 `GET`（其他方法返回 `405`）。
+  - 返回 `GeneralSlStatusDto`：`{ enabled, state, statusMessage, isBattleActive, activeEngine, activeQuestType, activeQuestId, isCombatTimeFrozen, hasCondition, totalEvaluatedCount, totalKeepCount, totalRerollCount, totalPassThroughCount, totalDefeatTriggeredCount, totalRetryClickedCount, lastEvaluation }`。
+- `PUT /api/v1/general-sl/settings`
+  - 仅支持 `PUT`（其他方法返回 `405`）。
+  - 请求体：`{ "enabled"?: bool }`（空体视为空补丁；非对象或非布尔返回 `400`）。
+  - 关闭 `enabled` 时立即中止挂起的战败/再挑战流程并恢复自身冻结的时间。
+  - 返回更新后的 `GeneralSlStatusDto`。
+- `POST /api/v1/general-sl/abort`
+  - 仅支持 `POST`（其他方法返回 `405`）。
+  - 请求体（可选）：`{ "reason"?: string }`；省略或为空白时默认 `"通过 API 手动中止通用 SL"`。
+  - 返回更新后的 `GeneralSlStatusDto`。
+- `GET /api/v1/general-sl/condition`
+  - 返回 `GeneralSlConditionDocument`：`{ schemaVersion: 1, updatedAtUtc, condition: SlConditionNode | null }`。
+- `PUT /api/v1/general-sl/condition`
+  - 兼容两种请求体形态：
+    1. 包装形态：`{ "condition": <SlConditionNode | null> }`
+    2. 裸节点形态：`{ "type": "or", "children": [...] }`
+  - 校验失败返回 `400` + `details`；空体、非对象或既无 `condition` 也无 `type` 字段返回 `400`。
+  - 返回保存后的 `GeneralSlConditionDocument`。
+- `DELETE /api/v1/general-sl/condition`
+  - 清空条件（`condition: null`）并原子落盘，返回更新后的 `GeneralSlConditionDocument`。
+  - 其他 HTTP 方法返回 `405`。
+- `POST /api/v1/general-sl/evaluate-preview`
+  - 仅支持 `POST`（其他方法返回 `405`）。
+  - 支持两种输入方式：
+    1. 针对最近捕获记录试算：`{ "captureId": 88, "condition"?: SlConditionNode }`
+    2. 针对虚拟掉落试算：`{ "source"?: "EncounterQuest", "questType"?: 5, "questId"?: 0, "drops": [...], "condition"?: SlConditionNode }`
+  - 若提供 `condition`，仅用于本次试算覆盖，不写盘（校验失败返回 `400` + `details`）。
+  - 返回 `GeneralSlEvaluationResult`（含 `decision`、`captureId`、`source`、`questType`、`questId`、`reason`、`matchedDropIndices`、`warnings`）。

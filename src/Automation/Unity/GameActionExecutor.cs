@@ -820,7 +820,7 @@ public static class GameActionExecutor
         return vc != null && TryClickAppButton(vc._nextButton, "ExplorationResult.Next");
     }
 
-    private static bool TryClickAppButton(AppButton? button, string label)
+    internal static bool TryClickAppButton(AppButton? button, string label)
     {
         if (!GameStateObserver.IsButtonClickable(button))
         {
