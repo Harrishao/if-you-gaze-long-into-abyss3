@@ -1,6 +1,20 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { parse, stringify } from "lossless-json";
 import type {
+  CodeCatalogSnapshot,
+  CodeEvaluatePreviewRequest,
+  CodeEvaluationResult,
+  CodePolicyCopyResponse,
+  CodePolicyDocument,
+  CodePolicyPreset,
+  CodePolicyProfile,
+  CodePolicyProfileWriteResponse,
+  CodePolicyWriteResponse,
+  CodePresetApplyResponse,
+  CodePresetWriteResponse,
+  CodePresetsListResponse,
+} from "./codeModel";
+import type {
   AbyssNavSettings,
   AbyssNavStatus,
   AbyssStatus,
@@ -113,6 +127,57 @@ export function api(port: number) {
     navPause: () => request<AbyssNavStatus>(port, "abyss-nav/pause", "POST"),
     navMap: (mode?: Mode, signal?: AbortSignal) =>
       get<ApiMapSnapshot>("abyss-nav/map" + (mode ? "?mode=" + encodeURIComponent(mode) : ""), signal),
+    codeCatalog: (exportToDisk?: boolean, signal?: AbortSignal) =>
+      get<CodeCatalogSnapshot>(
+        "abyss-nav/codes/catalog" + (exportToDisk ? "?export=true" : ""),
+        signal,
+      ),
+    codePolicy: (signal?: AbortSignal) => get<CodePolicyDocument>("abyss-nav/codes/policy", signal),
+    saveCodePolicy: (doc: CodePolicyDocument) =>
+      request<CodePolicyWriteResponse>(port, "abyss-nav/codes/policy", "PUT", doc),
+    codePolicyProfile: (mode: Mode, signal?: AbortSignal) =>
+      get<CodePolicyProfile>("abyss-nav/codes/policy/" + encodeURIComponent(mode), signal),
+    saveCodePolicyProfile: (mode: Mode, profile: CodePolicyProfile) =>
+      request<CodePolicyProfileWriteResponse>(
+        port,
+        "abyss-nav/codes/policy/" + encodeURIComponent(mode),
+        "PUT",
+        profile,
+      ),
+    copyCodePolicy: (sourceMode: Mode, targetMode: Mode, clearLists = false) =>
+      request<CodePolicyCopyResponse>(
+        port,
+        "abyss-nav/codes/policy/" + encodeURIComponent(sourceMode) + "/copy",
+        "POST",
+        { targetMode, clearLists },
+      ),
+    codePresets: (signal?: AbortSignal) =>
+      get<CodePresetsListResponse>("abyss-nav/codes/presets", signal),
+    createCodePreset: (preset: CodePolicyPreset) =>
+      request<CodePresetWriteResponse>(port, "abyss-nav/codes/presets", "POST", preset),
+    updateCodePreset: (presetId: string, preset: CodePolicyPreset) =>
+      request<CodePresetWriteResponse>(
+        port,
+        "abyss-nav/codes/presets/" + encodeURIComponent(presetId),
+        "PUT",
+        preset,
+      ),
+    deleteCodePreset: (presetId: string) =>
+      request<{ ok: boolean; deletedId: string }>(
+        port,
+        "abyss-nav/codes/presets/" + encodeURIComponent(presetId),
+        "DELETE",
+      ),
+    applyCodePreset: (presetId: string, targetMode: Mode, clearLists = false) =>
+      request<CodePresetApplyResponse>(
+        port,
+        "abyss-nav/codes/presets/" + encodeURIComponent(presetId) + "/apply",
+        "POST",
+        { targetMode, clearLists },
+      ),
+    resumeCodePicker: () => request<AbyssNavStatus>(port, "abyss-nav/codes/resume", "POST"),
+    codeEvaluatePreview: (req: CodeEvaluatePreviewRequest, signal?: AbortSignal) =>
+      request<CodeEvaluationResult>(port, "abyss-nav/codes/evaluate-preview", "POST", req, signal),
     toggleRule: (m: Mode, id: string, enabled: boolean) =>
       request<Rule>(port, route(m, id) + "/enabled", "PATCH", { enabled }),
     copy: (m: Mode, id: string, targetMode: Mode) =>

@@ -67,6 +67,26 @@ export function usePlugin() {
     queryFn: ({ signal }) => client.navMap(undefined, signal),
     refetchInterval: 1500,
   });
+  const codePolicy = useQuery({
+    queryKey: [port, "codePolicy"],
+    enabled: online,
+    queryFn: ({ signal }) => client.codePolicy(signal),
+    refetchInterval: (q) => (q.state.status === "error" ? 5000 : false),
+  });
+  const codeCatalog = useQuery({
+    queryKey: [port, "codeCatalog"],
+    enabled: online,
+    queryFn: ({ signal }) => client.codeCatalog(false, signal),
+    staleTime: (q) => (q.state.data?.available ? Infinity : 0),
+    refetchInterval: (q) =>
+      q.state.status === "error" || !q.state.data?.available ? 5000 : false,
+  });
+  const codePresets = useQuery({
+    queryKey: [port, "codePresets"],
+    enabled: online,
+    queryFn: ({ signal }) => client.codePresets(signal),
+    refetchInterval: (q) => (q.state.status === "error" ? 5000 : false),
+  });
   const seen = useRef<string>();
   const count = status?.loot;
   useEffect(() => {
@@ -104,6 +124,18 @@ export function usePlugin() {
     onError: () => void connection.refetch(),
   });
 
+  const resumeCodePicker = useMutation({
+    mutationFn: () => client.resumeCodePicker(),
+    onSuccess: async (abyssNav) => {
+      await cache.cancelQueries({ queryKey: ["connection"] });
+      cache.setQueryData<Connection>(["connection"], (old) =>
+        old?.port === port ? { ...old, status: { ...old.status, abyssNav } } : old,
+      );
+      void cache.invalidateQueries({ queryKey: [port, "navMap"] });
+    },
+    onError: () => void connection.refetch(),
+  });
+
   return {
     port,
     client,
@@ -112,7 +144,11 @@ export function usePlugin() {
     connection,
     controls,
     navControls,
+    resumeCodePicker,
     navMap,
+    codePolicy,
+    codeCatalog,
+    codePresets,
     rules,
     catalog,
     stats,

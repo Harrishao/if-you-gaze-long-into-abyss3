@@ -126,12 +126,25 @@ export interface AbyssNavStatus {
   treasureKey: number | null;
   hasFeasiblePlan: boolean;
   planSummary: string | null;
+  codePickerEnabled?: boolean;
+  codePickerObserveOnly?: boolean;
+  codeTransactionState?: string;
+  blueNetCount?: number | null;
+  hasBlue5ErosionSkill?: boolean | null;
+  erosionRiseDelta?: number | null;
+  erosionFallDelta?: number | null;
+  hasResolvedErosionModifiers?: boolean;
+  lastCodePickSummary?: string | null;
 }
 
 export type AbyssNavSettings = Partial<
   Pick<
     AbyssNavStatus,
-    "enabled" | "tripleTicketStartFloor" | "enableSmartTripleTicket" | "targetFloorLimit"
+    | "enabled"
+    | "tripleTicketStartFloor"
+    | "enableSmartTripleTicket"
+    | "targetFloorLimit"
+    | "codePickerObserveOnly"
   >
 >;
 
@@ -142,6 +155,8 @@ export interface ApiPartyMember {
   isAlive: boolean;
   hpPercent: number | null;
   power: number;
+  elementType?: number;
+  manaType?: number;
 }
 
 export interface ApiTelemetry {
@@ -167,6 +182,11 @@ export interface ApiTelemetry {
   canNetherBoost: boolean | null;
   hasErosionReduceCode30024: boolean;
   hasErosionEnhanceCode40024: boolean;
+  blueNetCount?: number | null;
+  hasBlue5ErosionSkill?: boolean | null;
+  erosionRiseDelta?: number | null;
+  erosionFallDelta?: number | null;
+  hasResolvedErosionModifiers?: boolean;
   diagnostics: string[];
 }
 
