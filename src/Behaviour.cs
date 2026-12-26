@@ -22,8 +22,10 @@ public class Behaviour : MonoBehaviour
 
     private readonly DailyRoutineCoordinator _coordinator = new();
     private readonly PopupAutoDismissController _popupAutoDismiss = new();
+    private readonly AutomationStatusTracker _activityTracker = new();
+    private long _automationRunSeq;
 
-    private bool _isPanelVisible = true;
+    private bool _isPanelVisible;
     private bool _isPanelCollapsed;
     private float _panelX = 15f;
     private float _panelY = 15f;
@@ -73,6 +75,7 @@ public class Behaviour : MonoBehaviour
         AbyssNavRuntimeHost.Shutdown();
         AbyssSlRuntimeHost.Shutdown();
         LootRuntimeHost.Shutdown();
+        PluginLogRuntimeHost.Shutdown();
     }
 
     private void OnDisable()
@@ -102,6 +105,7 @@ public class Behaviour : MonoBehaviour
         AbyssNavRuntimeHost.Shutdown();
         AbyssSlRuntimeHost.Shutdown();
         LootRuntimeHost.Shutdown();
+        PluginLogRuntimeHost.Shutdown();
 
         for (int i = 0; i < _ownedTextures.Count; i++)
         {
@@ -202,6 +206,10 @@ public class Behaviour : MonoBehaviour
                 {
                     Plugin.Log.LogWarning($"[AutoDismiss] Action {dismissAction.Kind} returned false ({dismissAction.Description}).");
                 }
+                else
+                {
+                    _activityTracker.RecordPopupDismissed(dismissAction.Description);
+                }
             }
 
             if (isStartupPopup && !_popupAutoDismiss.IsBackingOff)
@@ -233,6 +241,8 @@ public class Behaviour : MonoBehaviour
             {
                 OnRoutineFinished(_coordinator.Status);
             }
+
+            _activityTracker.Observe(_coordinator);
         }
     }
 
@@ -551,6 +561,7 @@ public class Behaviour : MonoBehaviour
             if (_coordinator.CurrentFlow == flow)
             {
                 _coordinator.Stop("已手动停止");
+                _activityTracker.Observe(_coordinator);
                 Plugin.Log.LogInfo($"[Automation] {flowName} stopped by user.");
                 ShowToast($"已停止{flowName}", false);
             }
@@ -565,24 +576,16 @@ public class Behaviour : MonoBehaviour
             return;
         }
 
-        var options = new RunOptions(
-            RunIdleRewards: PluginConfig.EnableIdleRewards.Value,
-            RunHomeGifts: PluginConfig.EnableHomeGifts.Value,
-            RunFreeGems: PluginConfig.EnableFreeGems.Value,
-            RunUnionRequest: PluginConfig.EnableUnionRequest.Value,
-            RunDisaster: PluginConfig.EnableDisaster.Value,
-            RunEncounterQuest: PluginConfig.EnableEncounterQuest.Value,
-            RunMission: PluginConfig.EnableMission.Value,
-            RunPresentBox: PluginConfig.EnablePresentBox.Value,
-            ActionCooldownSeconds: Mathf.Max(0.55f, PluginConfig.ActionCooldownSeconds.Value),
-            StepTimeoutSeconds: Mathf.Max(5f, PluginConfig.StepTimeoutSeconds.Value),
-            BattleTimeoutSeconds: Mathf.Max(30f, PluginConfig.BattleTimeoutSeconds.Value));
+        var options = BuildRunOptionsFromConfig();
 
         if (!_coordinator.TryStart(flow, options))
         {
             ShowToast("当前有任务流正在运行，无法启动", false);
             return;
         }
+
+        _automationRunSeq++;
+        _activityTracker.OnFlowStarted(_coordinator);
 
         Plugin.Log.LogInfo($"[Automation] Flow {flow} started: Status={_coordinator.Status}, Msg={_coordinator.StatusMessage}");
 
@@ -956,6 +959,33 @@ public class Behaviour : MonoBehaviour
     }
 
     [HideFromIl2Cpp]
+    private static RunOptions BuildRunOptionsFromConfig() => new(
+        RunIdleRewards: PluginConfig.EnableIdleRewards.Value,
+        RunHomeGifts: PluginConfig.EnableHomeGifts.Value,
+        RunFreeGems: PluginConfig.EnableFreeGems.Value,
+        RunUnionRequest: PluginConfig.EnableUnionRequest.Value,
+        RunDisaster: PluginConfig.EnableDisaster.Value,
+        RunEncounterQuest: PluginConfig.EnableEncounterQuest.Value,
+        RunMission: PluginConfig.EnableMission.Value,
+        RunPresentBox: PluginConfig.EnablePresentBox.Value,
+        ActionCooldownSeconds: Mathf.Max(0.55f, PluginConfig.ActionCooldownSeconds.Value),
+        StepTimeoutSeconds: Mathf.Max(5f, PluginConfig.StepTimeoutSeconds.Value),
+        BattleTimeoutSeconds: Mathf.Max(30f, PluginConfig.BattleTimeoutSeconds.Value));
+
+    [HideFromIl2Cpp]
+    public static AutomationTasksConfigDto BuildTasksConfigSnapshot() => new()
+    {
+        HomeGifts = PluginConfig.EnableHomeGifts.Value,
+        IdleRewards = PluginConfig.EnableIdleRewards.Value,
+        FreeGems = PluginConfig.EnableFreeGems.Value,
+        UnionRequest = PluginConfig.EnableUnionRequest.Value,
+        EncounterQuest = PluginConfig.EnableEncounterQuest.Value,
+        Disaster = PluginConfig.EnableDisaster.Value,
+        Mission = PluginConfig.EnableMission.Value,
+        PresentBox = PluginConfig.EnablePresentBox.Value
+    };
+
+    [HideFromIl2Cpp]
     public static AutomationStatusDto GetAutomationStatusSnapshot()
     {
         Behaviour? inst = _instance;
@@ -964,18 +994,98 @@ public class Behaviour : MonoBehaviour
             return new AutomationStatusDto
             {
                 Status = AutomationRunStatus.Idle.ToString(),
-                AutoDismissPopupsEnabled = PluginConfig.EnableAutoDismissPopups.Value
+                AutoDismissPopupsEnabled = PluginConfig.EnableAutoDismissPopups.Value,
+                Tasks = BuildTasksConfigSnapshot()
             };
+        }
+
+        var completed = new List<string>(inst._coordinator.CompletedTasks.Count);
+        for (int i = 0; i < inst._coordinator.CompletedTasks.Count; i++)
+        {
+            completed.Add(inst._coordinator.CompletedTasks[i].ToString());
+        }
+
+        var notes = new List<string>(inst._coordinator.SummaryNotes.Count);
+        for (int i = 0; i < inst._coordinator.SummaryNotes.Count; i++)
+        {
+            notes.Add(inst._coordinator.SummaryNotes[i]);
         }
 
         return new AutomationStatusDto
         {
             Status = inst._coordinator.Status.ToString(),
             CurrentFlow = inst._coordinator.CurrentFlow?.ToString(),
+            LastFlow = inst._coordinator.LastFlow?.ToString(),
             CurrentTask = inst._coordinator.CurrentTask?.ToString(),
             StatusMessage = inst._coordinator.StatusMessage,
-            AutoDismissPopupsEnabled = PluginConfig.EnableAutoDismissPopups.Value
+            RunSeq = inst._automationRunSeq,
+            AutoDismissPopupsEnabled = PluginConfig.EnableAutoDismissPopups.Value,
+            AutoDismissStatusMessage = inst._popupAutoDismiss.StatusMessage,
+            AutoDismissCount = inst._popupAutoDismiss.DismissedCount,
+            Tasks = BuildTasksConfigSnapshot(),
+            CompletedTasks = completed,
+            SummaryNotes = notes,
+            RecentActivities = inst._activityTracker.Log.GetRecent(50)
         };
+    }
+
+    [HideFromIl2Cpp]
+    public static AutomationStatusDto UpdateAutomationSettings(UpdateAutomationSettingsRequest patch)
+    {
+        if (patch != null)
+        {
+            if (patch.HomeGifts.HasValue) PluginConfig.EnableHomeGifts.Value = patch.HomeGifts.Value;
+            if (patch.IdleRewards.HasValue) PluginConfig.EnableIdleRewards.Value = patch.IdleRewards.Value;
+            if (patch.FreeGems.HasValue) PluginConfig.EnableFreeGems.Value = patch.FreeGems.Value;
+            if (patch.UnionRequest.HasValue) PluginConfig.EnableUnionRequest.Value = patch.UnionRequest.Value;
+            if (patch.EncounterQuest.HasValue) PluginConfig.EnableEncounterQuest.Value = patch.EncounterQuest.Value;
+            if (patch.Disaster.HasValue) PluginConfig.EnableDisaster.Value = patch.Disaster.Value;
+            if (patch.Mission.HasValue) PluginConfig.EnableMission.Value = patch.Mission.Value;
+            if (patch.PresentBox.HasValue) PluginConfig.EnablePresentBox.Value = patch.PresentBox.Value;
+            if (patch.AutoDismissPopups.HasValue) PluginConfig.EnableAutoDismissPopups.Value = patch.AutoDismissPopups.Value;
+        }
+
+        return GetAutomationStatusSnapshot();
+    }
+
+    [HideFromIl2Cpp]
+    public static AutomationStartOutcome StartAutomationFlowFromApi(TaskFlowKind flow)
+    {
+        Behaviour? inst = _instance;
+        if (inst == null)
+        {
+            return new AutomationStartOutcome(AutomationStartResultKind.NotReady, GetAutomationStatusSnapshot());
+        }
+
+        if (inst._coordinator.Status == AutomationRunStatus.Running)
+        {
+            return new AutomationStartOutcome(AutomationStartResultKind.AlreadyRunning, GetAutomationStatusSnapshot());
+        }
+
+        if (!inst._coordinator.TryStart(flow, BuildRunOptionsFromConfig()))
+        {
+            return new AutomationStartOutcome(AutomationStartResultKind.AlreadyRunning, GetAutomationStatusSnapshot());
+        }
+
+        inst._automationRunSeq++;
+        inst._activityTracker.OnFlowStarted(inst._coordinator);
+        Plugin.Log.LogInfo($"[Automation] Flow {flow} started via API: Status={inst._coordinator.Status}, Msg={inst._coordinator.StatusMessage}");
+        return new AutomationStartOutcome(AutomationStartResultKind.Started, GetAutomationStatusSnapshot());
+    }
+
+    [HideFromIl2Cpp]
+    public static AutomationStatusDto StopAutomationFlowFromApi(string? reason)
+    {
+        Behaviour? inst = _instance;
+        if (inst != null && inst._coordinator.Status == AutomationRunStatus.Running)
+        {
+            string stopReason = string.IsNullOrWhiteSpace(reason) ? "通过 API 手动停止" : reason.Trim();
+            inst._coordinator.Stop(stopReason);
+            inst._activityTracker.Observe(inst._coordinator);
+            Plugin.Log.LogInfo($"[Automation] Flow stopped via API: {stopReason}");
+        }
+
+        return GetAutomationStatusSnapshot();
     }
 
     [HideFromIl2Cpp]

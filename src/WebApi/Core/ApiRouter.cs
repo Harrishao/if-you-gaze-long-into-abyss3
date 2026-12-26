@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
+using IfYouGazeLongIntoAbyss3.Automation.Core;
+using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 
@@ -95,6 +97,16 @@ public sealed class ApiRouter
             if (segments.Length >= 4 && IsSeg(segments[2], "loot"))
             {
                 return HandleLoot(method, path, segments, request.Query, request.Body);
+            }
+
+            if (segments.Length >= 4 && IsSeg(segments[2], "automation"))
+            {
+                return HandleAutomation(method, path, segments, request.Body);
+            }
+
+            if (segments.Length >= 3 && IsSeg(segments[2], "logs"))
+            {
+                return HandleLogs(method, path, segments, request.Query);
             }
 
             return Error(404, $"Route not found: {method} {path}");
@@ -884,6 +896,223 @@ public sealed class ApiRouter
         return Error(404, $"Route not found: {method} {path}");
     }
 
+    private ApiResponse HandleAutomation(
+        string method,
+        string path,
+        string[] segments,
+        string body)
+    {
+        if (segments.Length == 4 && IsSeg(segments[3], "status"))
+        {
+            return method == "GET" ? Ok(_backend.GetAutomationStatus()) : MethodNotAllowed(method, path);
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "settings"))
+        {
+            if (method != "PUT")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            var req = new UpdateAutomationSettingsRequest();
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                using JsonDocument doc = JsonDocument.Parse(body);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return Error(400, "Request body must be a JSON object.");
+                }
+
+                foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+                {
+                    if (string.Equals(prop.Name, "homeGifts", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out bool? val, out string? err)) return Error(400, err!);
+                        req.HomeGifts = val;
+                    }
+                    else if (string.Equals(prop.Name, "idleRewards", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out bool? val, out string? err)) return Error(400, err!);
+                        req.IdleRewards = val;
+                    }
+                    else if (string.Equals(prop.Name, "freeGems", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out bool? val, out string? err)) return Error(400, err!);
+                        req.FreeGems = val;
+                    }
+                    else if (string.Equals(prop.Name, "unionRequest", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out bool? val, out string? err)) return Error(400, err!);
+                        req.UnionRequest = val;
+                    }
+                    else if (string.Equals(prop.Name, "encounterQuest", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out bool? val, out string? err)) return Error(400, err!);
+                        req.EncounterQuest = val;
+                    }
+                    else if (string.Equals(prop.Name, "disaster", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out bool? val, out string? err)) return Error(400, err!);
+                        req.Disaster = val;
+                    }
+                    else if (string.Equals(prop.Name, "mission", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out bool? val, out string? err)) return Error(400, err!);
+                        req.Mission = val;
+                    }
+                    else if (string.Equals(prop.Name, "presentBox", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out bool? val, out string? err)) return Error(400, err!);
+                        req.PresentBox = val;
+                    }
+                    else if (string.Equals(prop.Name, "autoDismissPopups", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out bool? val, out string? err)) return Error(400, err!);
+                        req.AutoDismissPopups = val;
+                    }
+                }
+            }
+
+            return Ok(_backend.UpdateAutomationSettings(req));
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "start"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            StartAutomationFlowRequest? req = Deserialize<StartAutomationFlowRequest>(body);
+            if (req == null || string.IsNullOrWhiteSpace(req.Flow))
+            {
+                return Error(400, "Field 'flow' is required ('dailyRoutine' or 'rewardClaim').");
+            }
+
+            string flowToken = req.Flow.Trim();
+            TaskFlowKind flow;
+            if (string.Equals(flowToken, "dailyRoutine", StringComparison.OrdinalIgnoreCase))
+            {
+                flow = TaskFlowKind.DailyRoutine;
+            }
+            else if (string.Equals(flowToken, "rewardClaim", StringComparison.OrdinalIgnoreCase))
+            {
+                flow = TaskFlowKind.RewardClaim;
+            }
+            else
+            {
+                return Error(400, $"Invalid flow '{req.Flow}'. Expected 'dailyRoutine' or 'rewardClaim'.");
+            }
+
+            AutomationStartOutcome outcome = _backend.StartAutomationFlow(flow);
+            return outcome.Result switch
+            {
+                AutomationStartResultKind.Started => Ok(outcome.Status),
+                AutomationStartResultKind.AlreadyRunning => Error(409, "Another automation flow is already running."),
+                AutomationStartResultKind.NotReady => Error(503, "Automation runtime is not ready."),
+                _ => Error(500, "Unexpected automation start outcome.")
+            };
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "stop"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            StopAutomationFlowRequest? req = string.IsNullOrWhiteSpace(body)
+                ? null
+                : Deserialize<StopAutomationFlowRequest>(body);
+            string reason = string.IsNullOrWhiteSpace(req?.Reason)
+                ? "通过 API 手动停止"
+                : req!.Reason!.Trim();
+            return Ok(_backend.StopAutomationFlow(reason));
+        }
+
+        return Error(404, $"Route not found: {method} {path}");
+    }
+
+    private ApiResponse HandleLogs(
+        string method,
+        string path,
+        string[] segments,
+        IReadOnlyDictionary<string, string> query)
+    {
+        if (segments.Length == 3)
+        {
+            if (method != "GET")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            HashSet<PluginLogLevel>? levels = null;
+            if (query.TryGetValue("level", out string? levelRaw) &&
+                !PluginLogLevelExtensions.TryParseLevels(levelRaw, out levels))
+            {
+                return Error(400, $"Invalid level filter '{levelRaw}'. Expected 'all' or comma-separated 'info', 'warn', 'error'.");
+            }
+
+            int limit = PluginLogBuffer.DefaultQueryLimit;
+            if (query.TryGetValue("limit", out string? limitRaw) && !string.IsNullOrWhiteSpace(limitRaw))
+            {
+                if (!long.TryParse(limitRaw.Trim(), out long parsedLimit) || parsedLimit < 1)
+                {
+                    return Error(400, "Query parameter 'limit' must be a positive integer.");
+                }
+
+                limit = (int)Math.Min(parsedLimit, PluginLogBuffer.MaxQueryLimit);
+            }
+
+            long? afterId = null;
+            if (query.TryGetValue("afterId", out string? afterIdRaw) && !string.IsNullOrWhiteSpace(afterIdRaw))
+            {
+                if (!long.TryParse(afterIdRaw.Trim(), out long parsedAfterId) || parsedAfterId < 0)
+                {
+                    return Error(400, "Query parameter 'afterId' must be a non-negative integer.");
+                }
+
+                afterId = parsedAfterId;
+            }
+
+            query.TryGetValue("search", out string? search);
+            return Ok(_backend.GetPluginLogs(levels, afterId, search, limit));
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "clear"))
+        {
+            return method == "POST" ? Ok(_backend.ClearPluginLogs()) : MethodNotAllowed(method, path);
+        }
+
+        return Error(404, $"Route not found: {method} {path}");
+    }
+
+    private static bool TryReadOptionalBool(JsonProperty prop, out bool? value, out string? error)
+    {
+        error = null;
+        if (prop.Value.ValueKind == JsonValueKind.True)
+        {
+            value = true;
+            return true;
+        }
+
+        if (prop.Value.ValueKind == JsonValueKind.False)
+        {
+            value = false;
+            return true;
+        }
+
+        if (prop.Value.ValueKind == JsonValueKind.Null)
+        {
+            value = null;
+            return true;
+        }
+
+        value = null;
+        error = $"Field '{prop.Name}' must be a boolean.";
+        return false;
+    }
+
     public static CatalogResponse BuildCatalog() => new()
     {
         // Note: RarityOp (Exact) and MinBagRank/MaxBagRank are intentionally omitted from the UI catalog
@@ -925,6 +1154,20 @@ public sealed class ApiRouter
         PresetItems = new List<CatalogPresetItemDto>
         {
             new() { ContentType = LootItemClassifier.NetherItemContentType, ContentId = LootItemClassifier.AppraisalLensContentId, Label = "鉴定透镜" }
+        },
+        DailyTasks = new List<CatalogAutomationTaskDto>
+        {
+            new() { Key = "homeGifts", Label = "主页小人礼物", Flow = "dailyRoutine" },
+            new() { Key = "idleRewards", Label = "挂机箱", Flow = "dailyRoutine" },
+            new() { Key = "freeGems", Label = "每日免费钻", Flow = "dailyRoutine" },
+            new() { Key = "unionRequest", Label = "自动势力塔", Flow = "dailyRoutine" },
+            new() { Key = "encounterQuest", Label = "自动探索", Flow = "dailyRoutine" },
+            new() { Key = "disaster", Label = "自动灾厄", Flow = "dailyRoutine" }
+        },
+        RewardTasks = new List<CatalogAutomationTaskDto>
+        {
+            new() { Key = "mission", Label = "领取任务栏", Flow = "rewardClaim" },
+            new() { Key = "presentBox", Label = "领取邮件", Flow = "rewardClaim" }
         }
     };
 

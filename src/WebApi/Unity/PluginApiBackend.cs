@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
+using IfYouGazeLongIntoAbyss3.Automation.Core;
+using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
@@ -12,13 +14,6 @@ namespace IfYouGazeLongIntoAbyss3.WebApi.Unity;
 
 public sealed class PluginApiBackend : IApiBackend
 {
-    private readonly Func<AutomationStatusDto> _getAutomationStatus;
-
-    public PluginApiBackend(Func<AutomationStatusDto> getAutomationStatus)
-    {
-        _getAutomationStatus = getAutomationStatus ?? throw new ArgumentNullException(nameof(getAutomationStatus));
-    }
-
     public HealthResponse GetHealth() => new()
     {
         Ok = true,
@@ -47,7 +42,7 @@ public sealed class PluginApiBackend : IApiBackend
                 Nether1Battles = stats.Buckets.Nether1.TotalBattles,
                 Nether2Battles = stats.Buckets.Nether2.TotalBattles
             },
-            Automation = _getAutomationStatus()
+            Automation = Behaviour.GetAutomationStatusSnapshot()
         };
     }
 
@@ -323,6 +318,26 @@ public sealed class PluginApiBackend : IApiBackend
     public NetherLootStatsBucket GetCombinedLootStats() => LootRuntimeHost.GetCombinedStats();
 
     public void ClearLootStats(string? bucket) => LootRuntimeHost.ClearStats(bucket);
+
+    public AutomationStatusDto GetAutomationStatus() => Behaviour.GetAutomationStatusSnapshot();
+
+    public AutomationStatusDto UpdateAutomationSettings(UpdateAutomationSettingsRequest request) =>
+        Behaviour.UpdateAutomationSettings(request);
+
+    public AutomationStartOutcome StartAutomationFlow(TaskFlowKind flow) =>
+        Behaviour.StartAutomationFlowFromApi(flow);
+
+    public AutomationStatusDto StopAutomationFlow(string? reason) =>
+        Behaviour.StopAutomationFlowFromApi(reason);
+
+    public PluginLogQueryResult GetPluginLogs(
+        IReadOnlyCollection<PluginLogLevel>? levels,
+        long? afterId,
+        string? search,
+        int limit) =>
+        PluginLogRuntimeHost.Query(levels, afterId, search, limit);
+
+    public PluginLogQueryResult ClearPluginLogs() => PluginLogRuntimeHost.Clear();
 
     private static LootCaptureRecord? FindCaptureById(long captureId)
     {

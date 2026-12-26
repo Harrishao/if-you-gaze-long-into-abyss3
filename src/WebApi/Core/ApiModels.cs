@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
+using IfYouGazeLongIntoAbyss3.Automation.Core;
+using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 
@@ -58,14 +60,68 @@ public sealed class LootStatusDto
     public long Nether2Battles { get; set; }
 }
 
+public sealed class AutomationTasksConfigDto
+{
+    public bool HomeGifts { get; set; } = true;
+    public bool IdleRewards { get; set; } = true;
+    public bool FreeGems { get; set; } = true;
+    public bool UnionRequest { get; set; } = true;
+    public bool EncounterQuest { get; set; } = true;
+    public bool Disaster { get; set; } = true;
+    public bool Mission { get; set; } = true;
+    public bool PresentBox { get; set; } = true;
+}
+
 public sealed class AutomationStatusDto
 {
     public string Status { get; set; } = "Idle";
     public string? CurrentFlow { get; set; }
+    public string? LastFlow { get; set; }
     public string? CurrentTask { get; set; }
     public string StatusMessage { get; set; } = string.Empty;
+    public long RunSeq { get; set; }
     public bool AutoDismissPopupsEnabled { get; set; }
+    public string AutoDismissStatusMessage { get; set; } = "待机";
+    public int AutoDismissCount { get; set; }
+    public AutomationTasksConfigDto Tasks { get; set; } = new();
+    public List<string> CompletedTasks { get; set; } = new();
+    public List<string> SummaryNotes { get; set; } = new();
+    public List<AutomationActivityEntry> RecentActivities { get; set; } = new();
 }
+
+public sealed class UpdateAutomationSettingsRequest
+{
+    public bool? HomeGifts { get; set; }
+    public bool? IdleRewards { get; set; }
+    public bool? FreeGems { get; set; }
+    public bool? UnionRequest { get; set; }
+    public bool? EncounterQuest { get; set; }
+    public bool? Disaster { get; set; }
+    public bool? Mission { get; set; }
+    public bool? PresentBox { get; set; }
+    public bool? AutoDismissPopups { get; set; }
+}
+
+public sealed class StartAutomationFlowRequest
+{
+    public string? Flow { get; set; }
+}
+
+public sealed class StopAutomationFlowRequest
+{
+    public string? Reason { get; set; }
+}
+
+public enum AutomationStartResultKind
+{
+    Started,
+    AlreadyRunning,
+    NotReady
+}
+
+public sealed record AutomationStartOutcome(
+    AutomationStartResultKind Result,
+    AutomationStatusDto Status);
 
 public sealed class PluginStatusResponse
 {
@@ -108,6 +164,13 @@ public sealed class CatalogPresetItemDto
     public string Label { get; set; } = string.Empty;
 }
 
+public sealed class CatalogAutomationTaskDto
+{
+    public string Key { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public string Flow { get; set; } = string.Empty;
+}
+
 public sealed class CatalogResponse
 {
     public List<CatalogModeDto> Modes { get; set; } = new();
@@ -115,6 +178,8 @@ public sealed class CatalogResponse
     public List<CatalogEquipmentTypeDto> EquipmentTypes { get; set; } = new();
     public List<CatalogBattleScopeDto> BattleScopes { get; set; } = new();
     public List<CatalogPresetItemDto> PresetItems { get; set; } = new();
+    public List<CatalogAutomationTaskDto> DailyTasks { get; set; } = new();
+    public List<CatalogAutomationTaskDto> RewardTasks { get; set; } = new();
 }
 
 public sealed class ResolvedItemDto
@@ -351,4 +416,16 @@ public interface IApiBackend
     LootStatsDocument GetLootStatsSnapshot();
     NetherLootStatsBucket GetCombinedLootStats();
     void ClearLootStats(string? bucket);
+
+    AutomationStatusDto GetAutomationStatus();
+    AutomationStatusDto UpdateAutomationSettings(UpdateAutomationSettingsRequest request);
+    AutomationStartOutcome StartAutomationFlow(TaskFlowKind flow);
+    AutomationStatusDto StopAutomationFlow(string? reason);
+
+    PluginLogQueryResult GetPluginLogs(
+        IReadOnlyCollection<PluginLogLevel>? levels,
+        long? afterId,
+        string? search,
+        int limit);
+    PluginLogQueryResult ClearPluginLogs();
 }

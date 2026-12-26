@@ -137,14 +137,14 @@ public sealed class DailyRoutineCoordinator
     {
         if (flow == TaskFlowKind.DailyRoutine)
         {
-            if (options.RunIdleRewards)
-            {
-                _pendingTasks.Enqueue(TaskKind.IdleRewards);
-            }
-
             if (options.RunHomeGifts)
             {
                 _pendingTasks.Enqueue(TaskKind.HomeGifts);
+            }
+
+            if (options.RunIdleRewards)
+            {
+                _pendingTasks.Enqueue(TaskKind.IdleRewards);
             }
 
             if (options.RunFreeGems)
@@ -157,14 +157,14 @@ public sealed class DailyRoutineCoordinator
                 _pendingTasks.Enqueue(TaskKind.UnionRequest);
             }
 
-            if (options.RunDisaster)
-            {
-                _pendingTasks.Enqueue(TaskKind.Disaster);
-            }
-
             if (options.RunEncounterQuest)
             {
                 _pendingTasks.Enqueue(TaskKind.EncounterQuest);
+            }
+
+            if (options.RunDisaster)
+            {
+                _pendingTasks.Enqueue(TaskKind.Disaster);
             }
 
             return;

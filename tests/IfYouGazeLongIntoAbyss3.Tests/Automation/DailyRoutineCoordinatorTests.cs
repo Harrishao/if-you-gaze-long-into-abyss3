@@ -571,9 +571,9 @@ public class DailyRoutineCoordinatorTests
             RunPresentBox: false,
             ActionCooldownSeconds: 0.1f)));
 
-        Assert.Equal(TaskKind.IdleRewards, coordinator.CurrentTask);
+        Assert.Equal(TaskKind.HomeGifts, coordinator.CurrentTask);
 
-        // 1. IdleRewards empty -> immediately advances to HomeGifts, which has 0 gifts -> advances to UnionRequest -> clicks FooterQuestSelect
+        // 1. HomeGifts has 0 gifts -> immediately advances to IdleRewards, which is empty -> advances to UnionRequest -> clicks FooterQuestSelect
         var homeEmptyNoGifts = new GameScreenState(
             Scene: GameSceneKind.Home,
             RawSceneName: "Home",
@@ -583,7 +583,7 @@ public class DailyRoutineCoordinatorTests
         var step1 = coordinator.Tick(homeEmptyNoGifts, 0.2f);
         Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, step1.Kind);
         Assert.Equal(TaskKind.UnionRequest, coordinator.CurrentTask);
-        Assert.Equal(new[] { TaskKind.IdleRewards, TaskKind.HomeGifts }, coordinator.CompletedTasks);
+        Assert.Equal(new[] { TaskKind.HomeGifts, TaskKind.IdleRewards }, coordinator.CompletedTasks);
 
         // 2. QuestSelect -> UnionRequest has 0 remaining, Disaster has 0 remaining -> advances through both to ReturnHome
         var questAllZero = new GameScreenState(
@@ -597,7 +597,7 @@ public class DailyRoutineCoordinatorTests
         Assert.Equal(AutomationActionKind.ClickFooterHome, step2.Kind);
         Assert.Null(coordinator.CurrentTask);
         Assert.Equal(
-            new[] { TaskKind.IdleRewards, TaskKind.HomeGifts, TaskKind.UnionRequest, TaskKind.Disaster },
+            new[] { TaskKind.HomeGifts, TaskKind.IdleRewards, TaskKind.UnionRequest, TaskKind.Disaster },
             coordinator.CompletedTasks);
 
         // 3. Back on Home -> Completed
@@ -1457,9 +1457,9 @@ public class DailyRoutineCoordinatorTests
 
         Assert.Equal(TaskFlowKind.DailyRoutine, coordinator.CurrentFlow);
         Assert.Equal(TaskFlowKind.DailyRoutine, coordinator.LastFlow);
-        Assert.Equal(TaskKind.IdleRewards, coordinator.CurrentTask);
+        Assert.Equal(TaskKind.HomeGifts, coordinator.CurrentTask);
 
-        // 1. On Home: IdleRewards empty -> HomeGifts empty -> FreeGems clicks HeaderAddGold
+        // 1. On Home: HomeGifts empty -> IdleRewards empty -> FreeGems clicks HeaderAddGold
         var a1 = coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.Home,
             RawSceneName: "Home",
@@ -1468,7 +1468,7 @@ public class DailyRoutineCoordinatorTests
             IdleRewardsBox: IdleRewardsBoxState.Empty), 0.2f);
         Assert.Equal(AutomationActionKind.ClickHeaderAddGold, a1.Kind);
         Assert.Equal(TaskKind.FreeGems, coordinator.CurrentTask);
-        Assert.Equal(new[] { TaskKind.IdleRewards, TaskKind.HomeGifts }, coordinator.CompletedTasks);
+        Assert.Equal(new[] { TaskKind.HomeGifts, TaskKind.IdleRewards }, coordinator.CompletedTasks);
 
         // 2. PaymentShop has no free items -> FreeGems completes -> UnionRequest clicks FooterQuestSelect
         var a2 = coordinator.Tick(new GameScreenState(
@@ -1481,7 +1481,7 @@ public class DailyRoutineCoordinatorTests
         Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, a2.Kind);
         Assert.Equal(TaskKind.UnionRequest, coordinator.CurrentTask);
 
-        // 3. QuestSelect has 0 Union & 0 Disaster -> UnionRequest & Disaster skip -> EncounterQuest clicks FooterExploration
+        // 3. QuestSelect has 0 Union -> UnionRequest skips -> EncounterQuest clicks FooterExploration
         var a3 = coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.QuestSelect,
             RawSceneName: "QuestSelect",
@@ -1491,23 +1491,33 @@ public class DailyRoutineCoordinatorTests
         Assert.Equal(AutomationActionKind.ClickFooterExploration, a3.Kind);
         Assert.Equal(TaskKind.EncounterQuest, coordinator.CurrentTask);
 
-        // 4. IdleExplorationTop has 0 encounter quests -> EncounterQuest skips -> returns Home (does NOT enter Mission/PresentBox)
+        // 4. IdleExplorationTop has 0 encounter quests -> EncounterQuest skips -> Disaster clicks FooterQuestSelect
         var a4 = coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.IdleExplorationTop,
             RawSceneName: "IdleExploration",
             HasGlobalFooter: true,
             IdleExplorationTop: new IdleExplorationTopState(IsLoaded: true, EncounterCount: 0, RemainingChallengeCount: 6, IsEncounterListButtonClickable: false)), 0.2f);
-        Assert.Equal(AutomationActionKind.ClickFooterHome, a4.Kind);
+        Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, a4.Kind);
+        Assert.Equal(TaskKind.Disaster, coordinator.CurrentTask);
+
+        // 5. QuestSelect has 0 Disaster -> Disaster skips -> returns Home (does NOT enter Mission/PresentBox)
+        var a5 = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true,
+            QuestSelectUnionRemaining: 0,
+            QuestSelectDisasterRemaining: 0), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, a5.Kind);
         Assert.Null(coordinator.CurrentTask);
 
-        // 5. Home arrives (even with unreceived mission/presents!) -> DailyRoutine finishes without claiming Mission or PresentBox
-        var a5 = coordinator.Tick(new GameScreenState(
+        // 6. Home arrives (even with unreceived mission/presents!) -> DailyRoutine finishes without claiming Mission or PresentBox
+        var a6 = coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.Home,
             RawSceneName: "Home",
             HasGlobalFooter: true,
             HomeHasClearMission: true,
             HomePresentCount: 5), 0.2f);
-        Assert.Equal(AutomationActionKind.None, a5.Kind);
+        Assert.Equal(AutomationActionKind.None, a6.Kind);
         Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
         Assert.Null(coordinator.CurrentFlow);
         Assert.Equal(TaskFlowKind.DailyRoutine, coordinator.LastFlow);
@@ -1515,12 +1525,12 @@ public class DailyRoutineCoordinatorTests
         Assert.Equal(
             new[]
             {
-                TaskKind.IdleRewards,
                 TaskKind.HomeGifts,
+                TaskKind.IdleRewards,
                 TaskKind.FreeGems,
                 TaskKind.UnionRequest,
-                TaskKind.Disaster,
-                TaskKind.EncounterQuest
+                TaskKind.EncounterQuest,
+                TaskKind.Disaster
             },
             coordinator.CompletedTasks);
     }
@@ -1582,7 +1592,7 @@ public class DailyRoutineCoordinatorTests
         Assert.False(coordinator.TryStart(TaskFlowKind.DailyRoutine, allOptions));
         Assert.Equal(AutomationRunStatus.Running, coordinator.Status);
         Assert.Equal(TaskFlowKind.DailyRoutine, coordinator.CurrentFlow);
-        Assert.Equal(TaskKind.IdleRewards, coordinator.CurrentTask);
+        Assert.Equal(TaskKind.HomeGifts, coordinator.CurrentTask);
 
         // 2. Stop DailyRoutine -> unblocks and allows starting RewardClaim
         coordinator.Stop("手动停止");
@@ -1657,11 +1667,17 @@ public class DailyRoutineCoordinatorTests
             HasGlobalFooter: true,
             QuestSelectUnionRemaining: 0,
             QuestSelectDisasterRemaining: 0), 0.2f).Kind);
-        Assert.Equal(AutomationActionKind.ClickFooterHome, coordinator.Tick(new GameScreenState(
+        Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.IdleExplorationTop,
             RawSceneName: "IdleExploration",
             HasGlobalFooter: true,
             IdleExplorationTop: new IdleExplorationTopState(IsLoaded: true, EncounterCount: 0, RemainingChallengeCount: 0, IsEncounterListButtonClickable: false)), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true,
+            QuestSelectUnionRemaining: 0,
+            QuestSelectDisasterRemaining: 0), 0.2f).Kind);
         Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
             Scene: GameSceneKind.Home,
             RawSceneName: "Home",

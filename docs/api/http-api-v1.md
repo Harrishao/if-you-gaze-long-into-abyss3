@@ -18,7 +18,7 @@
   "details": ["..."]
 }
 ```
-状态码：`200 OK` / `201 Created` / `204 No Content` / `400 Bad Request` / `404 Not Found` / `405 Method Not Allowed` / `500 Internal Server Error` / `504 Gateway Timeout`。
+状态码：`200 OK` / `201 Created` / `204 No Content` / `400 Bad Request` / `404 Not Found` / `405 Method Not Allowed` / `409 Conflict` / `500 Internal Server Error` / `503 Service Unavailable` / `504 Gateway Timeout`。
 
 ## 3. 保留条件与规则模型
 
@@ -93,9 +93,11 @@
 - `GET /api/v1/status`
   - 返回 `{ activeScene, abyssSl, abyssNav, loot, automation }`，其中：
     - `abyssSl` 含开关、状态机状态、是否冻结时间、累计保/重/放行/拦截次数及 `lastEvaluation`；
-    - `abyssNav` 为 `AbyssNavStatusSnapshot`（见第 4.6 节）。
+    - `abyssNav` 为 `AbyssNavStatusSnapshot`（见第 4.6 节）；
+    - `automation` 为扩展后的 `AutomationStatusDto`（见第 4.8 节）。
 - `GET /api/v1/catalog`
-  - 返回 `{ modes, rarities, equipmentTypes, battleScopes, presetItems }`。
+  - 返回 `{ modes, rarities, equipmentTypes, battleScopes, presetItems, dailyTasks, rewardTasks }`。
+  - `dailyTasks` 按日常固定执行顺序返回 6 项：`homeGifts` / `idleRewards` / `freeGems` / `unionRequest` / `encounterQuest` / `disaster`；`rewardTasks` 返回 2 项：`mission` / `presentBox`。
   - **刻意不含** `rarityOp`、`minBagRank`、`maxBagRank`。
 - `GET /api/v1/catalog/resolve-item?contentId=<id>&contentType=<type可选，默认31>`
   - 调用游戏内物品元数据解析器返回 `{ contentType, contentId, name, rarity, rarityLabel, isEquipmentBag, equipmentType, bagRank, isAppraisalLens }`。
@@ -312,3 +314,78 @@
   - 响应：
     - `200` `AbyssCodeEvaluationResult`（含 `decision`、`partyCoverage`、`candidates`、`eligibleRemoveTargets`、`fallbackTierUsed`、`usedForcedFallback`、`diagnostics`）。
     - `400` 缺少请求体、非法 `mode`、候选为空、覆盖 `profile` 校验失败或目录不可用（含 `details`）。
+
+### 4.8 日常自动化控制（Automation / Alicia）
+
+日常任务流（`dailyRoutine`）固定执行顺序为：
+1. `homeGifts`（主页小人礼物）
+2. `idleRewards`（挂机箱）
+3. `freeGems`（每日免费钻）
+4. `unionRequest`（自动势力塔）
+5. `encounterQuest`（自动探索）
+6. `disaster`（自动灾厄）
+
+领奖励任务流（`rewardClaim`）固定执行顺序为：
+1. `mission`（领取任务栏）
+2. `presentBox`（领取邮件）
+
+- `GET /api/v1/automation/status`
+  - 仅支持 `GET`（其他方法返回 `405`）。
+  - 返回 `AutomationStatusDto`：
+    - `status` (`string`, `"Idle" | "Running" | "Completed" | "Halted" | "Stopped"`)
+    - `currentFlow` (`string | null`, 当前运行中的流程名)
+    - `lastFlow` (`string | null`, 最近一次启动的流程名)
+    - `currentTask` (`string | null`, 当前任务名)
+    - `statusMessage` (`string`)
+    - `runSeq` (`long`, 每次接受启动请求后单调递增)
+    - `autoDismissPopupsEnabled` (`bool`, 常驻自动关弹窗开关)
+    - `autoDismissStatusMessage` (`string`)
+    - `autoDismissCount` (`int`)
+    - `tasks` (`{ homeGifts, idleRewards, freeGems, unionRequest, encounterQuest, disaster, mission, presentBox }`)
+    - `completedTasks` (`string[]`)
+    - `summaryNotes` (`string[]`)
+    - `recentActivities` (`AutomationActivityEntry[]`, 最近 50 条动态消息，按时间正序 `oldest -> newest`；每项含 `{ id, timestampUtc, kind, flow, task, message }`，`kind` 取值：`flow_start` / `status` / `note` / `flow_done` / `flow_halted` / `flow_stopped` / `popup_dismiss`)
+- `PUT /api/v1/automation/settings`
+  - 仅支持 `PUT`（其他方法返回 `405`）。
+  - 请求体（JSON 对象，字段均可选；空体视为空补丁；省略或传 `null` 保留原值；非布尔或非对象返回 `400`）：
+    ```json
+    {
+      "homeGifts": true,
+      "idleRewards": true,
+      "freeGems": true,
+      "unionRequest": true,
+      "encounterQuest": true,
+      "disaster": true,
+      "mission": true,
+      "presentBox": true,
+      "autoDismissPopups": true
+    }
+    ```
+  - 返回更新后的 `AutomationStatusDto`。
+- `POST /api/v1/automation/start`
+  - 仅支持 `POST`（其他方法返回 `405`）。
+  - 请求体：`{ "flow": "dailyRoutine" | "rewardClaim" }`（大小写不敏感，拒绝数字串及非法值并返回 `400`）。
+  - 响应：
+    - `200` 成功启动（或未勾选任何任务时立即完成），返回 `AutomationStatusDto`（`runSeq` 已递增）；
+    - `409 Conflict` 当前已有其他任务流运行中；
+    - `503 Service Unavailable` 插件运行时尚未就绪。
+- `POST /api/v1/automation/stop`
+  - 仅支持 `POST`（其他方法返回 `405`）。
+  - 请求体（可选）：`{ "reason"?: string }`；省略或空白时默认 `"通过 API 手动停止"`。
+  - 若当前处于运行中则安全停止；否则幂等返回当前 `AutomationStatusDto`。
+
+### 4.9 插件运行日志（Logs）
+
+仅收集本插件自身的运行行为日志（`info` / `warn` / `error`），不包含其他插件输出，掉落物明细不入日志。内存环形缓冲默认容量 `1000` 条，`id` 单调递增且 `clear` 后不回退。
+
+- `GET /api/v1/logs?level=<可选>&limit=<可选>&afterId=<可选>&search=<可选>`
+  - 仅支持 `GET`（其他方法返回 `405`）。
+  - 查询参数：
+    - `level`：可选；留空或 `all` 返回全部级别，否则为逗号分隔的 `info` / `warn`（兼容 `warning`）/ `error`，含非法项或空项返回 `400`。
+    - `limit`：可选；默认 `200`，必须为正整数（否则返回 `400`），上限钳制为 `1000`。
+    - `afterId`：可选；非负整数（否则返回 `400`）；指定时按 `id` 升序返回 `id > afterId` 的最早 `limit` 条，省略时返回最新 `limit` 条（仍按 `id` 升序排列）。
+    - `search`：可选；按忽略大小写子串匹配 `message`。
+  - 响应：`200` `{ count, totalBuffered, capacity, latestId, items: [{ id, timestampUtc, level, message }] }`。
+- `POST /api/v1/logs/clear`
+  - 仅支持 `POST`（其他方法返回 `405`）。
+  - 清空内存缓冲但保持 `latestId` 单调递增，返回清空后的 `PluginLogQueryResult`。

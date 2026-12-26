@@ -4,6 +4,8 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
+using IfYouGazeLongIntoAbyss3.Automation.Core;
+using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 using IfYouGazeLongIntoAbyss3.WebApi.Core;
@@ -60,6 +62,12 @@ public class ApiRouterTests : IDisposable
         Assert.Equal(2, catalog.Modes.Count);
         Assert.Equal(12, catalog.EquipmentTypes.Count);
         Assert.Equal(3, catalog.BattleScopes.Count);
+        Assert.Equal(
+            new[] { "homeGifts", "idleRewards", "freeGems", "unionRequest", "encounterQuest", "disaster" },
+            catalog.DailyTasks.ConvertAll(t => t.Key));
+        Assert.Equal(
+            new[] { "mission", "presentBox" },
+            catalog.RewardTasks.ConvertAll(t => t.Key));
         Assert.DoesNotContain("rarityOp", catalogResp.BodyJson, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("minBagRank", catalogResp.BodyJson, StringComparison.OrdinalIgnoreCase);
     }
@@ -165,6 +173,140 @@ public class ApiRouterTests : IDisposable
         PluginStatusResponse parsed = JsonSerializer.Deserialize<PluginStatusResponse>(resp.BodyJson, SlJsonOptions.Compact)!;
         Assert.NotNull(parsed.AbyssNav);
         Assert.Equal(90, parsed.AbyssNav.TripleTicketStartFloor);
+        Assert.NotNull(parsed.Automation);
+        Assert.NotNull(parsed.Automation.Tasks);
+        Assert.NotNull(parsed.Automation.RecentActivities);
+    }
+
+    [Fact]
+    public void AutomationEndpoints_CoverStatusSettingsStartStopAndValidation()
+    {
+        ApiResponse statusResp = _router.Handle(new ApiRequest("GET", "/api/v1/automation/status", EmptyQuery(), ""));
+        Assert.Equal(200, statusResp.StatusCode);
+        AutomationStatusDto initial = JsonSerializer.Deserialize<AutomationStatusDto>(statusResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal("Idle", initial.Status);
+        Assert.True(initial.Tasks.HomeGifts);
+        Assert.Equal(405, _router.Handle(new ApiRequest("POST", "/api/v1/automation/status", EmptyQuery(), "")).StatusCode);
+
+        // Partial update preserves unspecified fields.
+        ApiResponse patchResp = _router.Handle(new ApiRequest(
+            "PUT",
+            "/api/v1/automation/settings",
+            EmptyQuery(),
+            """{"homeGifts":false,"disaster":false,"autoDismissPopups":true}"""));
+        Assert.Equal(200, patchResp.StatusCode);
+        AutomationStatusDto patched = JsonSerializer.Deserialize<AutomationStatusDto>(patchResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.False(patched.Tasks.HomeGifts);
+        Assert.False(patched.Tasks.Disaster);
+        Assert.True(patched.Tasks.IdleRewards);
+        Assert.True(patched.AutoDismissPopupsEnabled);
+
+        // Empty body is treated as no-op patch.
+        Assert.Equal(200, _router.Handle(new ApiRequest("PUT", "/api/v1/automation/settings", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/automation/settings", EmptyQuery(), """{"homeGifts":"yes"}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/automation/settings", EmptyQuery(), "[]")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/automation/settings", EmptyQuery(), "null")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/automation/settings", EmptyQuery(), "{bad")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/automation/settings", EmptyQuery(), "")).StatusCode);
+
+        // Start dailyRoutine (case-insensitive)
+        ApiResponse startDaily = _router.Handle(new ApiRequest("POST", "/api/v1/automation/start", EmptyQuery(), """{"flow":"DAILYROUTINE"}"""));
+        Assert.Equal(200, startDaily.StatusCode);
+        AutomationStatusDto started = JsonSerializer.Deserialize<AutomationStatusDto>(startDaily.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal("Running", started.Status);
+        Assert.Equal("DailyRoutine", started.CurrentFlow);
+        Assert.Equal(1, started.RunSeq);
+
+        // Already running -> 409
+        ApiResponse conflict = _router.Handle(new ApiRequest("POST", "/api/v1/automation/start", EmptyQuery(), """{"flow":"rewardClaim"}"""));
+        Assert.Equal(409, conflict.StatusCode);
+
+        // Stop with default reason and verify idempotency
+        ApiResponse stopDefault = _router.Handle(new ApiRequest("POST", "/api/v1/automation/stop", EmptyQuery(), ""));
+        Assert.Equal(200, stopDefault.StatusCode);
+        AutomationStatusDto stopped = JsonSerializer.Deserialize<AutomationStatusDto>(stopDefault.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal("Stopped", stopped.Status);
+        Assert.Equal("通过 API 手动停止", stopped.StatusMessage);
+
+        ApiResponse stopCustom = _router.Handle(new ApiRequest("POST", "/api/v1/automation/stop", EmptyQuery(), """{"reason":"临时接管"}"""));
+        Assert.Equal(200, stopCustom.StatusCode);
+        Assert.Equal("临时接管", _backend.LastAutomationStopReason);
+
+        // Start rewardClaim after stop
+        ApiResponse startReward = _router.Handle(new ApiRequest("POST", "/api/v1/automation/start", EmptyQuery(), """{"flow":"rewardClaim"}"""));
+        Assert.Equal(200, startReward.StatusCode);
+        Assert.Equal("RewardClaim", JsonSerializer.Deserialize<AutomationStatusDto>(startReward.BodyJson, SlJsonOptions.Compact)!.CurrentFlow);
+
+        // NotReady -> 503
+        _backend.SimulateAutomationNotReady = true;
+        ApiResponse notReady = _router.Handle(new ApiRequest("POST", "/api/v1/automation/start", EmptyQuery(), """{"flow":"dailyRoutine"}"""));
+        Assert.Equal(503, notReady.StatusCode);
+        _backend.SimulateAutomationNotReady = false;
+
+        // Invalid start/stop payloads & methods
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/automation/start", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/automation/start", EmptyQuery(), """{"flow":"0"}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/automation/start", EmptyQuery(), """{"flow":"unknown"}""")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/automation/stop", EmptyQuery(), "{bad")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/automation/start", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/automation/stop", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(404, _router.Handle(new ApiRequest("GET", "/api/v1/automation/missing", EmptyQuery(), "")).StatusCode);
+    }
+
+    [Fact]
+    public void LogsEndpoints_FilterSearchCursorClearAndValidate()
+    {
+        _backend.LogBuffer.Append(PluginLogLevel.Info, "Plugin loaded");
+        _backend.LogBuffer.Append(PluginLogLevel.Warn, "Action retry");
+        _backend.LogBuffer.Append(PluginLogLevel.Error, "Hook failed");
+        _backend.LogBuffer.Append(PluginLogLevel.Info, "Automation retry started");
+
+        ApiResponse defaultResp = _router.Handle(new ApiRequest("GET", "/api/v1/logs", EmptyQuery(), ""));
+        Assert.Equal(200, defaultResp.StatusCode);
+        PluginLogQueryResult all = JsonSerializer.Deserialize<PluginLogQueryResult>(defaultResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal(4, all.Count);
+        Assert.Equal(4, all.TotalBuffered);
+        Assert.Equal(4, all.LatestId);
+
+        var filteredQuery = EmptyQuery();
+        filteredQuery["level"] = "warn,error";
+        filteredQuery["search"] = "retry";
+        ApiResponse filteredResp = _router.Handle(new ApiRequest("GET", "/api/v1/logs", filteredQuery, ""));
+        Assert.Equal(200, filteredResp.StatusCode);
+        PluginLogQueryResult filtered = JsonSerializer.Deserialize<PluginLogQueryResult>(filteredResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal(1, filtered.Count);
+        Assert.Equal("Action retry", filtered.Items[0].Message);
+
+        var cursorQuery = EmptyQuery();
+        cursorQuery["afterId"] = "2";
+        cursorQuery["limit"] = "1";
+        ApiResponse cursorResp = _router.Handle(new ApiRequest("GET", "/api/v1/logs", cursorQuery, ""));
+        Assert.Equal(200, cursorResp.StatusCode);
+        PluginLogQueryResult cursorResult = JsonSerializer.Deserialize<PluginLogQueryResult>(cursorResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Single(cursorResult.Items);
+        Assert.Equal(3, cursorResult.Items[0].Id);
+
+        // Validation errors & method checks
+        var badLevel = EmptyQuery();
+        badLevel["level"] = "debug";
+        Assert.Equal(400, _router.Handle(new ApiRequest("GET", "/api/v1/logs", badLevel, "")).StatusCode);
+        var badLimit = EmptyQuery();
+        badLimit["limit"] = "0";
+        Assert.Equal(400, _router.Handle(new ApiRequest("GET", "/api/v1/logs", badLimit, "")).StatusCode);
+        var badAfter = EmptyQuery();
+        badAfter["afterId"] = "-1";
+        Assert.Equal(400, _router.Handle(new ApiRequest("GET", "/api/v1/logs", badAfter, "")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("POST", "/api/v1/logs", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/logs/clear", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(404, _router.Handle(new ApiRequest("GET", "/api/v1/logs/unknown", EmptyQuery(), "")).StatusCode);
+
+        // Clear preserves monotonic latestId
+        ApiResponse clearResp = _router.Handle(new ApiRequest("POST", "/api/v1/logs/clear", EmptyQuery(), ""));
+        Assert.Equal(200, clearResp.StatusCode);
+        PluginLogQueryResult cleared = JsonSerializer.Deserialize<PluginLogQueryResult>(clearResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal(0, cleared.Count);
+        Assert.Equal(0, cleared.TotalBuffered);
+        Assert.Equal(4, cleared.LatestId);
     }
 
     [Fact]
@@ -774,6 +916,10 @@ public class ApiRouterTests : IDisposable
         private int? _targetFloorLimit;
         private bool _codePickerObserveOnly;
         private string _navStatusMessage = string.Empty;
+        private readonly AutomationStatusDto _automation = new();
+        public PluginLogBuffer LogBuffer { get; } = new(50);
+        public bool SimulateAutomationNotReady { get; set; }
+        public string? LastAutomationStopReason { get; private set; }
         public string? LastClearedBucket { get; private set; }
         public bool LastClearTargetFloorLimit { get; private set; }
         public string? LastPauseReason { get; private set; }
@@ -790,7 +936,7 @@ public class ApiRouterTests : IDisposable
         }
 
         public HealthResponse GetHealth() => new() { PluginName = "Test", Version = "0.1.0" };
-        public PluginStatusResponse GetStatus() => new() { ActiveScene = "Home", AbyssSl = BuildSlStatus(), AbyssNav = BuildNavStatus() };
+        public PluginStatusResponse GetStatus() => new() { ActiveScene = "Home", AbyssSl = BuildSlStatus(), AbyssNav = BuildNavStatus(), Automation = GetAutomationStatus() };
         public ResolvedItemDto ResolveItem(long contentId, int? contentType) => new() { ContentId = contentId, ContentType = contentType ?? 31, Name = "鉴定透镜" };
 
         public AbyssSlStatusDto UpdateAbyssSlSettings(bool? enabled, bool? defeatProtectionEnabled)
@@ -1181,6 +1327,84 @@ public class ApiRouterTests : IDisposable
         public NetherLootStatsBucket GetCombinedLootStats() => _stats.BuildCombinedBucket();
         public void ClearLootStats(string? bucket) { LastClearedBucket = bucket; _stats.Clear(bucket); }
 
+        public AutomationStatusDto GetAutomationStatus() => new()
+        {
+            Status = _automation.Status,
+            CurrentFlow = _automation.CurrentFlow,
+            LastFlow = _automation.LastFlow,
+            CurrentTask = _automation.CurrentTask,
+            StatusMessage = _automation.StatusMessage,
+            RunSeq = _automation.RunSeq,
+            AutoDismissPopupsEnabled = _automation.AutoDismissPopupsEnabled,
+            AutoDismissStatusMessage = _automation.AutoDismissStatusMessage,
+            AutoDismissCount = _automation.AutoDismissCount,
+            Tasks = new AutomationTasksConfigDto
+            {
+                HomeGifts = _automation.Tasks.HomeGifts,
+                IdleRewards = _automation.Tasks.IdleRewards,
+                FreeGems = _automation.Tasks.FreeGems,
+                UnionRequest = _automation.Tasks.UnionRequest,
+                EncounterQuest = _automation.Tasks.EncounterQuest,
+                Disaster = _automation.Tasks.Disaster,
+                Mission = _automation.Tasks.Mission,
+                PresentBox = _automation.Tasks.PresentBox
+            },
+            CompletedTasks = new List<string>(_automation.CompletedTasks),
+            SummaryNotes = new List<string>(_automation.SummaryNotes),
+            RecentActivities = new List<AutomationActivityEntry>(_automation.RecentActivities)
+        };
+
+        public AutomationStatusDto UpdateAutomationSettings(UpdateAutomationSettingsRequest request)
+        {
+            if (request.HomeGifts.HasValue) _automation.Tasks.HomeGifts = request.HomeGifts.Value;
+            if (request.IdleRewards.HasValue) _automation.Tasks.IdleRewards = request.IdleRewards.Value;
+            if (request.FreeGems.HasValue) _automation.Tasks.FreeGems = request.FreeGems.Value;
+            if (request.UnionRequest.HasValue) _automation.Tasks.UnionRequest = request.UnionRequest.Value;
+            if (request.EncounterQuest.HasValue) _automation.Tasks.EncounterQuest = request.EncounterQuest.Value;
+            if (request.Disaster.HasValue) _automation.Tasks.Disaster = request.Disaster.Value;
+            if (request.Mission.HasValue) _automation.Tasks.Mission = request.Mission.Value;
+            if (request.PresentBox.HasValue) _automation.Tasks.PresentBox = request.PresentBox.Value;
+            if (request.AutoDismissPopups.HasValue) _automation.AutoDismissPopupsEnabled = request.AutoDismissPopups.Value;
+            return GetAutomationStatus();
+        }
+
+        public AutomationStartOutcome StartAutomationFlow(TaskFlowKind flow)
+        {
+            if (SimulateAutomationNotReady)
+            {
+                return new AutomationStartOutcome(AutomationStartResultKind.NotReady, GetAutomationStatus());
+            }
+
+            if (string.Equals(_automation.Status, "Running", StringComparison.Ordinal))
+            {
+                return new AutomationStartOutcome(AutomationStartResultKind.AlreadyRunning, GetAutomationStatus());
+            }
+
+            _automation.Status = "Running";
+            _automation.CurrentFlow = flow.ToString();
+            _automation.LastFlow = flow.ToString();
+            _automation.RunSeq++;
+            _automation.StatusMessage = $"开始执行({flow})";
+            return new AutomationStartOutcome(AutomationStartResultKind.Started, GetAutomationStatus());
+        }
+
+        public AutomationStatusDto StopAutomationFlow(string? reason)
+        {
+            LastAutomationStopReason = reason;
+            _automation.Status = "Stopped";
+            _automation.CurrentFlow = null;
+            _automation.StatusMessage = reason ?? "已手动停止";
+            return GetAutomationStatus();
+        }
+
+        public PluginLogQueryResult GetPluginLogs(
+            IReadOnlyCollection<PluginLogLevel>? levels,
+            long? afterId,
+            string? search,
+            int limit) => LogBuffer.Query(levels, afterId, search, limit);
+
+        public PluginLogQueryResult ClearPluginLogs() => LogBuffer.Clear();
+
         private AbyssSlStatusDto BuildSlStatus() => new() { Enabled = _enabled, DefeatProtectionEnabled = _defeatProtection };
 
         private AbyssNavStatusSnapshot BuildNavStatus() => new()
@@ -1236,5 +1460,11 @@ public class HttpWireCodecTests
         Assert.Contains($"Content-Length: {Encoding.UTF8.GetByteCount(body)}\r\n", text);
         Assert.Contains("Access-Control-Allow-Origin: *\r\n", text);
         Assert.EndsWith(body, text);
+
+        string conflictText = Encoding.UTF8.GetString(HttpWireCodec.FormatResponse(new ApiResponse(409, "{}")));
+        Assert.StartsWith("HTTP/1.1 409 Conflict\r\n", conflictText);
+
+        string unavailableText = Encoding.UTF8.GetString(HttpWireCodec.FormatResponse(new ApiResponse(503, "{}")));
+        Assert.StartsWith("HTTP/1.1 503 Service Unavailable\r\n", unavailableText);
     }
 }

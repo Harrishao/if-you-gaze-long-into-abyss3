@@ -2,6 +2,7 @@ using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
+using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Unity;
 using IfYouGazeLongIntoAbyss3.WebApi.Unity;
@@ -17,6 +18,7 @@ public class Plugin : BasePlugin
     public override void Load()
     {
         Log = base.Log;
+        PluginLogRuntimeHost.Initialize(Log);
 
         Log.LogInfo($"Initializing {MyPluginInfo.PLUGIN_NAME} v{MyPluginInfo.PLUGIN_VERSION}...");
 
@@ -29,7 +31,7 @@ public class Plugin : BasePlugin
         ClassInjector.RegisterTypeInIl2Cpp<Behaviour>();
         AddComponent<Behaviour>();
 
-        LocalApiServer.Start(new PluginApiBackend(Behaviour.GetAutomationStatusSnapshot));
+        LocalApiServer.Start(new PluginApiBackend());
 
         Log.LogInfo($"{MyPluginInfo.PLUGIN_NAME} loaded successfully.");
     }
