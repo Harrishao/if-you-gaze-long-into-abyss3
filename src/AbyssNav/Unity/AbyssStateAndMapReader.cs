@@ -539,7 +539,7 @@ public static class AbyssStateAndMapReader
                         netherType,
                         mode,
                         master,
-                        rouletteSuccessCount,
+                        isCurrent ? rouletteSuccessCount : 0,
                         telemetry.NetherGold ?? 0,
                         slRules,
                         shopLeavesByFloor);
@@ -951,7 +951,7 @@ public static class AbyssStateAndMapReader
     {
         try
         {
-            if (node.NodeType is AbyssNodeType.Event or AbyssNodeType.Treasure or AbyssNodeType.Roulette or AbyssNodeType.GreedAltar)
+            if (node.NodeType is AbyssNodeType.Event or AbyssNodeType.Treasure)
             {
                 MNetherFloorEvents? ev = NetherFloorMasterResolver.GetMNetherFloorEvents(master, node.MapFloorId, node.ExtendId);
                 if (ev == null)

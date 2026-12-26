@@ -17,8 +17,6 @@ export type Kind =
   | "event"
   | "shop"
   | "heal"
-  | "roulette"
-  | "altar"
   | "other";
 
 export interface MapNode {
@@ -60,8 +58,8 @@ const numericKinds: Kind[] = [
   "shop", // 6 shop
   "box", // 7 treasure
   "other", // 8 default
-  "roulette", // 9 roulette
-  "altar", // 10 greedAltar
+  "event", // 9 roulette -> event
+  "event", // 10 greedAltar -> event
 ];
 
 const stringKinds: Record<string, Kind> = {
@@ -74,8 +72,8 @@ const stringKinds: Record<string, Kind> = {
   shop: "shop",
   treasure: "box",
   default: "other",
-  roulette: "roulette",
-  greedaltar: "altar",
+  roulette: "event",
+  greedaltar: "event",
 };
 
 export function mapNodeKind(nodeType: string | number | null | undefined): Kind {
@@ -211,8 +209,6 @@ export function exampleMap(): MapSnapshot {
     event: "可选战斗事件或直接离开",
     shop: "可购买鉴定透镜、回复道具",
     heal: "恢复生命值或降低侵蚀度",
-    roulette: "轮盘事件",
-    altar: "贪婪祭坛",
     other: "未知节点",
   };
   return {

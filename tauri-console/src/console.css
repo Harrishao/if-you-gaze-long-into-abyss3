@@ -1376,11 +1376,8 @@
     transform: rotate(-45deg);
     stroke-width: 2.6;
   }
-  & :is(.kind-box, .kind-heal, .kind-shop, .kind-altar) .ac-token {
+  & :is(.kind-box, .kind-heal, .kind-shop) .ac-token {
     border-radius: 29%;
-  }
-  & .kind-roulette .ac-token {
-    border-style: dashed;
   }
   & .kind-other .ac-token {
     border-radius: 22%;
