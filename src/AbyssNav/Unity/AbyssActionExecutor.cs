@@ -362,8 +362,15 @@ public static class AbyssActionExecutor
         }
 
         var viewModels = controller._model?.DetailViewModels;
-        if (command.CodeId.HasValue && viewModels != null)
+        if (command.CodeId.HasValue)
         {
+            if (viewModels == null)
+            {
+                Plugin.Log.LogWarning(
+                    $"[AbyssNav] SelectCodeOption DetailViewModels is null while verifying codeId={command.CodeId.Value} at slot {slotIndex}; refusing click.");
+                return false;
+            }
+
             if (slotIndex >= viewModels.Length)
             {
                 Plugin.Log.LogWarning(

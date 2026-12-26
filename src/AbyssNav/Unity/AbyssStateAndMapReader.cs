@@ -1397,7 +1397,6 @@ public static class AbyssStateAndMapReader
                 long id = selectableIds[i];
                 AbyssCodeDetailViewModel? vm = null;
                 AbyssCodeThumbnailModel? thumb = null;
-                int? runtimePowerDelta = null;
 
                 if (detailVms != null && i < detailVms.Length)
                 {
@@ -1406,7 +1405,9 @@ public static class AbyssStateAndMapReader
                     {
                         vm = tuple.Item1;
                         thumb = vm?.ThumbnailModel;
-                        runtimePowerDelta = tuple.Item3;
+                        // In live IL2CPP runs, Il2CppReferenceArray<Il2CppSystem.ValueTuple<AbyssCodeDetailViewModel, bool, int>>.Item3
+                        // reads corrupted -802798880 (0xD0265460) due to struct-array offset layout, so RuntimePowerDelta must stay null
+                        // and AbyssCodeScoringEngine computes level-aware PowerDelta from LevelEffects.Power.
                     }
                 }
 
@@ -1453,7 +1454,7 @@ public static class AbyssStateAndMapReader
                     GrantPreviewLevel = grantPreviewLevel,
                     CanLevelUp = canLevelUp,
                     NeedsReplaceBeforeGrant = needsReplace,
-                    RuntimePowerDelta = runtimePowerDelta,
+                    RuntimePowerDelta = null,
                     ReplaceRemoveExcludeCodeId = id,
                     Summary = summary
                 });

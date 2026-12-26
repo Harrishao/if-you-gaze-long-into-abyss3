@@ -653,17 +653,19 @@ public static class AbyssNavRuntimeHost
         }
 
         var candidates = new List<AbyssCodeCandidateSnapshot>();
-        if (request.Candidates != null && request.Candidates.Count > 0)
+        if (request.Candidates != null)
         {
             for (int i = 0; i < request.Candidates.Count; i++)
             {
-                if (request.Candidates[i] != null)
+                AbyssCodeCandidateSnapshot? candidate = request.Candidates[i];
+                if (candidate != null)
                 {
-                    candidates.Add(request.Candidates[i]);
+                    candidates.Add(candidate);
                 }
             }
         }
-        else if (request.CodeIds != null)
+
+        if (candidates.Count == 0 && request.CodeIds != null)
         {
             for (int i = 0; i < request.CodeIds.Count; i++)
             {

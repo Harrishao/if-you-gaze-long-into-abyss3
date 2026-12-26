@@ -76,6 +76,9 @@ public sealed class AbyssCodeTransactionStateMachine
     private readonly IAbyssCodePicker _codePicker;
     private float _cooldownRemaining;
     private bool _declineCommandSent;
+    private long? _plannedPopupInstanceId;
+    private int? _plannedRemainingReroll;
+    private int? _plannedRerollSequence;
 
     public AbyssCodeTransactionStateMachine(IAbyssCodePicker codePicker)
     {
@@ -335,6 +338,9 @@ public sealed class AbyssCodeTransactionStateMachine
             PlannedRemoveTabIndex = decision.ReplaceRemoveTabIndex;
             PlannedRemoveModelIndex = decision.ReplaceRemoveModelIndex;
             RequiresReplace = decision.RequiresReplace || decision.DecisionKind == AbyssCodeDecisionKind.Replace;
+            _plannedPopupInstanceId = snap.PopupInstanceId;
+            _plannedRemainingReroll = snap.RemainingReroll;
+            _plannedRerollSequence = snap.RerollSequence;
             LastDecisionSummary = summary;
             BaselineInventorySignature = input.InventorySignature;
 
@@ -363,6 +369,13 @@ public sealed class AbyssCodeTransactionStateMachine
         {
             StatusMessage = "等待代码选择弹窗解除保护";
             return MakeResult(AbyssNavCommand.None(StatusMessage));
+        }
+
+        if (IsPlanStaleForSelectPopup(snap))
+        {
+            ClearPlan();
+            State = AbyssCodeTransactionState.WaitingForSelectionReady;
+            return HandleWaitingForSelectionReady(input);
         }
 
         if (!PlannedCodeId.HasValue || !PlannedSlotIndex.HasValue)
@@ -407,6 +420,13 @@ public sealed class AbyssCodeTransactionStateMachine
             return MakeResult(AbyssNavCommand.None(StatusMessage));
         }
 
+        if (IsPlanStaleForSelectPopup(snap))
+        {
+            ClearPlan();
+            State = AbyssCodeTransactionState.WaitingForSelectionReady;
+            return HandleWaitingForSelectionReady(input);
+        }
+
         if (!PlannedCodeId.HasValue || snap.SelectedCodeId != PlannedCodeId.Value)
         {
             StatusMessage = "等待目标代码变为已选中";
@@ -435,6 +455,13 @@ public sealed class AbyssCodeTransactionStateMachine
         {
             StatusMessage = "等待领取按钮就绪";
             return MakeResult(AbyssNavCommand.None(StatusMessage));
+        }
+
+        if (IsPlanStaleForSelectPopup(snap))
+        {
+            ClearPlan();
+            State = AbyssCodeTransactionState.WaitingForSelectionReady;
+            return HandleWaitingForSelectionReady(input);
         }
 
         if (!PlannedCodeId.HasValue || !PlannedSlotIndex.HasValue)
@@ -1024,6 +1051,53 @@ public sealed class AbyssCodeTransactionStateMachine
         RequiresReplace = false;
         PendingRerollFingerprint = null;
         BaselineInventorySignature = null;
+        _plannedPopupInstanceId = null;
+        _plannedRemainingReroll = null;
+        _plannedRerollSequence = null;
+    }
+
+    private bool IsPlanStaleForSelectPopup(AbyssCodeSelectPopupSnapshot snap)
+    {
+        if (!PlannedCodeId.HasValue)
+        {
+            return true;
+        }
+
+        if (_plannedPopupInstanceId.HasValue && snap.PopupInstanceId != _plannedPopupInstanceId.Value)
+        {
+            return true;
+        }
+
+        if (_plannedRemainingReroll.HasValue && snap.RemainingReroll != _plannedRemainingReroll.Value)
+        {
+            return true;
+        }
+
+        if (_plannedRerollSequence.HasValue && snap.RerollSequence != _plannedRerollSequence.Value)
+        {
+            return true;
+        }
+
+        return !ContainsCandidate(snap, PlannedCodeId.Value);
+    }
+
+    private static bool ContainsCandidate(AbyssCodeSelectPopupSnapshot snap, long codeId)
+    {
+        if (snap.Candidates == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < snap.Candidates.Count; i++)
+        {
+            AbyssCodeCandidateSnapshot candidate = snap.Candidates[i];
+            if (candidate != null && candidate.CodeId == codeId)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static AbyssCodePickContext BuildPickContext(
@@ -1077,6 +1151,12 @@ public sealed class AbyssCodeTransactionStateMachine
         if (decision.SelectedCodeId.HasValue)
         {
             codeId = decision.SelectedCodeId.Value;
+            if (!ContainsCandidate(snap, codeId))
+            {
+                error = $"决策代码 ID {codeId} 不在当前候选中";
+                return false;
+            }
+
             return true;
         }
 

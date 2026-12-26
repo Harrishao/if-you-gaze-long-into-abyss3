@@ -203,14 +203,13 @@ public static class AbyssCodeObserver
                     string selText = "?";
                     string interText = "?";
                     string t2Text = "?";
-                    string t3Text = "?";
                     if (detailVms != null && i < detailVms.Length)
                     {
                         var tuple = detailVms[i];
                         if (tuple != null)
                         {
                             t2Text = tuple.Item2.ToString();
-                            t3Text = tuple.Item3.ToString();
+                            // Omit tuple.Item3 (t3): corrupted in live IL2CPP struct-array layout.
                             AbyssCodeThumbnailModel? thumb = tuple.Item1?.ThumbnailModel;
                             if (thumb != null)
                             {
@@ -222,7 +221,7 @@ public static class AbyssCodeObserver
 
                     candParts.Add(
                         $"{id}(rtMax={rtMax},preview={preview},canLvUp={canLvUp},needsRep={needsRep}," +
-                        $"reqComp={reqComp},hap={hap},rmHap={rmHap},sel={selText},inter={interText},t2={t2Text},t3={t3Text})");
+                        $"reqComp={reqComp},hap={hap},rmHap={rmHap},sel={selText},inter={interText},t2={t2Text})");
                 }
             }
 

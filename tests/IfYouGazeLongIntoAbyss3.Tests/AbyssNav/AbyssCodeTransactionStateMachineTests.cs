@@ -760,4 +760,149 @@ public sealed class AbyssCodeTransactionStateMachineTests
         Assert.Equal(AbyssNavCommandKind.SwitchReplaceTab, res.Command.Kind);
         Assert.Equal(2, res.Command.TabIndex);
     }
+
+    [Fact]
+    public void WaitingForCardSelected_ExternalRerollWithNewCandidatesAndDecrementedRemainingReroll_ClearsStalePlanAndSelectsNewBest()
+    {
+        var picker = new StubCodePicker();
+        picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
+        {
+            DecisionKind = AbyssCodeDecisionKind.Select,
+            SelectedIndex = 1,
+            SelectedCodeId = 10002,
+            Reason = "initial pick"
+        });
+        picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
+        {
+            DecisionKind = AbyssCodeDecisionKind.Select,
+            SelectedIndex = 2,
+            SelectedCodeId = 20003,
+            Reason = "pick after external reroll"
+        });
+        var sm = new AbyssCodeTransactionStateMachine(picker) { ActionCooldownSeconds = 0.1f };
+
+        AbyssCodeTransactionResult initial = sm.Tick(new AbyssCodeTransactionInput
+        {
+            UnscaledDeltaTime = 0.2f,
+            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
+            SelectSnapshot = MakeSelectSnapshot(
+                popupId: 1,
+                remainingReroll: 2,
+                rerollSeq: 0,
+                candidateIds: new long[] { 10001, 10002, 10003 })
+        });
+        Assert.Equal(AbyssNavCommandKind.SelectCodeOption, initial.Command.Kind);
+        Assert.Equal(10002, initial.Command.CodeId);
+        Assert.Equal(AbyssCodeTransactionState.WaitingForCardSelected, sm.State);
+
+        AbyssCodeTransactionResult afterReroll = sm.Tick(new AbyssCodeTransactionInput
+        {
+            UnscaledDeltaTime = 0.2f,
+            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
+            SelectSnapshot = MakeSelectSnapshot(
+                popupId: 1,
+                remainingReroll: 1,
+                rerollSeq: 0,
+                candidateIds: new long[] { 20001, 20002, 20003 })
+        });
+        Assert.Equal(2, picker.PickCodeCallCount);
+        Assert.Equal(AbyssNavCommandKind.SelectCodeOption, afterReroll.Command.Kind);
+        Assert.Equal(20003, afterReroll.Command.CodeId);
+        Assert.Equal(2, afterReroll.Command.OptionSlotIndex);
+        Assert.Equal(20003, sm.PlannedCodeId);
+        Assert.Equal(2, sm.PlannedSlotIndex);
+        Assert.Equal(AbyssCodeTransactionState.WaitingForCardSelected, sm.State);
+    }
+
+    [Fact]
+    public void WaitingForCardSelected_RerollSequenceChangeWithIdenticalCandidateIds_TriggersFreshReevaluation()
+    {
+        var picker = new StubCodePicker();
+        picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
+        {
+            DecisionKind = AbyssCodeDecisionKind.Select,
+            SelectedIndex = 1,
+            SelectedCodeId = 10002,
+            Reason = "initial pick"
+        });
+        picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
+        {
+            DecisionKind = AbyssCodeDecisionKind.Select,
+            SelectedIndex = 0,
+            SelectedCodeId = 10001,
+            Reason = "repick on reroll sequence change"
+        });
+        var sm = new AbyssCodeTransactionStateMachine(picker) { ActionCooldownSeconds = 0.1f };
+        long[] sameIds = { 10001, 10002, 10003 };
+
+        AbyssCodeTransactionResult initial = sm.Tick(new AbyssCodeTransactionInput
+        {
+            UnscaledDeltaTime = 0.2f,
+            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
+            SelectSnapshot = MakeSelectSnapshot(popupId: 3, remainingReroll: 1, rerollSeq: 0, candidateIds: sameIds)
+        });
+        Assert.Equal(AbyssNavCommandKind.SelectCodeOption, initial.Command.Kind);
+        Assert.Equal(10002, initial.Command.CodeId);
+        Assert.Equal(AbyssCodeTransactionState.WaitingForCardSelected, sm.State);
+
+        AbyssCodeTransactionResult afterSeqChange = sm.Tick(new AbyssCodeTransactionInput
+        {
+            UnscaledDeltaTime = 0.2f,
+            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
+            SelectSnapshot = MakeSelectSnapshot(popupId: 3, remainingReroll: 1, rerollSeq: 1, candidateIds: sameIds)
+        });
+        Assert.Equal(2, picker.PickCodeCallCount);
+        Assert.Equal(AbyssNavCommandKind.SelectCodeOption, afterSeqChange.Command.Kind);
+        Assert.Equal(10001, afterSeqChange.Command.CodeId);
+        Assert.Equal(0, afterSeqChange.Command.OptionSlotIndex);
+        Assert.Equal(10001, sm.PlannedCodeId);
+        Assert.Equal(0, sm.PlannedSlotIndex);
+        Assert.Equal(AbyssCodeTransactionState.WaitingForCardSelected, sm.State);
+    }
+
+    [Fact]
+    public void WaitingForCardSelected_PopupInstanceIdChange_TriggersFreshReevaluation()
+    {
+        var picker = new StubCodePicker();
+        picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
+        {
+            DecisionKind = AbyssCodeDecisionKind.Select,
+            SelectedIndex = 1,
+            SelectedCodeId = 10002,
+            Reason = "initial pick"
+        });
+        picker.SelectDecisions.Enqueue(new AbyssCodePickDecision
+        {
+            DecisionKind = AbyssCodeDecisionKind.Select,
+            SelectedIndex = 2,
+            SelectedCodeId = 10003,
+            Reason = "repick on popup instance change"
+        });
+        var sm = new AbyssCodeTransactionStateMachine(picker) { ActionCooldownSeconds = 0.1f };
+        long[] sameIds = { 10001, 10002, 10003 };
+
+        AbyssCodeTransactionResult initial = sm.Tick(new AbyssCodeTransactionInput
+        {
+            UnscaledDeltaTime = 0.2f,
+            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
+            SelectSnapshot = MakeSelectSnapshot(popupId: 10, remainingReroll: 1, rerollSeq: 0, candidateIds: sameIds)
+        });
+        Assert.Equal(AbyssNavCommandKind.SelectCodeOption, initial.Command.Kind);
+        Assert.Equal(10002, initial.Command.CodeId);
+        Assert.Equal(AbyssCodeTransactionState.WaitingForCardSelected, sm.State);
+
+        AbyssCodeTransactionResult afterPopupChange = sm.Tick(new AbyssCodeTransactionInput
+        {
+            UnscaledDeltaTime = 0.2f,
+            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
+            SelectSnapshot = MakeSelectSnapshot(popupId: 11, remainingReroll: 1, rerollSeq: 0, candidateIds: sameIds)
+        });
+        Assert.Equal(2, picker.PickCodeCallCount);
+        Assert.Equal(AbyssNavCommandKind.SelectCodeOption, afterPopupChange.Command.Kind);
+        Assert.Equal(10003, afterPopupChange.Command.CodeId);
+        Assert.Equal(2, afterPopupChange.Command.OptionSlotIndex);
+        Assert.Equal(10003, sm.PlannedCodeId);
+        Assert.Equal(2, sm.PlannedSlotIndex);
+        Assert.Equal(AbyssCodeTransactionState.WaitingForCardSelected, sm.State);
+    }
 }
