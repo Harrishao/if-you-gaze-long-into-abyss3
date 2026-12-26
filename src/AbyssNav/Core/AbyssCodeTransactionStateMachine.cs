@@ -660,6 +660,24 @@ public sealed class AbyssCodeTransactionStateMachine
             PlannedCodeId.Value == listSnap.AfterCodeId &&
             (!PlannedMode.HasValue || PlannedMode.Value == listSnap.Mode);
 
+        if (hasCompatiblePlan)
+        {
+            AbyssOwnedCodeSnapshot? matchedOwned = FindEligibleRemoveTarget(
+                listSnap.OwnedCodes,
+                PlannedRemoveCodeId!.Value,
+                listSnap.AllowHappeningAsReplaceSource);
+            if (matchedOwned == null)
+            {
+                hasCompatiblePlan = false;
+            }
+            else if (PlannedRemoveTabIndex!.Value != matchedOwned.TabIndex ||
+                     PlannedRemoveModelIndex!.Value != matchedOwned.ModelIndex)
+            {
+                PlannedRemoveTabIndex = matchedOwned.TabIndex;
+                PlannedRemoveModelIndex = matchedOwned.ModelIndex;
+            }
+        }
+
         if (!hasCompatiblePlan)
         {
             AbyssCodePickDecision decision = _codePicker.PickReplaceTarget(new AbyssCodeReplaceContext
@@ -1080,6 +1098,40 @@ public sealed class AbyssCodeTransactionStateMachine
 
         error = $"无法解析槽位 {slotIndex} 对应的代码 ID";
         return false;
+    }
+
+    private static AbyssOwnedCodeSnapshot? FindEligibleRemoveTarget(
+        IReadOnlyList<AbyssOwnedCodeSnapshot>? ownedCodes,
+        long targetRemoveCodeId,
+        bool allowHappeningAsReplaceSource)
+    {
+        if (ownedCodes == null)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < ownedCodes.Count; i++)
+        {
+            AbyssOwnedCodeSnapshot owned = ownedCodes[i];
+            if (owned == null || owned.CodeId != targetRemoveCodeId)
+            {
+                continue;
+            }
+
+            if (!owned.CanRemoveOnReplace || !owned.IsInteractable)
+            {
+                continue;
+            }
+
+            if (owned.IsHappening && !allowHappeningAsReplaceSource)
+            {
+                continue;
+            }
+
+            return owned;
+        }
+
+        return null;
     }
 
     private static List<long> ExtractCandidateIds(AbyssCodeSelectPopupSnapshot snap)

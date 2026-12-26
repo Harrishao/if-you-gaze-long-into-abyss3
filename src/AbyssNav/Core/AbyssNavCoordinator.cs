@@ -160,7 +160,7 @@ public sealed class AbyssNavCoordinator
             _codeTransaction.NotifyCommandExecutionFailed(command);
             if (_codeTransaction.State == AbyssCodeTransactionState.Paused)
             {
-                SetPaused(AbyssNavState.PausedNeedCodePicker, _codeTransaction.StatusMessage);
+                LatchPause(AbyssNavState.PausedNeedCodePicker, _codeTransaction.StatusMessage);
             }
             else if (!string.IsNullOrWhiteSpace(_codeTransaction.StatusMessage))
             {
@@ -260,7 +260,7 @@ public sealed class AbyssNavCoordinator
 
             if (txResult.IsPaused)
             {
-                SetPaused(AbyssNavState.PausedNeedCodePicker, txResult.PauseReason);
+                LatchPause(AbyssNavState.PausedNeedCodePicker, txResult.PauseReason);
                 return AbyssNavCommand.None(StatusMessage);
             }
 
@@ -473,6 +473,8 @@ public sealed class AbyssNavCoordinator
                 });
 
             case AbyssNavPopupKind.CodeReceivedPopup:
+            case AbyssNavPopupKind.CodeReplaceCompletePopup:
+            case AbyssNavPopupKind.CodeLevelUpPopup:
             case AbyssNavPopupKind.HintBoxPopup:
             case AbyssNavPopupKind.ContentAcquiredPopup:
                 return IssueAction(new AbyssNavCommand

@@ -522,8 +522,8 @@ public sealed class AbyssCodeTransactionStateMachineTests
         picker.ReplaceDecisions.Enqueue(AbyssCodePickDecision.ReplaceTarget(
             afterCodeId: 20001,
             removeCodeId: 10005,
-            removeTabIndex: 0,
-            removeModelIndex: 0,
+            removeTabIndex: 1,
+            removeModelIndex: 3,
             reason: "replace"));
         var sm = new AbyssCodeTransactionStateMachine(picker) { ActionCooldownSeconds = 0.0f };
 
@@ -533,8 +533,8 @@ public sealed class AbyssCodeTransactionStateMachineTests
             ActivePopup = AbyssNavPopupKind.CodeReplaceListPopup,
             ReplaceListSnapshot = MakeReplaceListSnapshot(
                 afterCodeId: 20001,
-                currentTab: 0,
-                tabGroupTab: 0,
+                currentTab: 1,
+                tabGroupTab: 1,
                 selectedRemoveCodeId: 10005,
                 canClickReplace: true,
                 mode: AbyssMode.Nether1)
@@ -637,5 +637,127 @@ public sealed class AbyssCodeTransactionStateMachineTests
         });
         Assert.False(closed.InventoryMutated);
         Assert.Equal(AbyssCodeTransactionState.Idle, sm.State);
+    }
+
+    [Fact]
+    public void ReplaceList_ReconcilesStaleIndicesFromOwnedCodesWithoutRepicking()
+    {
+        var picker = new StubCodePicker();
+        picker.SelectDecisions.Enqueue(AbyssCodePickDecision.Replace(
+            index: 0,
+            codeId: 20001,
+            removeCodeId: 10005,
+            removeTabIndex: 0,
+            removeModelIndex: 0,
+            reason: "replace from select popup"));
+        var sm = new AbyssCodeTransactionStateMachine(picker) { ActionCooldownSeconds = 0.0f };
+
+        // Plan created during CodeSelectPopup with stale/default (0, 0) tab/model indices.
+        AbyssCodeTransactionResult receive = sm.Tick(new AbyssCodeTransactionInput
+        {
+            UnscaledDeltaTime = 0.1f,
+            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
+            SelectSnapshot = MakeSelectSnapshot(candidateIds: new long[] { 20001 }, selectedCodeId: 20001)
+        });
+        Assert.Equal(AbyssNavCommandKind.ConfirmCodeReceive, receive.Command.Kind);
+        Assert.Equal(0, sm.PlannedRemoveTabIndex);
+        Assert.Equal(0, sm.PlannedRemoveModelIndex);
+
+        // Live ReplaceListPopup exposes 10005 at (TabIndex=1, ModelIndex=3).
+        AbyssCodeTransactionResult switchTab = sm.Tick(new AbyssCodeTransactionInput
+        {
+            UnscaledDeltaTime = 0.1f,
+            ActivePopup = AbyssNavPopupKind.CodeReplaceListPopup,
+            ReplaceListSnapshot = MakeReplaceListSnapshot(afterCodeId: 20001, currentTab: 0, tabGroupTab: 0)
+        });
+        Assert.Equal(0, picker.PickReplaceCallCount);
+        Assert.Equal(1, sm.PlannedRemoveTabIndex);
+        Assert.Equal(3, sm.PlannedRemoveModelIndex);
+        Assert.Equal(AbyssNavCommandKind.SwitchReplaceTab, switchTab.Command.Kind);
+        Assert.Equal(1, switchTab.Command.TabIndex);
+
+        AbyssCodeTransactionResult selectThumb = sm.Tick(new AbyssCodeTransactionInput
+        {
+            UnscaledDeltaTime = 0.1f,
+            ActivePopup = AbyssNavPopupKind.CodeReplaceListPopup,
+            ReplaceListSnapshot = MakeReplaceListSnapshot(afterCodeId: 20001, currentTab: 1, tabGroupTab: 1)
+        });
+        Assert.Equal(AbyssNavCommandKind.SelectReplaceThumbnail, selectThumb.Command.Kind);
+        Assert.Equal(10005, selectThumb.Command.RemoveCodeId);
+        Assert.Equal(1, selectThumb.Command.TabIndex);
+        Assert.Equal(3, selectThumb.Command.OptionSlotIndex);
+    }
+
+    [Theory]
+    [InlineData(true, false, true, false)]
+    [InlineData(true, true, false, false)]
+    [InlineData(false, true, true, false)]
+    [InlineData(true, true, true, true)]
+    public void ReplaceList_RepicksWhenPlannedRemoveTargetMissingOrIneligible(
+        bool present,
+        bool canRemove,
+        bool isInteractable,
+        bool isHappeningDisallowed)
+    {
+        var picker = new StubCodePicker();
+        picker.SelectDecisions.Enqueue(AbyssCodePickDecision.Replace(
+            index: 0,
+            codeId: 20001,
+            removeCodeId: 10005,
+            removeTabIndex: 1,
+            removeModelIndex: 3,
+            reason: "initial replace"));
+        picker.ReplaceDecisions.Enqueue(AbyssCodePickDecision.ReplaceTarget(
+            afterCodeId: 20001,
+            removeCodeId: 10008,
+            removeTabIndex: 2,
+            removeModelIndex: 4,
+            reason: "repicked target"));
+        var sm = new AbyssCodeTransactionStateMachine(picker) { ActionCooldownSeconds = 0.0f };
+
+        sm.Tick(new AbyssCodeTransactionInput
+        {
+            UnscaledDeltaTime = 0.1f,
+            ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
+            SelectSnapshot = MakeSelectSnapshot(candidateIds: new long[] { 20001 }, selectedCodeId: 20001)
+        });
+
+        AbyssCodeReplaceListPopupSnapshot listSnap = MakeReplaceListSnapshot(afterCodeId: 20001, currentTab: 0, tabGroupTab: 0);
+        listSnap.AllowHappeningAsReplaceSource = false;
+        listSnap.OwnedCodes.Clear();
+        if (present)
+        {
+            listSnap.OwnedCodes.Add(new AbyssOwnedCodeSnapshot
+            {
+                CodeId = 10005,
+                TabIndex = 1,
+                ModelIndex = 3,
+                CanRemoveOnReplace = canRemove,
+                IsInteractable = isInteractable,
+                IsHappening = isHappeningDisallowed
+            });
+        }
+        listSnap.OwnedCodes.Add(new AbyssOwnedCodeSnapshot
+        {
+            CodeId = 10008,
+            TabIndex = 2,
+            ModelIndex = 4,
+            CanRemoveOnReplace = true,
+            IsInteractable = true
+        });
+
+        AbyssCodeTransactionResult res = sm.Tick(new AbyssCodeTransactionInput
+        {
+            UnscaledDeltaTime = 0.1f,
+            ActivePopup = AbyssNavPopupKind.CodeReplaceListPopup,
+            ReplaceListSnapshot = listSnap
+        });
+
+        Assert.Equal(1, picker.PickReplaceCallCount);
+        Assert.Equal(10008, sm.PlannedRemoveCodeId);
+        Assert.Equal(2, sm.PlannedRemoveTabIndex);
+        Assert.Equal(4, sm.PlannedRemoveModelIndex);
+        Assert.Equal(AbyssNavCommandKind.SwitchReplaceTab, res.Command.Kind);
+        Assert.Equal(2, res.Command.TabIndex);
     }
 }
