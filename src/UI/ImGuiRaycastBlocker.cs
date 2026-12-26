@@ -12,6 +12,8 @@ public sealed class ImGuiRaycastBlocker
     private bool _suppressed;
     private bool _lastVisible;
     private ControlPanelRect _lastRect;
+    private bool _hasAppliedRect;
+    private ControlPanelRect _appliedRect;
 
     public void Sync(bool visible, ControlPanelRect panelRect)
     {
@@ -39,10 +41,12 @@ public sealed class ImGuiRaycastBlocker
             _canvasGo.SetActive(true);
         }
 
-        if (_panelTransform != null)
+        if (_panelTransform != null && (!_hasAppliedRect || _appliedRect != panelRect))
         {
             _panelTransform.anchoredPosition = new Vector2(panelRect.X, -panelRect.Y);
             _panelTransform.sizeDelta = new Vector2(panelRect.Width, panelRect.Height);
+            _appliedRect = panelRect;
+            _hasAppliedRect = true;
         }
     }
 
@@ -73,9 +77,12 @@ public sealed class ImGuiRaycastBlocker
         {
             _canvasGo.SetActive(false);
             UnityEngine.Object.Destroy(_canvasGo);
-            _canvasGo = null;
-            _panelTransform = null;
         }
+
+        _canvasGo = null;
+        _panelTransform = null;
+        _suppressed = false;
+        _hasAppliedRect = false;
     }
 
     private void EnsureInitialized()
@@ -106,7 +113,18 @@ public sealed class ImGuiRaycastBlocker
         raycaster.blockingObjects = GraphicRaycaster.BlockingObjects.None;
 
         var panelGo = new GameObject("PanelBlocker");
-        panelGo.transform.SetParent(canvasGo.transform, false);
+        var rectTransform = panelGo.AddComponent<RectTransform>();
+        if (rectTransform != null)
+        {
+            rectTransform.SetParent(canvasGo.transform, false);
+            rectTransform.anchorMin = new Vector2(0f, 1f);
+            rectTransform.anchorMax = new Vector2(0f, 1f);
+            rectTransform.pivot = new Vector2(0f, 1f);
+        }
+        else
+        {
+            panelGo.transform.SetParent(canvasGo.transform, false);
+        }
         panelGo.hideFlags = HideFlags.HideAndDontSave;
 
         var image = panelGo.AddComponent<Image>();
@@ -118,15 +136,8 @@ public sealed class ImGuiRaycastBlocker
             image.canvasRenderer.cull = false;
         }
 
-        var rectTransform = panelGo.GetComponent<RectTransform>();
-        if (rectTransform != null)
-        {
-            rectTransform.anchorMin = new Vector2(0f, 1f);
-            rectTransform.anchorMax = new Vector2(0f, 1f);
-            rectTransform.pivot = new Vector2(0f, 1f);
-        }
-
         _canvasGo = canvasGo;
-        _panelTransform = rectTransform;
+        _panelTransform = rectTransform ?? panelGo.GetComponent<RectTransform>();
+        _hasAppliedRect = false;
     }
 }

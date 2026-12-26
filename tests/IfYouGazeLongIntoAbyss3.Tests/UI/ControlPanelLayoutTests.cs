@@ -40,25 +40,42 @@ public sealed class ControlPanelLayoutTests
     }
 
     [Fact]
-    public void ScreenPointHitTest_UsesTopLeftGeometryIncludingBorder()
-    {
-        var panel = ControlPanelLayout.ComputePanelRect(15f, 15f, 1920f, 1080f, false, false);
-        Assert.True(ControlPanelLayout.ContainsInputScreenPoint(panel, 1080f, 15f, 1065f));
-        Assert.True(ControlPanelLayout.ContainsInputScreenPoint(panel, 1080f, 321f, 417f));
-        Assert.False(ControlPanelLayout.ContainsInputScreenPoint(panel, 1080f, 322f, 417f));
-        Assert.False(ControlPanelLayout.ContainsInputScreenPoint(panel, 1080f, 321f, 416f));
-    }
-
-    [Fact]
-    public void ScreenPointHitTest_CollapsedBodyDoesNotBlockAndSummaryExtendsHitArea()
+    public void GuiPointHitTest_TracksBorderCollapseAndSummary()
     {
         var collapsed = ControlPanelLayout.ComputePanelRect(15f, 15f, 1920f, 1080f, true, true);
         var expanded = ControlPanelLayout.ComputePanelRect(15f, 15f, 1920f, 1080f, false, false);
         var summarized = ControlPanelLayout.ComputePanelRect(15f, 15f, 1920f, 1080f, false, true);
-        Assert.True(ControlPanelLayout.ContainsInputScreenPoint(collapsed, 1080f, 100f, 1050f));
-        Assert.False(ControlPanelLayout.ContainsInputScreenPoint(collapsed, 1080f, 100f, 980f));
-        Assert.False(ControlPanelLayout.ContainsInputScreenPoint(expanded, 1080f, 100f, 380f));
-        Assert.True(ControlPanelLayout.ContainsInputScreenPoint(summarized, 1080f, 100f, 380f));
+
+        Assert.True(expanded.ContainsGuiPoint(15f, 15f));
+        Assert.True(expanded.ContainsGuiPoint(321f, 663f));
+        Assert.False(expanded.ContainsGuiPoint(322f, 663f));
+        Assert.False(expanded.ContainsGuiPoint(321f, 664f));
+
+        Assert.True(collapsed.ContainsGuiPoint(100f, 41f));
+        Assert.False(collapsed.ContainsGuiPoint(100f, 42f));
+
+        Assert.False(expanded.ContainsGuiPoint(100f, 700f));
+        Assert.True(summarized.ContainsGuiPoint(100f, 700f));
+        Assert.True(summarized.ContainsGuiPoint(321f, 733f));
+        Assert.False(summarized.ContainsGuiPoint(321f, 734f));
+    }
+
+    [Fact]
+    public void Drag_RebeginUpdatesOffsetAndClampsWhenSummaryChangesMidDrag()
+    {
+        var panel = ControlPanelLayout.ComputePanelRect(15f, 15f, 1280f, 720f, false, false);
+        var drag = new ControlPanelDrag();
+
+        Assert.True(drag.TryBegin(panel, 40f, 25f));
+        Assert.True(drag.TryBegin(panel, 115f, 30f));
+        Assert.True(drag.TryMove(200f, 80f, 1280f, 720f, false, false, out var moved));
+        Assert.Equal(new ControlPanelRect(100f, 65f, 306f, 648f), moved);
+
+        Assert.True(drag.TryMove(200f, 80f, 1280f, 720f, false, true, out var clampedWithSummary));
+        Assert.Equal(new ControlPanelRect(100f, 2f, 306f, 718f), clampedWithSummary);
+
+        Assert.True(drag.TryMove(200f, 80f, 1280f, 720f, true, true, out var collapsedMove));
+        Assert.Equal(new ControlPanelRect(100f, 65f, 306f, 26f), collapsedMove);
     }
 
     [Theory]

@@ -155,7 +155,7 @@ public class Behaviour : MonoBehaviour
             _panelDrag.Cancel();
         }
 
-        if (_panelDrag.IsDragging && !Input.GetMouseButton(0))
+        if (_panelDrag.IsDragging && !Input.GetMouseButton(0) && !Input.GetMouseButtonUp(0))
         {
             _panelDrag.Cancel();
         }
@@ -258,7 +258,16 @@ public class Behaviour : MonoBehaviour
         _isPanelCollapsed, _coordinator.SummaryNotes.Count > 0);
 
     [HideFromIl2Cpp]
-    private void SyncPanelBlocker() => _uiBlocker.Sync(_isPanelVisible, GetCurrentPanelRect());
+    private void SyncPanelBlocker()
+    {
+        if (Screen.width <= 0 || Screen.height <= 0)
+        {
+            _uiBlocker.Sync(false, default);
+            return;
+        }
+
+        _uiBlocker.Sync(_isPanelVisible, GetCurrentPanelRect());
+    }
 
     [HideFromIl2Cpp]
     private ControlPanelRect HandleHeaderDrag(ControlPanelRect panel)
@@ -277,14 +286,15 @@ public class Behaviour : MonoBehaviour
                 current.Use();
             }
         }
-        else if (current.type == EventType.MouseDrag && _panelDrag.TryMove(
+        else if (current.type == EventType.MouseDrag && current.button == 0 && _panelDrag.TryMove(
             current.mousePosition.x, current.mousePosition.y, Screen.width, Screen.height,
             _isPanelCollapsed, _coordinator.SummaryNotes.Count > 0, out ControlPanelRect moved))
         {
             panel = moved;
             current.Use();
         }
-        else if (_panelDrag.IsDragging && (current.type == EventType.MouseUp || current.rawType == EventType.MouseUp))
+        else if (_panelDrag.IsDragging && current.button == 0 &&
+                 (current.type == EventType.MouseUp || current.rawType == EventType.MouseUp))
         {
             _panelDrag.Cancel();
             current.Use();
@@ -296,6 +306,11 @@ public class Behaviour : MonoBehaviour
     [HideFromIl2Cpp]
     private void DrawControlPanel()
     {
+        if (Screen.width <= 0 || Screen.height <= 0)
+        {
+            return;
+        }
+
         InitPanelStyles();
 
         ControlPanelRect panel = HandleHeaderDrag(GetCurrentPanelRect());
@@ -344,8 +359,8 @@ public class Behaviour : MonoBehaviour
 
         const float arrowIconSize = 13f;
         var arrowIconRect = new Rect(
-            arrowBtnRect.x + (arrowBtnRect.width - arrowIconSize) * 0.5f,
-            arrowBtnRect.y + (arrowBtnRect.height - arrowIconSize) * 0.5f,
+            arrowBtnRect.x + Mathf.Floor((arrowBtnRect.width - arrowIconSize) * 0.5f),
+            arrowBtnRect.y + Mathf.Floor((arrowBtnRect.height - arrowIconSize) * 0.5f),
             arrowIconSize,
             arrowIconSize);
         GUI.DrawTexture(arrowIconRect, _isPanelCollapsed ? _arrowCollapsedTexture! : _arrowExpandedTexture!);
@@ -845,7 +860,7 @@ public class Behaviour : MonoBehaviour
     [HideFromIl2Cpp]
     private static Texture2D CreateArrowTexture(bool expanded)
     {
-        const int size = 15;
+        const int size = 13;
         var tex = new Texture2D(size, size)
         {
             hideFlags = HideFlags.HideAndDontSave,
@@ -861,8 +876,8 @@ public class Behaviour : MonoBehaviour
             for (int px = 0; px < size; px++)
             {
                 bool filled = expanded
-                    ? py >= 5 && py <= 9 && px >= 3 + (9 - py) && px <= 11 - (9 - py)
-                    : px >= 5 && px <= 9 && py >= 3 + (px - 5) && py <= 11 - (px - 5);
+                    ? py >= 4 && py <= 8 && px >= 2 + (8 - py) && px <= 10 - (8 - py)
+                    : px >= 4 && px <= 8 && py >= 2 + (px - 4) && py <= 10 - (px - 4);
                 tex.SetPixel(px, py, filled ? arrowColor : transparent);
             }
         }

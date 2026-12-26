@@ -49,7 +49,4 @@ public static class ControlPanelLayout
         new(panel.X + panel.Width - Border - Pad - ArrowButtonSize,
             panel.Y + (HeaderHeight - ArrowButtonSize) * 0.5f,
             ArrowButtonSize, ArrowButtonSize);
-
-    public static bool ContainsInputScreenPoint(ControlPanelRect panel, float screenHeight, float x, float y) =>
-        panel.ContainsGuiPoint(x, screenHeight - y);
 }
