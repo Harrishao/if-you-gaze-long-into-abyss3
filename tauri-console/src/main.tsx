@@ -7,11 +7,14 @@ import { WindowBar } from "./WindowBar";
 import { MapPane } from "./MapPane";
 import { Statistics } from "./Statistics";
 import { RulePanel } from "./Rules";
+import { CodePolicyPanel } from "./CodePolicyPanel";
+import { normalizeNavState } from "./model";
 import { Context, NavConfigBar, RunNotice, Switches } from "./ui";
 import { usePlugin } from "./plugin";
 import "./console.css";
 import "./desktop.css";
 import "./game-controls.css";
+import "./code-policy.css";
 
 const cache = new QueryClient({
   defaultOptions: {
@@ -47,6 +50,30 @@ function App() {
   }, [page]);
   const rules = plugin.rules.data;
   const enabled = rules && [...rules.nether1, ...rules.nether2].filter((r) => r.enabled).length;
+  const nav = plugin.status?.abyssNav;
+  const codeProfiles = plugin.codePolicy.data?.profiles;
+  const codeBadge = (() => {
+    if (normalizeNavState(nav?.state) === "pausedneedcodepicker") {
+      return { text: "待恢复", tone: "alert" as const };
+    }
+    if (nav?.codePickerObserveOnly) {
+      return { text: "观察模式", tone: "warn" as const };
+    }
+    if (codeProfiles) {
+      const n1 = !!codeProfiles.nether1?.enabled;
+      const n2 = !!codeProfiles.nether2?.enabled;
+      if (n1 && n2) return { text: "双深渊开", tone: "on" as const };
+      if (n1) return { text: "一深渊开", tone: "on" as const };
+      if (n2) return { text: "二深渊开", tone: "on" as const };
+      return { text: "已关闭", tone: undefined };
+    }
+    if (nav?.codePickerEnabled != null) {
+      return nav.codePickerEnabled
+        ? { text: "已开启", tone: "on" as const }
+        : { text: "已关闭", tone: undefined };
+    }
+    return undefined;
+  })();
   return (
     <div className="ac-window" data-theme={appearance.theme} style={appearance.style}>
       <WindowBar appearance={appearance} plugin={plugin} />
@@ -71,6 +98,11 @@ function App() {
                 <strong>{pages[key]}</strong>
                 <span className="ac-space" />
                 {key === "sl" && enabled !== undefined && <small>共 {enabled} 条启用</small>}
+                {key === "code" && codeBadge && (
+                  <span className="ac-code-entry-badge" data-tone={codeBadge.tone}>
+                    {codeBadge.text}
+                  </span>
+                )}
                 <ChevronRight size={16} />
               </button>
             ))}
@@ -99,11 +131,7 @@ function App() {
         </div>
         <div className="ac-configbody">
           <RulePanel plugin={plugin} visible={page === "sl"} wide={wide} />
-          {page === "code" && (
-            <section className="ac-sheet ac-empty" aria-label="代码抓取规则">
-              代码抓取规则待接入
-            </section>
-          )}
+          <CodePolicyPanel plugin={plugin} visible={page === "code"} />
         </div>
       </main>
     </div>

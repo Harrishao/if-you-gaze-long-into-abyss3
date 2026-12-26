@@ -1,0 +1,867 @@
+/* 代码抓取策略面板样式：全部作用域限定在 #abyss-scope .ac-window，兼容 light / dark / game 三主题。 */
+
+#abyss-scope .ac-window {
+  --code-red: light-dark(#c93545, #ff7a8b);
+  --code-yellow: light-dark(#a96a06, #ffd066);
+  --code-blue: light-dark(#1f6fd1, #75b8ff);
+  --code-purple: light-dark(#6c45bd, #c29dff);
+  --code-warn: light-dark(#9a5d07, #ffcb6b);
+}
+
+#abyss-scope .ac-window[data-theme="game"] {
+  --code-red: #ff6b81;
+  --code-yellow: #ffcf4d;
+  --code-blue: #67c7ff;
+  --code-purple: #c69bff;
+  --code-warn: #ffcf66;
+}
+
+#abyss-scope .ac-window .ac-code-entry-badge {
+  font-size: 11px;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--block);
+  color: var(--soft);
+  border: 1px solid var(--edge);
+}
+
+#abyss-scope .ac-window .ac-code-entry-badge[data-tone="on"] {
+  color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 14%, transparent);
+  border-color: color-mix(in srgb, var(--mint) 42%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-entry-badge[data-tone="warn"] {
+  color: var(--code-warn);
+  background: color-mix(in srgb, var(--code-warn) 14%, transparent);
+  border-color: color-mix(in srgb, var(--code-warn) 45%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-entry-badge[data-tone="alert"] {
+  color: var(--le);
+  background: color-mix(in srgb, var(--le) 14%, transparent);
+  border-color: color-mix(in srgb, var(--le) 45%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: clip;
+  container: codebox / inline-size;
+  font-variant-numeric: tabular-nums;
+}
+
+#abyss-scope .ac-window .ac-code-panel input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+  font-variant-numeric: tabular-nums;
+}
+
+#abyss-scope .ac-window .ac-code-panel input[type="number"]::-webkit-inner-spin-button,
+#abyss-scope .ac-window .ac-code-panel input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+}
+
+#abyss-scope .ac-window .ac-code-panel input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  accent-color: var(--key);
+  cursor: pointer;
+}
+
+#abyss-scope .ac-window[data-theme="game"] .ac-code-panel :is(input[type="text"], input[type="search"], input[type="number"], textarea) {
+  color-scheme: light;
+  background: #c1cbd6;
+  color: #303033;
+  border-color: #6f7c92;
+}
+
+#abyss-scope .ac-window[data-theme="game"] .ac-code-panel :is(input[type="text"], input[type="search"], input[type="number"], textarea)::placeholder {
+  color: #4a5060;
+  opacity: 1;
+}
+
+#abyss-scope .ac-window[data-theme="game"] .ac-code-panel button.ac-toggle {
+  --thumb: 19px;
+  --switch-travel: 28px;
+  font-size: 11px;
+}
+
+#abyss-scope .ac-window[data-theme="game"] .ac-code-panel button.ac-toggle i {
+  --pixel: 3px;
+}
+
+#abyss-scope .ac-window[data-theme="game"] .ac-code-topbar {
+  background: linear-gradient(90deg, #302b54, var(--panel));
+}
+
+#abyss-scope .ac-window .ac-code-topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--edge);
+}
+
+#abyss-scope .ac-window .ac-code-toprow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+#abyss-scope .ac-window .ac-code-switch-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+#abyss-scope .ac-window .ac-code-hint {
+  font-size: 12px;
+  color: var(--code-warn);
+  padding: 4px 9px;
+  border-radius: var(--small);
+  background: color-mix(in srgb, var(--code-warn) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--code-warn) 32%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-dirty {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--code-warn);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--code-warn) 45%, transparent);
+  background: color-mix(in srgb, var(--code-warn) 12%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--small);
+  background: var(--block);
+  border: 1px solid var(--edge);
+  font-size: 12px;
+}
+
+#abyss-scope .ac-window .ac-code-subpanel-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+#abyss-scope .ac-window .ac-code-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--edge);
+  font-size: 12px;
+}
+
+#abyss-scope .ac-window .ac-code-presets select {
+  min-width: 190px;
+  max-width: 300px;
+}
+
+#abyss-scope .ac-window .ac-code-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 14px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+
+#abyss-scope .ac-window .ac-code-banner ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+}
+
+#abyss-scope .ac-window .ac-code-banner-error {
+  color: var(--le);
+  background: color-mix(in srgb, var(--le) 10%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-banner-warn {
+  color: var(--code-warn);
+  background: color-mix(in srgb, var(--code-warn) 10%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-banner-ok {
+  color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 10%, transparent);
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#abyss-scope .ac-window .ac-code-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 15px;
+  border-bottom: 1px solid var(--edge);
+  min-width: 0;
+}
+
+#abyss-scope .ac-window .ac-code-section:last-child {
+  border-bottom: none;
+}
+
+#abyss-scope .ac-window .ac-code-sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+#abyss-scope .ac-window .ac-code-sec-head h4 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+#abyss-scope .ac-window .ac-code-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: var(--small);
+  font-size: 12px;
+  color: var(--soft);
+  background: var(--block);
+  border-left: 3px solid var(--code-blue);
+}
+
+#abyss-scope .ac-window .ac-code-callout-warn {
+  color: var(--code-warn);
+  border-left-color: var(--code-warn);
+  background: color-mix(in srgb, var(--code-warn) 9%, var(--block));
+}
+
+#abyss-scope .ac-window .ac-code-cats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#abyss-scope .ac-window .ac-code-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: var(--small);
+  border: 1px solid var(--edge);
+  background: var(--field);
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+#abyss-scope .ac-window .ac-code-cat-chip[data-accent="red"] {
+  --cat-color: var(--code-red);
+}
+#abyss-scope .ac-window .ac-code-cat-chip[data-accent="yellow"] {
+  --cat-color: var(--code-yellow);
+}
+#abyss-scope .ac-window .ac-code-cat-chip[data-accent="blue"] {
+  --cat-color: var(--code-blue);
+}
+#abyss-scope .ac-window .ac-code-cat-chip[data-accent="purple"] {
+  --cat-color: var(--code-purple);
+}
+
+#abyss-scope .ac-window .ac-code-cat-chip[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--cat-color);
+  background: color-mix(in srgb, var(--cat-color) 15%, var(--field));
+  font-weight: 600;
+}
+
+#abyss-scope .ac-window .ac-code-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--cat-color, var(--soft));
+}
+
+#abyss-scope .ac-window[data-theme="game"] .ac-code-dot {
+  border-radius: 1px;
+}
+
+#abyss-scope .ac-window .ac-code-dot[data-accent="red"],
+#abyss-scope .ac-window .ac-code-dot[data-cat="1"] {
+  --cat-color: var(--code-red);
+}
+#abyss-scope .ac-window .ac-code-dot[data-accent="yellow"],
+#abyss-scope .ac-window .ac-code-dot[data-cat="2"] {
+  --cat-color: var(--code-yellow);
+}
+#abyss-scope .ac-window .ac-code-dot[data-accent="blue"],
+#abyss-scope .ac-window .ac-code-dot[data-cat="3"] {
+  --cat-color: var(--code-blue);
+}
+#abyss-scope .ac-window .ac-code-dot[data-accent="purple"],
+#abyss-scope .ac-window .ac-code-dot[data-cat="4"] {
+  --cat-color: var(--code-purple);
+}
+
+#abyss-scope .ac-window .ac-code-lists-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#abyss-scope .ac-window .ac-code-list-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--small);
+  background: var(--block);
+  border: 1px solid var(--edge);
+  min-width: 0;
+}
+
+#abyss-scope .ac-window .ac-code-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+#abyss-scope .ac-window .ac-code-chip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 36px;
+}
+
+#abyss-scope .ac-window .ac-code-list-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: var(--small);
+  background: var(--field);
+  border: 1px solid var(--edge);
+  font-size: 12px;
+  min-width: 0;
+}
+
+#abyss-scope .ac-window .ac-code-list-item[data-conflict="true"] {
+  border-color: var(--le);
+  background: color-mix(in srgb, var(--le) 12%, var(--field));
+}
+
+#abyss-scope .ac-window .ac-code-list-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#abyss-scope .ac-window .ac-code-id {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  color: var(--soft);
+  flex: none;
+}
+
+#abyss-scope .ac-window .ac-code-browser {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#abyss-scope .ac-window .ac-code-search-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#abyss-scope .ac-window .ac-code-search-bar input {
+  flex: 1 1 220px;
+  min-width: 160px;
+}
+
+#abyss-scope .ac-window .ac-code-catalog-scroll {
+  max-height: 290px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border-radius: var(--small);
+  border: 1px solid var(--edge);
+  background: var(--block);
+}
+
+#abyss-scope .ac-window .ac-code-catalog-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 9px;
+  border-radius: var(--small);
+  background: var(--field);
+  border: 1px solid var(--edge);
+  font-size: 12px;
+}
+
+#abyss-scope .ac-window .ac-code-catalog-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+#abyss-scope .ac-window .ac-code-catalog-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+#abyss-scope .ac-window .ac-code-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+#abyss-scope .ac-window .ac-code-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--small);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.45;
+  background: var(--block);
+  color: var(--soft);
+  border: 1px solid var(--edge);
+}
+
+#abyss-scope .ac-window .ac-code-tag[data-tone="warn"] {
+  color: var(--code-warn);
+  background: color-mix(in srgb, var(--code-warn) 14%, transparent);
+  border-color: color-mix(in srgb, var(--code-warn) 42%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-tag[data-tone="danger"] {
+  color: var(--le);
+  background: color-mix(in srgb, var(--le) 14%, transparent);
+  border-color: color-mix(in srgb, var(--le) 42%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-tag[data-tone="info"] {
+  color: var(--code-blue);
+  background: color-mix(in srgb, var(--code-blue) 12%, transparent);
+  border-color: color-mix(in srgb, var(--code-blue) 38%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-tag[data-tone="ok"] {
+  color: var(--mint);
+  background: color-mix(in srgb, var(--mint) 12%, transparent);
+  border-color: color-mix(in srgb, var(--mint) 38%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-tag[data-tone="key"] {
+  color: var(--key);
+  background: color-mix(in srgb, var(--key) 12%, transparent);
+  border-color: color-mix(in srgb, var(--key) 38%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-tag[data-tone="purple"] {
+  color: var(--code-purple);
+  background: color-mix(in srgb, var(--code-purple) 14%, transparent);
+  border-color: color-mix(in srgb, var(--code-purple) 40%, transparent);
+}
+
+#abyss-scope .ac-window .ac-code-weights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#abyss-scope .ac-window .ac-code-weight-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--small);
+  background: var(--block);
+  border: 1px solid var(--edge);
+  min-width: 0;
+}
+
+#abyss-scope .ac-window .ac-code-weight-card-wide {
+  grid-column: 1 / -1;
+}
+
+#abyss-scope .ac-window .ac-code-weight-card h5 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#abyss-scope .ac-window .ac-code-adaptive-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 9px;
+  border-radius: var(--small);
+  background: var(--field);
+  border: 1px solid var(--edge);
+}
+
+#abyss-scope .ac-window .ac-code-adaptive-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#abyss-scope .ac-window .ac-code-adaptive-top strong {
+  font-size: 12px;
+  flex: 1 1 90px;
+}
+
+#abyss-scope .ac-window .ac-code-mini-seg button {
+  min-height: 24px;
+  padding: 2px 9px;
+  font-size: 11px;
+}
+
+#abyss-scope .ac-window .ac-code-num {
+  width: 78px;
+  height: 30px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+#abyss-scope .ac-window .ac-code-effects-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+#abyss-scope .ac-window .ac-code-effect-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: var(--small);
+  background: var(--field);
+  border: 1px solid var(--edge);
+  min-width: 0;
+}
+
+#abyss-scope .ac-window .ac-code-effect-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+
+#abyss-scope .ac-window .ac-code-effect-label > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+#abyss-scope .ac-window .ac-code-drawer {
+  border-radius: var(--small);
+  background: var(--block);
+  border: 1px solid var(--edge);
+  overflow: clip;
+}
+
+#abyss-scope .ac-window .ac-code-drawer > summary {
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  list-style-position: inside;
+  user-select: none;
+}
+
+#abyss-scope .ac-window .ac-code-drawer > summary:hover {
+  background: var(--over);
+}
+
+#abyss-scope .ac-window .ac-code-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-top: 1px solid var(--edge);
+}
+
+#abyss-scope .ac-window .ac-code-mult-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+#abyss-scope .ac-window .ac-code-field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  min-width: 0;
+}
+
+#abyss-scope .ac-window .ac-code-field-stack label {
+  color: var(--soft);
+  font-size: 11px;
+}
+
+#abyss-scope .ac-window .ac-code-field-stack input {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+#abyss-scope .ac-window .ac-code-adv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#abyss-scope .ac-window .ac-code-sandbox-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#abyss-scope .ac-window .ac-code-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#abyss-scope .ac-window .ac-code-slot-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  border-radius: var(--small);
+  background: var(--block);
+  border: 1px solid var(--edge);
+  min-width: 0;
+}
+
+#abyss-scope .ac-window .ac-code-slot-box select {
+  width: 100%;
+}
+
+#abyss-scope .ac-window .ac-code-owned-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 185px;
+  overflow-y: auto;
+}
+
+#abyss-scope .ac-window .ac-code-perm-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 9px 11px;
+  border-radius: var(--small);
+  background: var(--block);
+  border: 1px solid var(--edge);
+  font-size: 12px;
+}
+
+#abyss-scope .ac-window .ac-code-result-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 13px;
+  border-radius: var(--small);
+  border: 1px solid color-mix(in srgb, var(--key) 45%, var(--edge));
+  background: color-mix(in srgb, var(--key) 9%, var(--field));
+  font-size: 12px;
+}
+
+#abyss-scope .ac-window .ac-code-result-banner[data-pause="true"] {
+  border-color: color-mix(in srgb, var(--le) 55%, var(--edge));
+  background: color-mix(in srgb, var(--le) 10%, var(--field));
+}
+
+#abyss-scope .ac-window .ac-code-coverage-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 11px;
+  color: var(--soft);
+  padding-top: 4px;
+  border-top: 1px dashed var(--edge);
+}
+
+#abyss-scope .ac-window .ac-code-coverage-bar b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+#abyss-scope .ac-window .ac-code-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+#abyss-scope .ac-window .ac-code-cand-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+  border-radius: var(--small);
+  background: var(--field);
+  border: 1px solid var(--edge);
+  min-width: 0;
+}
+
+#abyss-scope .ac-window .ac-code-cand-card[data-selected="true"] {
+  border-color: var(--mint);
+  box-shadow: inset 0 0 0 1px var(--mint);
+  background: color-mix(in srgb, var(--mint) 8%, var(--field));
+}
+
+#abyss-scope .ac-window .ac-code-formula {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  padding: 7px 8px;
+  border-radius: var(--small);
+  background: var(--block);
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+#abyss-scope .ac-window .ac-code-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  font-size: 11px;
+}
+
+#abyss-scope .ac-window .ac-code-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: var(--small);
+  background: var(--block);
+}
+
+#abyss-scope .ac-window .ac-code-metric span {
+  color: var(--soft);
+  font-size: 10px;
+}
+
+#abyss-scope .ac-window .ac-code-metric strong {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+#abyss-scope .ac-window .ac-code-replace-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: var(--small);
+  font-size: 11px;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  background: color-mix(in srgb, var(--gold) 12%, var(--block));
+  border: 1px solid color-mix(in srgb, var(--gold) 42%, transparent);
+  color: var(--ink);
+}
+
+#abyss-scope .ac-window .ac-code-btn-sm {
+  min-height: 25px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+#abyss-scope .ac-window .ac-code-empty-inline {
+  padding: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--soft);
+}
+
+#abyss-scope .ac-window .ac-code-panel :is(.ac-code-card-head) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+@container codebox (max-width: 780px) {
+  #abyss-scope .ac-window .ac-code-cards-grid,
+  #abyss-scope .ac-window .ac-code-slot-grid,
+  #abyss-scope .ac-window .ac-code-sandbox-controls {
+    grid-template-columns: 1fr;
+  }
+
+  #abyss-scope .ac-window .ac-code-lists-grid,
+  #abyss-scope .ac-window .ac-code-weights-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #abyss-scope .ac-window .ac-code-adv-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container codebox (max-width: 560px) {
+  #abyss-scope .ac-window .ac-code-effects-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #abyss-scope .ac-window .ac-code-mult-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #abyss-scope .ac-window .ac-code-adv-grid {
+    grid-template-columns: 1fr;
+  }
+}
