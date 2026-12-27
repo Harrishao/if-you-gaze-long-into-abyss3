@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, Square, X } from "lucide-react";
@@ -13,6 +14,80 @@ const emblemIcon = Object.values(
 
 const win = isTauri() ? getCurrentWindow() : null;
 
+const voices = Object.values(
+  import.meta.glob<string>(
+    [
+      "../../reference/074-{Achievement,Battle,DockLightDmg,FleetOrg,Return,Sec1}.mp3",
+      "../../reference/074a-Resupply.mp3",
+    ],
+    { eager: true, import: "default" },
+  ),
+);
+const maxClickGapMs = 700;
+
+function WindowTitle() {
+  const title = useRef<HTMLElement>(null);
+  const press = useRef<PointerEvent>();
+  const clicks = useRef({ count: 0, last: 0 });
+  const player = useRef<HTMLAudioElement>();
+
+  useEffect(() => {
+    const reset = () => {
+      press.current = undefined;
+      clicks.current.count = 0;
+    };
+    const interrupt = (e: PointerEvent) => {
+      if (e.target !== title.current || e.button !== 0 || !e.isPrimary) reset();
+    };
+    document.addEventListener("pointerdown", interrupt, true);
+    window.addEventListener("blur", reset);
+    return () => {
+      document.removeEventListener("pointerdown", interrupt, true);
+      window.removeEventListener("blur", reset);
+    };
+  }, []);
+
+  return (
+    <strong
+      ref={title}
+      className="ac-brand"
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0) return;
+        press.current = e.nativeEvent;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        const start = press.current;
+        if (start?.pointerId !== e.pointerId) return;
+        if (Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < 4) return;
+        press.current = undefined;
+        clicks.current.count = 0;
+        e.currentTarget.releasePointerCapture(e.pointerId);
+        void win?.startDragging();
+      }}
+      onLostPointerCapture={() => {
+        if (press.current) clicks.current.count = 0;
+        press.current = undefined;
+      }}
+      onPointerUp={(e) => {
+        if (press.current?.pointerId !== e.pointerId || e.button !== 0) return;
+        press.current = undefined;
+        const streak = clicks.current;
+        if (e.timeStamp - streak.last > maxClickGapMs) streak.count = 0;
+        streak.last = e.timeStamp;
+        if (++streak.count < 7) return;
+        streak.count = 0;
+        if (!voices.length) return;
+        const audio = (player.current ??= new Audio());
+        audio.src = voices[Math.floor(Math.random() * voices.length)];
+        void audio.play().catch(() => {});
+      }}
+    >
+      当你凝视深渊时…
+    </strong>
+  );
+}
+
 export function WindowBar({ plugin, appearance }: { plugin: Plugin; appearance: Appearance }) {
   return (
     <header className="ac-line ac-title" data-tauri-drag-region>
@@ -24,9 +99,7 @@ export function WindowBar({ plugin, appearance }: { plugin: Plugin; appearance: 
         alt=""
         draggable={false}
       />
-      <strong className="ac-brand" data-tauri-drag-region>
-        当你凝视深渊时…
-      </strong>
+      <WindowTitle />
       <button
         className="ac-connection"
         onClick={() => void plugin.connection.refetch()}
