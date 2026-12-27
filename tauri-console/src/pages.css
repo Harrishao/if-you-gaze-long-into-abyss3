@@ -35,9 +35,24 @@
     display: grid;
     gap: 12px;
   }
+  & .iy-checkpoint-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  & .iy-taskhead .iy-checkpoint-actions {
+    display: flex;
+    gap: 8px;
+  }
   & .iy-home .iy-actions button:is(.ac-cta, .ac-outline) {
     min-height: clamp(46px, 6.4vh, 64px);
     font-size: 15px;
+  }
+  & .iy-home .iy-actions .iy-checkpoint-actions button.ac-outline {
+    padding-inline: 8px;
+    font-size: 13px;
+    gap: 4px;
+    white-space: nowrap;
   }
   & .iy-home .ac-switches {
     grid-column: 2;
@@ -92,6 +107,19 @@
     overflow: auto;
   }
   & .iy-tasklist { overflow: hidden }
+  & .iy-checkpoint {
+    display: grid;
+    gap: 3px;
+    padding: 10px 15px;
+    border-bottom: 1px solid var(--edge);
+    background: color-mix(in srgb,var(--gold) 10%,var(--wash));
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  & .iy-checkpoint strong { color: var(--gold); font-size: 13px }
+  & .iy-checkpoint-reason { color: var(--soft); font-size: 12px }
+  & .iy-badge-checkpoint { color: var(--gold); font-size: 12px }
+  & .iy-badge-pending { color: var(--soft); font-size: 12px }
   & .iy-task {
     padding: 11px 17px;
     min-height: 49px;
@@ -169,6 +197,8 @@
     &[data-level="warn"] b { color: var(--gold) }
     &[data-level="error"] b, &[data-kind="flow_halted"] { color: var(--le) }
     &[data-kind="flow_done"] { color: var(--mint) }
+    &[data-kind="flow_resumed"] { color: var(--key) }
+    &[data-kind="checkpoint_discarded"] { color: var(--gold) }
   }
   & .iy-capture { contain-intrinsic-size: auto 88px }
   & .iy-drops {

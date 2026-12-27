@@ -8,6 +8,7 @@ public sealed class DailyRoutineCoordinator
 {
     private const float HomeGiftPopupWaitSeconds = 4.0f;
 
+    private readonly Func<DateTimeOffset> _utcNow;
     private readonly Queue<TaskKind> _pendingTasks = new();
     private readonly List<TaskKind> _completedTasks = new();
     private readonly List<string> _summaryNotes = new();
@@ -17,6 +18,11 @@ public sealed class DailyRoutineCoordinator
     private readonly HashSet<long> _blockedFreeGemItemIds = new();
     private readonly HashSet<int> _visitedFreeGemSubTabIndices = new();
     private readonly HashSet<int> _exhaustedPresentTabs = new();
+
+    private DailyRoutineCheckpoint? _dailyCheckpoint;
+    private int _checkpointHomeGiftTriggeredCount;
+    private int _checkpointFreeGemClaimedCount;
+    private int _checkpointEncounterCompletedCount;
 
     private RunOptions _options = new();
     private TaskFlowKind? _currentFlow;
@@ -35,6 +41,7 @@ public sealed class DailyRoutineCoordinator
 
 
     private bool _idleRewardsClaimed;
+    private int _homeGiftPriorTriggeredCount;
     private bool _waitingForHomeGiftPopup;
     private float _homeGiftWaitTimer;
     private bool _freeGemPurchaseSubmitPending;
@@ -73,6 +80,11 @@ public sealed class DailyRoutineCoordinator
     private int _presentTab0Attempts;
     private int _presentTab1Attempts;
 
+    public DailyRoutineCoordinator(Func<DateTimeOffset>? utcNow = null)
+    {
+        _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+    }
+
     public AutomationRunStatus Status { get; private set; } = AutomationRunStatus.Idle;
     public TaskFlowKind? CurrentFlow => Status == AutomationRunStatus.Running ? _currentFlow : null;
     public TaskFlowKind? LastFlow => _currentFlow;
@@ -80,6 +92,10 @@ public sealed class DailyRoutineCoordinator
     public string StatusMessage { get; private set; } = "就绪";
     public IReadOnlyList<TaskKind> CompletedTasks => _completedTasks;
     public IReadOnlyList<string> SummaryNotes => _summaryNotes;
+    public bool HasDailyCheckpoint => _dailyCheckpoint != null;
+    public DailyRoutineCheckpoint? DailyCheckpoint => _dailyCheckpoint;
+    public bool CanResumeDailyRoutine => Status != AutomationRunStatus.Running && _dailyCheckpoint != null;
+    public bool CanDiscardDailyCheckpoint => Status != AutomationRunStatus.Running && _dailyCheckpoint != null;
 
     public bool CanStartFlow(TaskFlowKind flow) =>
         Enum.IsDefined(typeof(TaskFlowKind), flow) && Status != AutomationRunStatus.Running;
@@ -91,6 +107,131 @@ public sealed class DailyRoutineCoordinator
             throw new ArgumentOutOfRangeException(nameof(flow), "Unknown task flow kind.");
         }
 
+        ValidateOptions(options);
+
+        if (Status == AutomationRunStatus.Running)
+        {
+            return false;
+        }
+
+        if (flow == TaskFlowKind.DailyRoutine)
+        {
+            ClearDailyCheckpoint();
+        }
+
+        _options = options;
+        ResetRuntimeState();
+        _currentFlow = flow;
+        EnqueueFlowTasks(flow, options);
+
+        if (_pendingTasks.Count == 0)
+        {
+            Status = AutomationRunStatus.Completed;
+            StatusMessage = "未勾选任何任务";
+            return true;
+        }
+
+        _currentTask = _pendingTasks.Dequeue();
+        Status = AutomationRunStatus.Running;
+        StatusMessage = $"开始执行({FormatFlowName(flow)}): {FormatTaskName(_currentTask.Value)}";
+        return true;
+    }
+
+    public bool TryResumeDailyRoutine(RunOptions options)
+    {
+        ValidateOptions(options);
+
+        if (Status == AutomationRunStatus.Running || _dailyCheckpoint == null)
+        {
+            return false;
+        }
+
+        DailyRoutineCheckpoint checkpoint = _dailyCheckpoint;
+        int priorHomeGifts = _checkpointHomeGiftTriggeredCount;
+        int priorFreeGems = _checkpointFreeGemClaimedCount;
+        int priorEncounter = _checkpointEncounterCompletedCount;
+        ClearDailyCheckpoint();
+
+        ResetRuntimeState();
+        _options = options;
+        _currentFlow = TaskFlowKind.DailyRoutine;
+        _completedTasks.AddRange(checkpoint.CompletedTasks);
+        _summaryNotes.AddRange(checkpoint.SummaryNotes);
+
+        if (checkpoint.ReturningHomeAtEnd)
+        {
+            _currentTask = null;
+            _returningHomeAtEnd = true;
+            Status = AutomationRunStatus.Running;
+            StatusMessage = "从断点继续执行(做日常): 返回主页";
+            return true;
+        }
+
+        for (int i = 0; i < checkpoint.RemainingTasks.Count; i++)
+        {
+            TaskKind task = checkpoint.RemainingTasks[i];
+            if (IsTaskEnabled(task, options))
+            {
+                _pendingTasks.Enqueue(task);
+            }
+            else
+            {
+                _summaryNotes.Add($"{FormatTaskName(task)}: 断点恢复时已取消勾选(已跳过)");
+            }
+        }
+
+        if (_pendingTasks.Count == 0)
+        {
+            Status = AutomationRunStatus.Completed;
+            StatusMessage = "断点剩余任务均未勾选";
+            return true;
+        }
+
+        _currentTask = _pendingTasks.Dequeue();
+        if (_currentTask == checkpoint.CurrentTask)
+        {
+            if (_currentTask == TaskKind.HomeGifts)
+            {
+                _homeGiftPriorTriggeredCount = priorHomeGifts;
+            }
+            else if (_currentTask == TaskKind.FreeGems)
+            {
+                _freeGemClaimedCount = priorFreeGems;
+            }
+            else if (_currentTask == TaskKind.EncounterQuest)
+            {
+                _encounterCompletedCount = priorEncounter;
+            }
+        }
+
+        Status = AutomationRunStatus.Running;
+        StatusMessage = $"从断点继续执行(做日常): {FormatTaskName(_currentTask.Value)}";
+        return true;
+    }
+
+    public bool DiscardDailyCheckpoint(string? reason = null)
+    {
+        if (Status == AutomationRunStatus.Running || _dailyCheckpoint == null)
+        {
+            return false;
+        }
+
+        ClearDailyCheckpoint();
+        string effectiveReason = string.IsNullOrWhiteSpace(reason) ? "已放弃日常断点" : reason.Trim();
+        if (_currentFlow == TaskFlowKind.DailyRoutine && Status is AutomationRunStatus.Halted or AutomationRunStatus.Stopped)
+        {
+            _pendingTasks.Clear();
+            _currentTask = null;
+            _returningHomeAtEnd = false;
+            Status = AutomationRunStatus.Idle;
+            StatusMessage = effectiveReason;
+        }
+
+        return true;
+    }
+
+    private static void ValidateOptions(RunOptions options)
+    {
         ArgumentNullException.ThrowIfNull(options);
         if (options.ActionCooldownSeconds < 0f)
         {
@@ -111,29 +252,20 @@ public sealed class DailyRoutineCoordinator
         {
             throw new ArgumentOutOfRangeException(nameof(options), "MaxConsecutiveSameAction must be positive.");
         }
-
-        if (Status == AutomationRunStatus.Running)
-        {
-            return false;
-        }
-
-        _options = options;
-        ResetRuntimeState();
-        _currentFlow = flow;
-        EnqueueFlowTasks(flow, options);
-
-        if (_pendingTasks.Count == 0)
-        {
-            Status = AutomationRunStatus.Completed;
-            StatusMessage = "未勾选任何任务";
-            return true;
-        }
-
-        _currentTask = _pendingTasks.Dequeue();
-        Status = AutomationRunStatus.Running;
-        StatusMessage = $"开始执行({FormatFlowName(flow)}): {FormatTaskName(_currentTask.Value)}";
-        return true;
     }
+
+    private static bool IsTaskEnabled(TaskKind task, RunOptions options) => task switch
+    {
+        TaskKind.IdleRewards => options.RunIdleRewards,
+        TaskKind.HomeGifts => options.RunHomeGifts,
+        TaskKind.FreeGems => options.RunFreeGems,
+        TaskKind.UnionRequest => options.RunUnionRequest,
+        TaskKind.Disaster => options.RunDisaster,
+        TaskKind.EncounterQuest => options.RunEncounterQuest,
+        TaskKind.Mission => options.RunMission,
+        TaskKind.PresentBox => options.RunPresentBox,
+        _ => false
+    };
 
     private void EnqueueFlowTasks(TaskFlowKind flow, RunOptions options)
     {
@@ -188,11 +320,14 @@ public sealed class DailyRoutineCoordinator
 
     public void Stop(string? reason = null)
     {
+        string effectiveReason = string.IsNullOrWhiteSpace(reason) ? "已手动停止" : reason;
+        SaveDailyCheckpointIfApplicable(AutomationRunStatus.Stopped, effectiveReason);
+
         _pendingTasks.Clear();
         _currentTask = null;
         _returningHomeAtEnd = false;
         Status = AutomationRunStatus.Stopped;
-        StatusMessage = string.IsNullOrWhiteSpace(reason) ? "已手动停止" : reason;
+        StatusMessage = effectiveReason;
     }
 
     public void HaltExternal(string reason)
@@ -446,6 +581,12 @@ public sealed class DailyRoutineCoordinator
 
         if (state.Scene == GameSceneKind.Home)
         {
+            _returningHomeAtEnd = false;
+            if (_currentFlow == TaskFlowKind.DailyRoutine)
+            {
+                ClearDailyCheckpoint();
+            }
+
             Status = AutomationRunStatus.Completed;
             StatusMessage = $"{GetFlowDonePrefix()}已完成";
             return AutomationAction.Wait(StatusMessage);
@@ -560,7 +701,7 @@ public sealed class DailyRoutineCoordinator
                     : $"主页礼物: 领取访客 {candidate.VisitorId} 礼物");
         }
 
-        CompleteCurrentTask($"主页小人礼物: 已清理完毕(共触发 {_triggeredHomeGifts.Count} 次)", state);
+        CompleteCurrentTask($"主页小人礼物: 已清理完毕(共触发 {_homeGiftPriorTriggeredCount + _triggeredHomeGifts.Count} 次)", state);
         return DispatchCurrentPhase(state);
     }
 
@@ -1578,6 +1719,7 @@ public sealed class DailyRoutineCoordinator
         }
 
         _summaryNotes.Add(note);
+        _homeGiftPriorTriggeredCount = 0;
         _disassemblyCycleActive = false;
         _disassemblyRetryCount = 0;
         _stuckTimer = 0f;
@@ -1655,8 +1797,57 @@ public sealed class DailyRoutineCoordinator
 
     private void Halt(string reason)
     {
+        SaveDailyCheckpointIfApplicable(AutomationRunStatus.Halted, reason);
         Status = AutomationRunStatus.Halted;
         StatusMessage = reason;
+    }
+
+    private void SaveDailyCheckpointIfApplicable(AutomationRunStatus interruptedStatus, string reason)
+    {
+        if (Status != AutomationRunStatus.Running ||
+            _currentFlow != TaskFlowKind.DailyRoutine ||
+            (!_currentTask.HasValue && _pendingTasks.Count == 0 && !_returningHomeAtEnd))
+        {
+            return;
+        }
+
+        _dailyCheckpoint = CaptureDailyCheckpoint(interruptedStatus, reason);
+        _checkpointHomeGiftTriggeredCount = _homeGiftPriorTriggeredCount + _triggeredHomeGifts.Count;
+        _checkpointFreeGemClaimedCount = _freeGemClaimedCount;
+        _checkpointEncounterCompletedCount = _encounterCompletedCount;
+    }
+
+    private DailyRoutineCheckpoint CaptureDailyCheckpoint(AutomationRunStatus interruptedStatus, string reason)
+    {
+        var remaining = new List<TaskKind>(_pendingTasks.Count + (_currentTask.HasValue ? 1 : 0));
+        if (_currentTask.HasValue)
+        {
+            remaining.Add(_currentTask.Value);
+        }
+
+        foreach (TaskKind task in _pendingTasks)
+        {
+            remaining.Add(task);
+        }
+
+        return new DailyRoutineCheckpoint(
+            Flow: TaskFlowKind.DailyRoutine,
+            CurrentTask: _currentTask,
+            ReturningHomeAtEnd: _returningHomeAtEnd,
+            RemainingTasks: remaining,
+            CompletedTasks: new List<TaskKind>(_completedTasks),
+            SummaryNotes: new List<string>(_summaryNotes),
+            InterruptedStatus: interruptedStatus,
+            Reason: reason,
+            InterruptedAtUtc: _utcNow());
+    }
+
+    private void ClearDailyCheckpoint()
+    {
+        _dailyCheckpoint = null;
+        _checkpointHomeGiftTriggeredCount = 0;
+        _checkpointFreeGemClaimedCount = 0;
+        _checkpointEncounterCompletedCount = 0;
     }
 
     private void ResetRuntimeState()
@@ -1685,6 +1876,7 @@ public sealed class DailyRoutineCoordinator
         _sameActionStreak = 0;
 
         _idleRewardsClaimed = false;
+        _homeGiftPriorTriggeredCount = 0;
         _waitingForHomeGiftPopup = false;
         _homeGiftWaitTimer = 0f;
         _freeGemPurchaseSubmitPending = false;

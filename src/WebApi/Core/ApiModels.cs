@@ -120,6 +120,19 @@ public sealed class AutomationTasksConfigDto
     public bool PresentBox { get; set; } = true;
 }
 
+public sealed class AutomationCheckpointDto
+{
+    public string Flow { get; set; } = "DailyRoutine";
+    public string? CurrentTask { get; set; }
+    public bool ReturningHomeAtEnd { get; set; }
+    public List<string> RemainingTasks { get; set; } = new();
+    public List<string> CompletedTasks { get; set; } = new();
+    public List<string> SummaryNotes { get; set; } = new();
+    public string InterruptedStatus { get; set; } = "Halted";
+    public string Reason { get; set; } = string.Empty;
+    public DateTimeOffset InterruptedAtUtc { get; set; }
+}
+
 public sealed class AutomationStatusDto
 {
     public string Status { get; set; } = "Idle";
@@ -128,6 +141,8 @@ public sealed class AutomationStatusDto
     public string? CurrentTask { get; set; }
     public string StatusMessage { get; set; } = string.Empty;
     public long RunSeq { get; set; }
+    public bool HasDailyCheckpoint { get; set; }
+    public AutomationCheckpointDto? DailyCheckpoint { get; set; }
     public bool AutoDismissPopupsEnabled { get; set; }
     public string AutoDismissStatusMessage { get; set; } = "待机";
     public int AutoDismissCount { get; set; }
@@ -160,6 +175,11 @@ public sealed class StopAutomationFlowRequest
     public string? Reason { get; set; }
 }
 
+public sealed class DiscardAutomationCheckpointRequest
+{
+    public string? Reason { get; set; }
+}
+
 public enum AutomationStartResultKind
 {
     Started,
@@ -169,6 +189,30 @@ public enum AutomationStartResultKind
 
 public sealed record AutomationStartOutcome(
     AutomationStartResultKind Result,
+    AutomationStatusDto Status);
+
+public enum AutomationResumeResultKind
+{
+    Resumed,
+    AlreadyRunning,
+    NoCheckpoint,
+    NotReady
+}
+
+public sealed record AutomationResumeOutcome(
+    AutomationResumeResultKind Result,
+    AutomationStatusDto Status);
+
+public enum AutomationDiscardResultKind
+{
+    Discarded,
+    NoCheckpoint,
+    AlreadyRunning,
+    NotReady
+}
+
+public sealed record AutomationDiscardOutcome(
+    AutomationDiscardResultKind Result,
     AutomationStatusDto Status);
 
 public sealed class PluginStatusResponse
@@ -497,6 +541,8 @@ public interface IApiBackend
     AutomationStatusDto UpdateAutomationSettings(UpdateAutomationSettingsRequest request);
     AutomationStartOutcome StartAutomationFlow(TaskFlowKind flow);
     AutomationStatusDto StopAutomationFlow(string? reason);
+    AutomationResumeOutcome ResumeAutomationFlow();
+    AutomationDiscardOutcome DiscardAutomationCheckpoint(string? reason);
 
     PluginLogQueryResult GetPluginLogs(
         IReadOnlyCollection<PluginLogLevel>? levels,

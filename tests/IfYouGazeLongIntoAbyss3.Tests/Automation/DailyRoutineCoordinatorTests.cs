@@ -2196,4 +2196,349 @@ public class DailyRoutineCoordinatorTests
             TopPopup: TopPopupKind.SkipReward), 0.2f).Kind);
         Assert.Equal(AutomationRunStatus.Running, disCoord.Status);
     }
+
+    [Fact]
+    public void DailyCheckpoint_OnHalt_CapturesSnapshot_ResumesRemaining_AndClearsOnComplete()
+    {
+        var t0 = new DateTimeOffset(2026, 12, 27, 9, 0, 0, TimeSpan.Zero);
+        var coordinator = new DailyRoutineCoordinator(() => t0);
+        var options = SingleTask(home: true, idle: true, union: true, cooldown: 0.1f);
+        Assert.True(StartDaily(coordinator, options));
+
+        // On Home with empty idle box and no gifts -> HomeGifts + IdleRewards complete, transitions to UnionRequest
+        var homeState = new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            IdleRewardsBox: IdleRewardsBoxState.Empty);
+        Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, coordinator.Tick(homeState, 0.2f).Kind);
+        Assert.Equal(TaskKind.UnionRequest, coordinator.CurrentTask);
+
+        // External halt mid-UnionRequest
+        coordinator.HaltExternal("网络重试超限");
+
+        Assert.Equal(AutomationRunStatus.Halted, coordinator.Status);
+        Assert.True(coordinator.HasDailyCheckpoint);
+        Assert.True(coordinator.CanResumeDailyRoutine);
+        Assert.True(coordinator.CanDiscardDailyCheckpoint);
+        DailyRoutineCheckpoint cp = coordinator.DailyCheckpoint!;
+        Assert.Equal(TaskFlowKind.DailyRoutine, cp.Flow);
+        Assert.Equal(TaskKind.UnionRequest, cp.CurrentTask);
+        Assert.False(cp.ReturningHomeAtEnd);
+        Assert.Equal(new[] { TaskKind.UnionRequest }, cp.RemainingTasks);
+        Assert.Equal(new[] { TaskKind.HomeGifts, TaskKind.IdleRewards }, cp.CompletedTasks);
+        Assert.Equal(2, cp.SummaryNotes.Count);
+        Assert.Equal(AutomationRunStatus.Halted, cp.InterruptedStatus);
+        Assert.Equal("网络重试超限", cp.Reason);
+        Assert.Equal(t0, cp.InterruptedAtUtc);
+
+        // Resume skips already-completed tasks and completes UnionRequest -> Home -> clears checkpoint
+        Assert.True(coordinator.TryResumeDailyRoutine(options));
+        Assert.Equal(AutomationRunStatus.Running, coordinator.Status);
+        Assert.Equal(TaskKind.UnionRequest, coordinator.CurrentTask);
+        Assert.False(coordinator.HasDailyCheckpoint);
+        Assert.Equal(new[] { TaskKind.HomeGifts, TaskKind.IdleRewards }, coordinator.CompletedTasks);
+
+        Assert.Equal(AutomationActionKind.ClickFooterHome, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true,
+            QuestSelectUnionRemaining: 0), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(homeState, 0.2f).Kind);
+
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.False(coordinator.HasDailyCheckpoint);
+        Assert.Equal(new[] { TaskKind.HomeGifts, TaskKind.IdleRewards, TaskKind.UnionRequest }, coordinator.CompletedTasks);
+        Assert.Equal(3, coordinator.SummaryNotes.Count);
+    }
+
+    [Fact]
+    public void DailyCheckpoint_OnInternalTimeoutAndUnknownPopup_SavesCheckpoint()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        var options = SingleTask(idle: true, disaster: true, cooldown: 0.1f, stepTimeout: 2f);
+        Assert.True(StartDaily(coordinator, options));
+
+        // Unknown popup halt
+        coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            TopPopup: TopPopupKind.Unknown,
+            TopPopupTypeName: "MysteryPopup"), 0.2f);
+        Assert.Equal(AutomationRunStatus.Halted, coordinator.Status);
+        Assert.Equal(TaskKind.IdleRewards, coordinator.DailyCheckpoint!.CurrentTask);
+        Assert.Equal(new[] { TaskKind.IdleRewards, TaskKind.Disaster }, coordinator.DailyCheckpoint.RemainingTasks);
+
+        // Resume and hit timeout
+        Assert.True(coordinator.TryResumeDailyRoutine(options));
+        var stuck = new GameScreenState(Scene: GameSceneKind.Home, RawSceneName: "Home", IsInputBlocked: true);
+        coordinator.Tick(stuck, 2.5f);
+        Assert.Equal(AutomationRunStatus.Halted, coordinator.Status);
+        Assert.Equal(AutomationRunStatus.Halted, coordinator.DailyCheckpoint!.InterruptedStatus);
+        Assert.Contains("超时", coordinator.DailyCheckpoint.Reason);
+    }
+
+    [Fact]
+    public void DailyCheckpoint_OnManualStop_SavesCheckpoint_AndRepeatedStopDoesNotOverwrite()
+    {
+        var t1 = new DateTimeOffset(2026, 12, 27, 9, 5, 0, TimeSpan.Zero);
+        var coordinator = new DailyRoutineCoordinator(() => t1);
+        var options = SingleTask(idle: true, union: true, cooldown: 0.1f);
+        Assert.True(StartDaily(coordinator, options));
+
+        coordinator.Stop("手动暂停");
+        Assert.Equal(AutomationRunStatus.Stopped, coordinator.Status);
+        Assert.Null(coordinator.CurrentTask);
+        Assert.True(coordinator.HasDailyCheckpoint);
+        DailyRoutineCheckpoint first = coordinator.DailyCheckpoint!;
+        Assert.Equal(AutomationRunStatus.Stopped, first.InterruptedStatus);
+        Assert.Equal("手动暂停", first.Reason);
+        Assert.Equal(TaskKind.IdleRewards, first.CurrentTask);
+        Assert.Equal(new[] { TaskKind.IdleRewards, TaskKind.UnionRequest }, first.RemainingTasks);
+
+        // Calling Stop again while already Stopped must NOT overwrite or clear checkpoint
+        coordinator.Stop("第二次停止");
+        Assert.Same(first, coordinator.DailyCheckpoint);
+        Assert.Equal("手动暂停", coordinator.DailyCheckpoint!.Reason);
+
+        // Resume continues from IdleRewards
+        Assert.True(coordinator.TryResumeDailyRoutine(options));
+        Assert.Equal(TaskKind.IdleRewards, coordinator.CurrentTask);
+        Assert.False(coordinator.HasDailyCheckpoint);
+    }
+
+    [Fact]
+    public void DailyCheckpoint_MultipleInterruptionsAccumulateAndResetDisassemblyRetryCount()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        var options = SingleTask(encounterQuest: true, disaster: true, cooldown: 0.1f);
+        Assert.True(StartDaily(coordinator, options));
+
+        var detailNoSkip = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.ExplorationQuestDetail,
+            TopPopupSkipButtonReady: false,
+            TopPopupHasConfirmButton: true);
+        var disConfirm = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.EquipmentDisassemblyConfirm,
+            TopPopupHasConfirmButton: true,
+            TopPopupHasCancelButton: true);
+
+        // Trigger disassembly-twice halt
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(detailNoSkip, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupCancel, coordinator.Tick(disConfirm, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(detailNoSkip, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(disConfirm, 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Halted, coordinator.Status);
+        Assert.True(coordinator.HasDailyCheckpoint);
+
+        // Resuming resets _disassemblyRetryCount so a single disassembly popup cancels cleanly again
+        Assert.True(coordinator.TryResumeDailyRoutine(options));
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(detailNoSkip, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupCancel, coordinator.Tick(disConfirm, 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Running, coordinator.Status);
+
+        // Stop manually and resume a second time into Disaster
+        coordinator.Stop("临时停止");
+        Assert.True(coordinator.HasDailyCheckpoint);
+        Assert.Equal(new[] { TaskKind.EncounterQuest, TaskKind.Disaster }, coordinator.DailyCheckpoint!.RemainingTasks);
+        Assert.True(coordinator.TryResumeDailyRoutine(options));
+        Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            HasGlobalFooter: true,
+            EncounterQuestList: new EncounterQuestListState(true, 0, 3, Array.Empty<EncounterQuestItemState>())), 0.2f).Kind);
+        Assert.Contains(TaskKind.EncounterQuest, coordinator.CompletedTasks);
+        Assert.Equal(TaskKind.Disaster, coordinator.CurrentTask);
+    }
+
+    [Fact]
+    public void DailyCheckpoint_DuringReturningHomeAtEnd_SavesAndResumesReturnHome()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        var options = SingleTask(union: true, cooldown: 0.1f);
+        Assert.True(StartDaily(coordinator, options));
+
+        // QuestSelect with 0 remaining completes UnionRequest and enters _returningHomeAtEnd
+        var goHome = coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true,
+            QuestSelectUnionRemaining: 0), 0.2f);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, goHome.Kind);
+        Assert.Null(coordinator.CurrentTask);
+
+        // Halt during return-home phase
+        coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true,
+            TopPopup: TopPopupKind.Unknown,
+            TopPopupTypeName: "ReturnHomePopup"), 0.2f);
+        Assert.Equal(AutomationRunStatus.Halted, coordinator.Status);
+        DailyRoutineCheckpoint cp = coordinator.DailyCheckpoint!;
+        Assert.True(cp.HasRemainingWork);
+        Assert.True(cp.ReturningHomeAtEnd);
+        Assert.Null(cp.CurrentTask);
+        Assert.Empty(cp.RemainingTasks);
+        Assert.Equal(new[] { TaskKind.UnionRequest }, cp.CompletedTasks);
+
+        // Resume finishes returning Home and clears checkpoint
+        Assert.True(coordinator.TryResumeDailyRoutine(options));
+        Assert.Equal(AutomationActionKind.ClickFooterHome, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.QuestSelect,
+            RawSceneName: "QuestSelect",
+            HasGlobalFooter: true), 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true), 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.False(coordinator.HasDailyCheckpoint);
+    }
+
+    [Fact]
+    public void DailyCheckpoint_ResumeSkipsUncheckedTasks_AndCompletesIfAllRemainingUnchecked()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        Assert.True(StartDaily(coordinator, SingleTask(idle: true, union: true, disaster: true, cooldown: 0.1f)));
+        coordinator.Stop("中断");
+
+        // Uncheck IdleRewards and Disaster on resume -> skips both with notes, runs UnionRequest
+        Assert.True(coordinator.TryResumeDailyRoutine(SingleTask(idle: false, union: true, disaster: false, cooldown: 0.1f)));
+        Assert.Equal(TaskKind.UnionRequest, coordinator.CurrentTask);
+        Assert.Contains(coordinator.SummaryNotes, n => n.Contains("挂机收益") && n.Contains("已跳过"));
+        Assert.Contains(coordinator.SummaryNotes, n => n.Contains("灾厄") && n.Contains("已跳过"));
+
+        coordinator.Stop("再次中断");
+        Assert.True(coordinator.TryResumeDailyRoutine(SingleTask(idle: false, union: false, disaster: false, cooldown: 0.1f)));
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.Equal("断点剩余任务均未勾选", coordinator.StatusMessage);
+        Assert.False(coordinator.HasDailyCheckpoint);
+    }
+
+    [Fact]
+    public void DailyCheckpoint_DiscardAndFreshDailyStartBehavior()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        var options = SingleTask(idle: true, union: true, cooldown: 0.1f);
+        Assert.False(coordinator.DiscardDailyCheckpoint());
+
+        Assert.True(StartDaily(coordinator, options));
+        Assert.False(coordinator.DiscardDailyCheckpoint()); // cannot discard while running
+
+        coordinator.Stop("停下");
+        Assert.True(coordinator.HasDailyCheckpoint);
+        Assert.True(coordinator.DiscardDailyCheckpoint("放弃了"));
+        Assert.False(coordinator.HasDailyCheckpoint);
+        Assert.Equal(AutomationRunStatus.Idle, coordinator.Status);
+        Assert.Equal("放弃了", coordinator.StatusMessage);
+        Assert.False(coordinator.TryResumeDailyRoutine(options));
+
+        // Fresh DailyRoutine start supersedes old checkpoint
+        Assert.True(StartDaily(coordinator, SingleTask(home: true, idle: true, union: true, cooldown: 0.1f)));
+        Assert.Equal(AutomationActionKind.ClickFooterQuestSelect, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            IdleRewardsBox: IdleRewardsBoxState.Empty), 0.2f).Kind);
+        coordinator.Stop("停在势力塔");
+        Assert.Equal(TaskKind.UnionRequest, coordinator.DailyCheckpoint!.CurrentTask);
+
+        Assert.True(StartDaily(coordinator, SingleTask(idle: true, cooldown: 0.1f)));
+        Assert.False(coordinator.HasDailyCheckpoint);
+        Assert.Equal(TaskKind.IdleRewards, coordinator.CurrentTask);
+        Assert.Empty(coordinator.CompletedTasks);
+    }
+
+    [Fact]
+    public void DailyCheckpoint_IsolatedFromRewardClaimFlow()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        var dailyOpts = SingleTask(idle: true, union: true, cooldown: 0.1f);
+        var rewardOpts = SingleTask(mission: true, presentBox: true, cooldown: 0.1f);
+
+        // RewardClaim itself never creates a checkpoint on halt or stop
+        Assert.True(StartRewards(coordinator, rewardOpts));
+        coordinator.Stop("停领奖");
+        Assert.False(coordinator.HasDailyCheckpoint);
+
+        // DailyRoutine halt creates checkpoint
+        Assert.True(StartDaily(coordinator, dailyOpts));
+        coordinator.HaltExternal("日常异常");
+        DailyRoutineCheckpoint saved = coordinator.DailyCheckpoint!;
+        Assert.Equal(TaskKind.IdleRewards, saved.CurrentTask);
+
+        // Run & halt RewardClaim -> DailyCheckpoint untouched
+        Assert.True(StartRewards(coordinator, rewardOpts));
+        coordinator.HaltExternal("领奖异常");
+        Assert.Same(saved, coordinator.DailyCheckpoint);
+
+        // Run & stop RewardClaim -> DailyCheckpoint untouched
+        Assert.True(StartRewards(coordinator, rewardOpts));
+        coordinator.Stop("停领奖2");
+        Assert.Same(saved, coordinator.DailyCheckpoint);
+
+        // Run & complete RewardClaim -> DailyCheckpoint untouched
+        Assert.True(StartRewards(coordinator, SingleTask(mission: true, cooldown: 0.1f)));
+        Assert.Equal(AutomationActionKind.None, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            HomeHasClearMission: false), 0.2f).Kind);
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.Same(saved, coordinator.DailyCheckpoint);
+
+        // Discarding daily checkpoint after RewardClaim completed preserves RewardClaim's Completed status
+        Assert.True(coordinator.DiscardDailyCheckpoint("清理日常断点"));
+        Assert.False(coordinator.HasDailyCheckpoint);
+        Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
+        Assert.Equal(TaskFlowKind.RewardClaim, coordinator.LastFlow);
+    }
+
+    [Fact]
+    public void DailyCheckpoint_PreservesEncounterCompletedCountAcrossResume()
+    {
+        var coordinator = new DailyRoutineCoordinator();
+        var options = SingleTask(encounterQuest: true, cooldown: 0.1f);
+        Assert.True(StartDaily(coordinator, options));
+
+        var detail = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.ExplorationQuestDetail,
+            TopPopupSkipButtonReady: true);
+        var skipConfirm = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.SimpleSkipConfirm);
+        var skipReward = new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            TopPopup: TopPopupKind.SkipReward);
+
+        // Complete 1 encounter
+        Assert.Equal(AutomationActionKind.ClickTopPopupSkip, coordinator.Tick(detail, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(skipConfirm, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(skipReward, 0.2f).Kind);
+
+        // Interrupt and resume
+        coordinator.Stop("中途停止");
+        Assert.True(coordinator.TryResumeDailyRoutine(options));
+
+        // Complete 1 more encounter, then exhaust
+        Assert.Equal(AutomationActionKind.ClickTopPopupSkip, coordinator.Tick(detail, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupConfirm, coordinator.Tick(skipConfirm, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(skipReward, 0.2f).Kind);
+        Assert.Equal(AutomationActionKind.ClickFooterHome, coordinator.Tick(new GameScreenState(
+            Scene: GameSceneKind.IdleExplorationEncounterList,
+            RawSceneName: "IdleExploration",
+            HasGlobalFooter: true,
+            EncounterQuestList: new EncounterQuestListState(true, 0, 3, Array.Empty<EncounterQuestItemState>())), 0.2f).Kind);
+
+        Assert.Contains(coordinator.SummaryNotes, n => n.Contains("已完成2次"));
+    }
 }

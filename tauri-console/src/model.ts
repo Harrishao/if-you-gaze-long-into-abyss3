@@ -365,6 +365,17 @@ export interface TaskOption {
   key: string;
   label: string;
 }
+export interface AutomationCheckpoint {
+  flow: string;
+  currentTask: string | null;
+  returningHomeAtEnd: boolean;
+  remainingTasks: string[];
+  completedTasks: string[];
+  summaryNotes: string[];
+  interruptedStatus: string;
+  reason: string;
+  interruptedAtUtc: string;
+}
 export interface Automation {
   status: string;
   statusMessage: string;
@@ -372,6 +383,8 @@ export interface Automation {
   lastFlow: string | null;
   currentTask: string | null;
   runSeq: Id;
+  hasDailyCheckpoint?: boolean;
+  dailyCheckpoint?: AutomationCheckpoint | null;
   autoDismissPopupsEnabled: boolean;
   autoDismissStatusMessage: string;
   autoDismissCount: number;
@@ -380,7 +393,12 @@ export interface Automation {
   summaryNotes: string[];
   recentActivities: { id: Id; timestampUtc: string; kind: string; message: string }[];
 }
-export type AutomationCommand = "stop" | { flow: Flow } | { settings: Record<string, boolean> };
+export type AutomationCommand =
+  | "stop"
+  | "resume"
+  | "discard"
+  | { flow: Flow }
+  | { settings: Record<string, boolean> };
 export type LogLevel = "info" | "warn" | "error";
 export interface LogPage {
   totalBuffered: number;

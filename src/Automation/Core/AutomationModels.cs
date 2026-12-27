@@ -341,3 +341,18 @@ public sealed record AutomationAction(
     public static AutomationAction Wait(string reason) =>
         new(AutomationActionKind.None, Description: reason);
 }
+
+public sealed record DailyRoutineCheckpoint(
+    TaskFlowKind Flow,
+    TaskKind? CurrentTask,
+    bool ReturningHomeAtEnd,
+    IReadOnlyList<TaskKind> RemainingTasks,
+    IReadOnlyList<TaskKind> CompletedTasks,
+    IReadOnlyList<string> SummaryNotes,
+    AutomationRunStatus InterruptedStatus,
+    string Reason,
+    DateTimeOffset InterruptedAtUtc)
+{
+    public bool HasRemainingWork =>
+        CurrentTask.HasValue || RemainingTasks.Count > 0 || ReturningHomeAtEnd;
+}

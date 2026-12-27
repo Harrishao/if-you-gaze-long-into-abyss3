@@ -13,6 +13,8 @@ it("sends only changed tasks, separates the two flows and preserves log cursors"
   await client.automation({ flow: "dailyRoutine" });
   await client.automation({ flow: "rewardClaim" });
   await client.automation("stop");
+  await client.automation("resume");
+  await client.automation("discard");
   await client.logs("warn", "邮件 & +", 9223372036854775807n);
   await client.clearLogs();
   await client.captures(500);
@@ -21,6 +23,8 @@ it("sends only changed tasks, separates the two flows and preserves log cursors"
     ["automation/start", "POST", '{"flow":"dailyRoutine"}'],
     ["automation/start", "POST", '{"flow":"rewardClaim"}'],
     ["automation/stop", "POST", undefined],
+    ["automation/resume", "POST", undefined],
+    ["automation/discard", "POST", undefined],
     ["logs?limit=1000&level=warn&search=%E9%82%AE%E4%BB%B6+%26+%2B&afterId=9223372036854775807", "GET", undefined],
     ["logs/clear", "POST", undefined],
     ["loot/recent?limit=500", "GET", undefined],

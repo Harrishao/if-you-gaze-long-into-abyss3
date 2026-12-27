@@ -35,6 +35,17 @@ public sealed class GlobalPopupGuardController
         StatusMessage = "待机";
     }
 
+    public void ResetPauseLatch()
+    {
+        _lastHardPauseKey = null;
+        _lastPopupKey = null;
+        _samePopupStreak = 0;
+        _errorRetryKey = null;
+        _errorRetryStreak = 0;
+        _cooldownRemaining = 0f;
+        IsBackingOff = false;
+    }
+
     public GlobalPopupDecision Tick(
         GlobalPopupSnapshot snapshot,
         GlobalPopupGuardContext context,

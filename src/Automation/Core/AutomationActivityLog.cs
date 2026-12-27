@@ -194,6 +194,53 @@ public sealed class AutomationStatusTracker
         _lastTask = coordinator.CurrentTask;
     }
 
+    public void OnFlowResumed(DailyRoutineCoordinator coordinator, int previousSummaryNoteCount)
+    {
+        ArgumentNullException.ThrowIfNull(coordinator);
+
+        _lastSummaryNoteCount = Math.Clamp(previousSummaryNoteCount, 0, coordinator.SummaryNotes.Count);
+        SyncSummaryNotes(coordinator);
+
+        string kind = coordinator.Status == AutomationRunStatus.Running ? "flow_resumed" : "flow_done";
+        AutomationActivityEntry? emitted = Log.Append(
+            kind,
+            coordinator.StatusMessage,
+            coordinator.LastFlow,
+            coordinator.CurrentTask,
+            deduplicateConsecutive: false);
+
+        if (emitted != null)
+        {
+            _lastEmittedText = emitted.Message;
+        }
+
+        _lastStatus = coordinator.Status;
+        _lastMessage = (coordinator.StatusMessage ?? string.Empty).Trim();
+        _lastTask = coordinator.CurrentTask;
+    }
+
+    public void RecordCheckpointDiscarded(DailyRoutineCoordinator coordinator, string? message)
+    {
+        ArgumentNullException.ThrowIfNull(coordinator);
+
+        string effectiveMessage = string.IsNullOrWhiteSpace(message) ? "已放弃日常断点" : message.Trim();
+        AutomationActivityEntry? emitted = Log.Append(
+            "checkpoint_discarded",
+            effectiveMessage,
+            TaskFlowKind.DailyRoutine,
+            task: null,
+            deduplicateConsecutive: false);
+
+        if (emitted != null)
+        {
+            _lastEmittedText = emitted.Message;
+        }
+
+        _lastStatus = coordinator.Status;
+        _lastMessage = (coordinator.StatusMessage ?? string.Empty).Trim();
+        _lastTask = coordinator.CurrentTask;
+    }
+
     public void Observe(DailyRoutineCoordinator coordinator)
     {
         ArgumentNullException.ThrowIfNull(coordinator);

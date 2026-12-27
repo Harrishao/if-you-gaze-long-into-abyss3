@@ -344,14 +344,16 @@
     - `lastFlow` (`string | null`, 最近一次启动的流程名)
     - `currentTask` (`string | null`, 当前任务名)
     - `statusMessage` (`string`)
-    - `runSeq` (`long`, 每次接受启动请求后单调递增)
+    - `runSeq` (`long`, 每次接受启动或从断点恢复请求后单调递增)
+    - `hasDailyCheckpoint` (`bool`, 是否存在可继续/放弃的内存日常断点；仅 `dailyRoutine` 生成，不受 `rewardClaim` 影响)
+    - `dailyCheckpoint` (`AutomationCheckpointDto | null`, 含 `{ flow, currentTask, returningHomeAtEnd, remainingTasks, completedTasks, summaryNotes, interruptedStatus, reason, interruptedAtUtc }`)
     - `autoDismissPopupsEnabled` (`bool`, 常驻自动关弹窗开关)
     - `autoDismissStatusMessage` (`string`)
     - `autoDismissCount` (`int`)
     - `tasks` (`{ homeGifts, idleRewards, freeGems, unionRequest, encounterQuest, disaster, mission, presentBox }`)
     - `completedTasks` (`string[]`)
     - `summaryNotes` (`string[]`)
-    - `recentActivities` (`AutomationActivityEntry[]`, 最近 50 条动态消息，按时间正序 `oldest -> newest`；每项含 `{ id, timestampUtc, kind, flow, task, message }`，`kind` 取值：`flow_start` / `status` / `note` / `flow_done` / `flow_halted` / `flow_stopped` / `popup_dismiss`)
+    - `recentActivities` (`AutomationActivityEntry[]`, 最近 50 条动态消息，按时间正序 `oldest -> newest`；每项含 `{ id, timestampUtc, kind, flow, task, message }`，`kind` 取值：`flow_start` / `flow_resumed` / `checkpoint_discarded` / `status` / `note` / `flow_done` / `flow_halted` / `flow_stopped` / `popup_dismiss`)
 - `PUT /api/v1/automation/settings`
   - 仅支持 `PUT`（其他方法返回 `405`）。
   - 请求体（JSON 对象，字段均可选；空体视为空补丁；省略或传 `null` 保留原值；非布尔或非对象返回 `400`）：
@@ -373,13 +375,30 @@
   - 仅支持 `POST`（其他方法返回 `405`）。
   - 请求体：`{ "flow": "dailyRoutine" | "rewardClaim" }`（大小写不敏感，拒绝数字串及非法值并返回 `400`）。
   - 响应：
-    - `200` 成功启动（或未勾选任何任务时立即完成），返回 `AutomationStatusDto`（`runSeq` 已递增）；
+    - `200` 成功启动（或未勾选任何任务时立即完成），返回 `AutomationStatusDto`（`runSeq` 已递增）；重新启动 `dailyRoutine` 会清空旧的日常断点，启动 `rewardClaim` 不会影响日常断点；
     - `409 Conflict` 当前已有其他任务流运行中；
     - `503 Service Unavailable` 插件运行时尚未就绪。
 - `POST /api/v1/automation/stop`
   - 仅支持 `POST`（其他方法返回 `405`）。
   - 请求体（可选）：`{ "reason"?: string }`；省略或空白时默认 `"通过 API 手动停止"`。
-  - 若当前处于运行中则安全停止；否则幂等返回当前 `AutomationStatusDto`。
+  - 若当前处于运行中则安全停止（若运行的是 `dailyRoutine` 且仍有未完成任务，保留内存断点）；否则幂等返回当前 `AutomationStatusDto`。
+- `POST /api/v1/automation/resume`
+  - 仅支持 `POST`（其他方法返回 `405`）。
+  - 请求体可选；若提供须为合法 JSON 对象（否则返回 `400`）。
+  - 从当前内存日常断点继续执行剩余任务（尊重当前勾选状态，已取消勾选的剩余任务会记录跳过摘要）。
+  - 响应：
+    - `200` 成功恢复（或剩余任务均已取消勾选而直接完成），返回 `AutomationStatusDto`（`runSeq` 已递增）；
+    - `404 Not Found` 当前没有可继续的日常断点；
+    - `409 Conflict` 当前已有其他任务流运行中；
+    - `503 Service Unavailable` 插件运行时尚未就绪。
+- `POST /api/v1/automation/discard`
+  - 仅支持 `POST`（其他方法返回 `405`）。
+  - 请求体（可选）：`{ "reason"?: string }`；省略或空白时默认 `"通过 API 放弃日常断点"`。
+  - 清除当前内存日常断点；若无断点则幂等返回 `200 OK`。
+  - 响应：
+    - `200` 已放弃（或本无断点），返回 `AutomationStatusDto`；
+    - `409 Conflict` 当前有任务流运行中；
+    - `503 Service Unavailable` 插件运行时尚未就绪。
 
 ### 4.9 插件运行日志（Logs）
 

@@ -480,6 +480,12 @@ public sealed class PluginApiBackend : IApiBackend
     public AutomationStatusDto StopAutomationFlow(string? reason) =>
         Behaviour.StopAutomationFlowFromApi(reason);
 
+    public AutomationResumeOutcome ResumeAutomationFlow() =>
+        Behaviour.ResumeDailyRoutineFromApi();
+
+    public AutomationDiscardOutcome DiscardAutomationCheckpoint(string? reason) =>
+        Behaviour.DiscardDailyCheckpointFromApi(reason);
+
     public PluginLogQueryResult GetPluginLogs(
         IReadOnlyCollection<PluginLogLevel>? levels,
         long? afterId,

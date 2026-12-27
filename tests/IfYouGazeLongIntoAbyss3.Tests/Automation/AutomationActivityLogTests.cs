@@ -171,4 +171,63 @@ public class AutomationActivityLogTests
         Assert.Equal("flow_done", entries[^1].Kind);
         Assert.Equal("奖励领取已完成", entries[^1].Message);
     }
+
+    [Fact]
+    public void Tracker_OnFlowResumed_EmitsOnlyNewSkipNotes_AndDiscardPreventsDuplicateStatus()
+    {
+        var log = new AutomationActivityLog();
+        var tracker = new AutomationStatusTracker(log);
+        var coordinator = new DailyRoutineCoordinator();
+
+        Assert.True(coordinator.TryStart(TaskFlowKind.DailyRoutine, new RunOptions(
+            RunHomeGifts: true,
+            RunIdleRewards: true,
+            RunFreeGems: true,
+            RunUnionRequest: false,
+            RunDisaster: false,
+            RunEncounterQuest: false,
+            ActionCooldownSeconds: 0.1f)));
+        tracker.OnFlowStarted(coordinator);
+
+        // Complete HomeGifts on Home, then halt on IdleRewards
+        var home = new GameScreenState(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            HasGlobalFooter: true,
+            IdleRewardsBox: IdleRewardsBoxState.Claimable);
+        coordinator.Tick(home, 0.2f);
+        tracker.Observe(coordinator);
+        coordinator.HaltExternal("测试中断");
+        tracker.Observe(coordinator);
+
+        int prevNotes = coordinator.DailyCheckpoint!.SummaryNotes.Count;
+        Assert.Equal(1, prevNotes);
+
+        // Resume with IdleRewards unchecked -> adds 1 skip note, does NOT duplicate HomeGifts note
+        Assert.True(coordinator.TryResumeDailyRoutine(new RunOptions(
+            RunHomeGifts: true,
+            RunIdleRewards: false,
+            RunFreeGems: true,
+            RunUnionRequest: false,
+            RunDisaster: false,
+            RunEncounterQuest: false,
+            ActionCooldownSeconds: 0.1f)));
+        tracker.OnFlowResumed(coordinator, prevNotes);
+
+        List<AutomationActivityEntry> afterResume = log.GetRecent(50);
+        Assert.Single(afterResume, e => e.Kind == "note" && e.Message.Contains("主页小人礼物"));
+        Assert.Single(afterResume, e => e.Kind == "note" && e.Message.Contains("挂机收益") && e.Message.Contains("已跳过"));
+        Assert.Equal("flow_resumed", afterResume[^1].Kind);
+
+        // Stop and discard -> Observe afterwards must not duplicate discard status
+        coordinator.Stop("再次停止");
+        tracker.Observe(coordinator);
+        Assert.True(coordinator.DiscardDailyCheckpoint("放弃日常"));
+        tracker.RecordCheckpointDiscarded(coordinator, "放弃日常");
+        int countAfterDiscard = log.Count;
+        tracker.Observe(coordinator);
+        Assert.Equal(countAfterDiscard, log.Count);
+        Assert.Equal("checkpoint_discarded", log.GetRecent(1)[0].Kind);
+        Assert.Equal("放弃日常", log.GetRecent(1)[0].Message);
+    }
 }

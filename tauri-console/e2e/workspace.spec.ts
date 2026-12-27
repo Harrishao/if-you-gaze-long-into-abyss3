@@ -18,10 +18,25 @@ async function connect(page: Page, width = 630) {
   const automation = {
     status: "Idle",
     currentFlow: "",
+    lastFlow: "",
+    currentTask: "",
     runSeq: 0,
+    hasDailyCheckpoint: false,
+    dailyCheckpoint: null as null | {
+      flow: string;
+      currentTask: string | null;
+      returningHomeAtEnd: boolean;
+      remainingTasks: string[];
+      completedTasks: string[];
+      summaryNotes: string[];
+      interruptedStatus: string;
+      reason: string;
+      interruptedAtUtc: string;
+    },
     tasks: Object.fromEntries([...dailyTasks, ...rewardTasks].map((t) => [t.key, true])),
+    completedTasks: [] as string[],
     autoDismissPopupsEnabled: false,
-    recentActivities: [] as { id: number; message: string }[],
+    recentActivities: [] as { id: number; message: string; kind?: string; timestampUtc?: string }[],
   };
   const status = {
     abyssSl: { enabled: false, state: "Idle", defeatProtectionEnabled: true },
@@ -143,10 +158,25 @@ async function connect(page: Page, width = 630) {
       case "automation/start":
         automation.status = "Running";
         automation.currentFlow = body.flow === "dailyRoutine" ? "DailyRoutine" : "RewardClaim";
+        automation.lastFlow = automation.currentFlow;
         automation.recentActivities.push({ id: ++automation.runSeq, message: "执行 " + body.flow });
         return reply(automation);
       case "automation/stop":
         automation.status = "Stopped";
+        automation.currentFlow = "";
+        return reply(automation);
+      case "automation/resume":
+        automation.hasDailyCheckpoint = false;
+        automation.dailyCheckpoint = null;
+        automation.status = "Running";
+        automation.currentFlow = "DailyRoutine";
+        automation.lastFlow = "DailyRoutine";
+        automation.recentActivities.push({ id: ++automation.runSeq, kind: "flow_resumed", message: "从断点继续执行" });
+        return reply(automation);
+      case "automation/discard":
+        automation.hasDailyCheckpoint = false;
+        automation.dailyCheckpoint = null;
+        automation.status = "Idle";
         automation.currentFlow = "";
         return reply(automation);
       case "logs/clear":
@@ -475,4 +505,69 @@ test("log cursor, level and search remain separate from captures and local SL co
     "general-sl/rules/g1/copy",
     "general-sl/rules/g1",
   ]);
+});
+
+test("daily routine checkpoint renders resume and discard in home and Alicia and posts endpoints", async ({
+  page,
+}) => {
+  const { writes, automation } = await connect(page, 580);
+  await page.setViewportSize({ width: 580, height: 560 });
+
+  const setCheckpoint = () => {
+    automation.status = "Halted";
+    automation.currentFlow = "";
+    automation.lastFlow = "DailyRoutine";
+    automation.currentTask = "";
+    automation.hasDailyCheckpoint = true;
+    automation.dailyCheckpoint = {
+      flow: "DailyRoutine",
+      currentTask: "UnionRequest",
+      returningHomeAtEnd: false,
+      remainingTasks: ["UnionRequest", "EncounterQuest", "Disaster"],
+      completedTasks: ["HomeGifts", "IdleRewards", "FreeGems"],
+      summaryNotes: ["主页礼物: 完成"],
+      interruptedStatus: "Halted",
+      reason: "检测到未识别弹窗",
+      interruptedAtUtc: "2026-12-27T09:00:00Z",
+    };
+  };
+
+  setCheckpoint();
+  await page.reload();
+  await expect(page.getByText("已连接", { exact: true })).toBeVisible();
+
+  // Both buttons fit side-by-side inside the 580x560 home viewport without clipping or displacing switches.
+  const resumeBtn = button(page, "继续日常");
+  const discardBtn = button(page, "放弃断点");
+  const rewardsBtn = button(page, "一键领奖励");
+  const switches = page.locator(".iy-home .ac-switches");
+  await expect(resumeBtn).toBeInViewport({ ratio: 1 });
+  await expect(discardBtn).toBeInViewport({ ratio: 1 });
+  await expect(switches).toBeInViewport({ ratio: 1 });
+  const [rb, db, rw] = await Promise.all([resumeBtn, discardBtn, rewardsBtn].map(async (el) => (await el.boundingBox())!));
+  expect(Math.abs(rb.y - db.y)).toBeLessThanOrEqual(2);
+  expect(rb.x + rb.width).toBeLessThanOrEqual(db.x);
+  expect(Math.max(rb.y + rb.height, db.y + db.height)).toBeLessThan(rw.y);
+
+  // Check Alicia shows the checkpoint banner and badge, then click resume.
+  await page.setViewportSize({ width: 960, height: 850 });
+  await tab(page, "Alicia").click();
+  await expect(page.getByText("日常断点 · 停在「自动势力塔」")).toBeVisible();
+  await expect(page.getByText("中断原因：检测到未识别弹窗")).toBeVisible();
+  await expect(page.getByText("断点", { exact: true })).toBeVisible();
+  await expect(page.getByText("待继续")).toHaveCount(2);
+
+  await button(page, "继续日常").click();
+  await expect(button(page, "停止日常")).toBeVisible();
+
+  // Simulate halting again and discarding the checkpoint.
+  setCheckpoint();
+  await page.reload();
+  await expect(page.getByText("已连接", { exact: true })).toBeVisible();
+  await tab(page, "Alicia").click();
+  await button(page, "放弃断点").click();
+  await expect(button(page, "一键做日常")).toBeVisible();
+  await expect(page.getByText("日常断点 · 停在「自动势力塔」")).toHaveCount(0);
+
+  expect(writes.map(([k]) => k)).toEqual(["automation/resume", "automation/discard"]);
 });

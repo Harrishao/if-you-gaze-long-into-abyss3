@@ -1,8 +1,14 @@
 import { useEffect, useState } from "react";
-import { ArrowDownToLine, Check, Gift, Play, Square } from "lucide-react";
+import { ArrowDownToLine, Check, Gift, Play, RotateCcw, Square, X } from "lucide-react";
 import { ApiError } from "./api";
 import { CaptureRow, clockText, useCaptures, useFollow } from "./Logs";
-import { decisions, generalDecisions, type Automation, type Flow } from "./model";
+import {
+  decisions,
+  generalDecisions,
+  type Automation,
+  type AutomationCheckpoint,
+  type Flow,
+} from "./model";
 import { message, type Plugin } from "./plugin";
 import { Switches, Toggle } from "./ui";
 
@@ -73,9 +79,18 @@ const statuses: Record<string, string> = {
 };
 const same = (a?: string | null, b?: string) => !!b && a?.toLowerCase() === b.toLowerCase();
 const running = (auto?: Automation) => same(auto?.status, "running");
+function dailyCheckpoint(auto?: Automation): AutomationCheckpoint | null {
+  return auto?.hasDailyCheckpoint && auto.dailyCheckpoint ? auto.dailyCheckpoint : null;
+}
 function options(plugin: Plugin, flow: Flow) {
   const catalog = plugin.catalog.data;
   return (flow === "dailyRoutine" ? catalog?.dailyTasks : catalog?.rewardTasks) ?? [];
+}
+function checkpointTargetLabel(plugin: Plugin, cp: AutomationCheckpoint) {
+  if (cp.currentTask) {
+    return options(plugin, "dailyRoutine").find((t) => same(t.key, cp.currentTask!))?.label ?? cp.currentTask;
+  }
+  return cp.returningHomeAtEnd ? "返回主页" : "待继续";
 }
 function flowStatus(plugin: Plugin) {
   const auto = plugin.status?.automation;
@@ -85,7 +100,12 @@ function flowStatus(plugin: Plugin) {
     same(auto.currentFlow ?? auto.lastFlow, key),
   );
   const task = flow && options(plugin, flow).find((t) => same(auto.currentTask, t.key));
-  return [flow && flowLabels[flow], statuses[auto.status.toLowerCase()] ?? auto.status, task?.label]
+  const cp = !running(auto) ? dailyCheckpoint(auto) : null;
+  const cpLabel =
+    cp && (same(auto.lastFlow, "dailyRoutine") || !auto.lastFlow)
+      ? "断点: " + checkpointTargetLabel(plugin, cp)
+      : null;
+  return [flow && flowLabels[flow], statuses[auto.status.toLowerCase()] ?? auto.status, cpLabel ?? task?.label]
     .filter(Boolean)
     .join(" · ");
 }
@@ -93,6 +113,30 @@ function FlowAction({ plugin, flow }: { plugin: Plugin; flow: Flow }) {
   const auto = plugin.status?.automation;
   const busy = running(auto);
   const stop = busy && same(auto?.currentFlow, flow);
+  const cp = flow === "dailyRoutine" && !stop ? dailyCheckpoint(auto) : null;
+  if (cp) {
+    const disabled = !plugin.online || !auto?.tasks || plugin.automation.isPending || busy;
+    return (
+      <div className="iy-checkpoint-actions">
+        <button
+          className="ac-outline"
+          disabled={disabled}
+          onClick={() => plugin.automation.mutate("resume")}
+        >
+          <RotateCcw size={16} />
+          继续日常
+        </button>
+        <button
+          className="ac-outline ac-danger"
+          disabled={disabled}
+          onClick={() => plugin.automation.mutate("discard")}
+        >
+          <X size={16} />
+          放弃断点
+        </button>
+      </div>
+    );
+  }
   const Icon = stop ? Square : flow === "dailyRoutine" ? Play : Gift;
   const tasks = options(plugin, flow);
   const empty = tasks.length && !tasks.some((t) => auto?.tasks?.[t.key]);
@@ -116,11 +160,13 @@ function FlowError({ plugin }: { plugin: Plugin }) {
   const code = error instanceof ApiError ? error.status : 0;
   return (
     <div className="ac-alert" role="alert">
-      {code === 409
-        ? "已有任务在执行，请等待完成或先停止当前任务。"
-        : code === 503
-          ? "日常功能尚未就绪，请稍后重试。"
-          : message(error)}
+      {code === 404
+        ? "当前没有可继续的日常断点。"
+        : code === 409
+          ? "已有任务在执行，请等待完成或先停止当前任务。"
+          : code === 503
+            ? "日常功能尚未就绪，请稍后重试。"
+            : message(error)}
       <button onClick={() => reset()}>关闭</button>
     </div>
   );
@@ -240,9 +286,12 @@ function TaskList({ plugin, flow }: { plugin: Plugin; flow: Flow }) {
   const tasks = options(plugin, flow);
   const action = plugin.automation.variables;
   const pending =
-    plugin.automation.isPending && action && action !== "stop" && "settings" in action ? action.settings : {};
+    plugin.automation.isPending && action && typeof action === "object" && "settings" in action
+      ? action.settings
+      : {};
   const checked = (key: string) => pending[key] ?? !!auto?.tasks?.[key];
   const selected = tasks.filter((t) => checked(t.key)).length;
+  const cp = flow === "dailyRoutine" && !running(auto) ? dailyCheckpoint(auto) : null;
   return (
     <section className="ac-sheet iy-tasklist">
       <div className="ac-line iy-taskhead">
@@ -255,9 +304,26 @@ function TaskList({ plugin, flow }: { plugin: Plugin; flow: Flow }) {
         <span className="ac-space" />
         <FlowAction flow={flow} plugin={plugin} />
       </div>
+      {cp && (
+        <div className="iy-checkpoint" role="status">
+          <div className="ac-line ac-wrap">
+            <strong>日常断点 · 停在「{checkpointTargetLabel(plugin, cp)}」</strong>
+            <span className="ac-space" />
+            <small>
+              已完成 {cp.completedTasks.length} 项 · 剩余{" "}
+              {cp.returningHomeAtEnd ? "返回主页" : `${cp.remainingTasks.length} 项`}
+            </small>
+          </div>
+          {cp.reason && <small className="iy-checkpoint-reason">中断原因：{cp.reason}</small>}
+        </div>
+      )}
       {tasks.map(({ key, label }, i) => {
         const active = running(auto) && same(auto?.currentTask, key);
-        const completed = auto?.completedTasks?.some((t) => same(t, key)) && same(auto.lastFlow, flow);
+        const completed = cp
+          ? cp.completedTasks.some((t) => same(t, key))
+          : auto?.completedTasks?.some((t) => same(t, key)) && same(auto.lastFlow, flow);
+        const isBreakpoint = !!cp && same(cp.currentTask, key);
+        const isRemaining = !!cp && !isBreakpoint && cp.remainingTasks.some((t) => same(t, key));
         return (
           <label className="ac-line iy-task" key={key} data-running={active}>
             <small>{String(i + 1).padStart(2, "0")}</small>
@@ -276,13 +342,15 @@ function TaskList({ plugin, flow }: { plugin: Plugin; flow: Flow }) {
             <span className="ac-space" />
             {active ? (
               <b>执行中</b>
+            ) : isBreakpoint ? (
+              <b className="iy-badge-checkpoint">断点</b>
+            ) : completed ? (
+              <span className="ac-line">
+                <Check size={15} />
+                已完成
+              </span>
             ) : (
-              completed && (
-                <span className="ac-line">
-                  <Check size={15} />
-                  已完成
-                </span>
-              )
+              isRemaining && <small className="iy-badge-pending">待继续</small>
             )}
           </label>
         );

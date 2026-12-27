@@ -394,7 +394,9 @@ public class Behaviour : MonoBehaviour
         var arrowBtnRect = new Rect(arrow.X, arrow.Y, arrow.Width, arrow.Height);
         string headerTitle = _isPanelCollapsed && _coordinator.Status == AutomationRunStatus.Running
             ? $"当你凝视深渊时... [{(_coordinator.CurrentFlow == TaskFlowKind.RewardClaim ? "领奖中" : "日常中")}]"
-            : "当你凝视深渊时...";
+            : _isPanelCollapsed && _coordinator.HasDailyCheckpoint
+                ? "当你凝视深渊时... [日常断点]"
+                : "当你凝视深渊时...";
 
         GUI.Label(
             new Rect(x, y, arrow.X - x - 6f, ControlPanelLayout.HeaderContentHeight),
@@ -503,8 +505,13 @@ public class Behaviour : MonoBehaviour
             ? $"弹窗助手: {_globalPopupGuard.StatusMessage} (处理 {_globalPopupGuard.TotalHandledCount})"
             : "弹窗助手: 已关闭";
 
+        DailyRoutineCheckpoint? dailyCheckpoint = _coordinator.DailyCheckpoint;
+        string statusFirstLine = dailyCheckpoint != null && _coordinator.Status != AutomationRunStatus.Running
+            ? $"流程: {flowLabel} | 状态: {FormatRunStatus(_coordinator.Status)} | 断点: {(dailyCheckpoint.CurrentTask.HasValue ? DailyRoutineCoordinator.FormatTaskName(dailyCheckpoint.CurrentTask.Value) : "返回主页")}"
+            : $"流程: {flowLabel} | 状态: {FormatRunStatus(_coordinator.Status)} | 当前: {taskLabel}";
+
         string statusBlock =
-            $"流程: {flowLabel} | 状态: {FormatRunStatus(_coordinator.Status)} | 当前: {taskLabel}\n" +
+            $"{statusFirstLine}\n" +
             $"说明: {_coordinator.StatusMessage}\n" +
             autoDismissLine;
 
@@ -523,6 +530,45 @@ public class Behaviour : MonoBehaviour
         bool isAnyRunning = _coordinator.Status == AutomationRunStatus.Running;
         bool isThisFlowRunning = isAnyRunning && _coordinator.CurrentFlow == flow;
         bool isBlockedByOtherFlow = isAnyRunning && _coordinator.CurrentFlow != flow;
+
+        if (flow == TaskFlowKind.DailyRoutine && !isThisFlowRunning && _coordinator.HasDailyCheckpoint)
+        {
+            if (isBlockedByOtherFlow)
+            {
+                bool prevBlockedEnabled = GUI.enabled;
+                GUI.enabled = false;
+                GUI.Button(
+                    new Rect(x, y, width, height),
+                    new GUIContent("继续断点 (领奖励运行中)"),
+                    _panelDisabledButtonStyle!);
+                GUI.enabled = prevBlockedEnabled;
+                return;
+            }
+
+            const float gap = 6f;
+            float resumeW = Mathf.Floor((width - gap) * 0.58f);
+            float discardW = width - gap - resumeW;
+
+            bool resumeClicked = GUI.Button(
+                new Rect(x, y, resumeW, height),
+                new GUIContent("继续断点"),
+                _panelPrimaryButtonStyle!);
+            bool discardClicked = GUI.Button(
+                new Rect(x + resumeW + gap, y, discardW, height),
+                new GUIContent("放弃断点"),
+                _panelStopButtonStyle!);
+
+            if (resumeClicked)
+            {
+                HandleDailyResumeClicked();
+            }
+            else if (discardClicked)
+            {
+                HandleDailyDiscardClicked();
+            }
+
+            return;
+        }
 
         string label;
         GUIStyle style;
@@ -622,6 +668,7 @@ public class Behaviour : MonoBehaviour
         }
 
         var options = BuildRunOptionsFromConfig();
+        _globalPopupGuard.ResetPauseLatch();
 
         if (!_coordinator.TryStart(flow, options))
         {
@@ -642,6 +689,57 @@ public class Behaviour : MonoBehaviour
         {
             ShowToast(flow == TaskFlowKind.RewardClaim ? "开始一键领奖励" : "开始自动做日常", true);
         }
+    }
+
+    [HideFromIl2Cpp]
+    private void HandleDailyResumeClicked()
+    {
+        if (_coordinator.Status == AutomationRunStatus.Running)
+        {
+            ShowToast("当前有任务流正在运行，无法继续断点", false);
+            return;
+        }
+
+        DailyRoutineCheckpoint? checkpoint = _coordinator.DailyCheckpoint;
+        if (checkpoint == null)
+        {
+            ShowToast("当前没有可继续的日常断点", false);
+            return;
+        }
+
+        int prevNotes = checkpoint.SummaryNotes.Count;
+        _globalPopupGuard.ResetPauseLatch();
+        if (!_coordinator.TryResumeDailyRoutine(BuildRunOptionsFromConfig()))
+        {
+            ShowToast("无法从断点继续日常", false);
+            return;
+        }
+
+        _automationRunSeq++;
+        _activityTracker.OnFlowResumed(_coordinator, prevNotes);
+
+        Plugin.Log.LogInfo($"[Automation] DailyRoutine resumed from checkpoint: Status={_coordinator.Status}, Msg={_coordinator.StatusMessage}");
+        ShowToast(_coordinator.Status == AutomationRunStatus.Completed ? _coordinator.StatusMessage : "从断点继续日常", _coordinator.Status != AutomationRunStatus.Completed);
+    }
+
+    [HideFromIl2Cpp]
+    private void HandleDailyDiscardClicked()
+    {
+        if (_coordinator.Status == AutomationRunStatus.Running)
+        {
+            ShowToast("当前有任务流正在运行，无法放弃断点", false);
+            return;
+        }
+
+        if (!_coordinator.DiscardDailyCheckpoint("已手动放弃日常断点"))
+        {
+            ShowToast("当前没有可放弃的日常断点", false);
+            return;
+        }
+
+        _activityTracker.RecordCheckpointDiscarded(_coordinator, "已手动放弃日常断点");
+        Plugin.Log.LogInfo("[Automation] DailyRoutine checkpoint discarded by user.");
+        ShowToast("已放弃日常断点", false);
     }
 
     [HideFromIl2Cpp]
@@ -1064,6 +1162,8 @@ public class Behaviour : MonoBehaviour
             CurrentTask = inst._coordinator.CurrentTask?.ToString(),
             StatusMessage = inst._coordinator.StatusMessage,
             RunSeq = inst._automationRunSeq,
+            HasDailyCheckpoint = inst._coordinator.HasDailyCheckpoint,
+            DailyCheckpoint = BuildCheckpointDto(inst._coordinator.DailyCheckpoint),
             AutoDismissPopupsEnabled = PluginConfig.EnableAutoDismissPopups.Value,
             AutoDismissStatusMessage = inst._globalPopupGuard.StatusMessage,
             AutoDismissCount = inst._globalPopupGuard.TotalHandledCount,
@@ -1071,6 +1171,46 @@ public class Behaviour : MonoBehaviour
             CompletedTasks = completed,
             SummaryNotes = notes,
             RecentActivities = inst._activityTracker.Log.GetRecent(50)
+        };
+    }
+
+    [HideFromIl2Cpp]
+    private static AutomationCheckpointDto? BuildCheckpointDto(DailyRoutineCheckpoint? checkpoint)
+    {
+        if (checkpoint == null)
+        {
+            return null;
+        }
+
+        var remaining = new List<string>(checkpoint.RemainingTasks.Count);
+        for (int i = 0; i < checkpoint.RemainingTasks.Count; i++)
+        {
+            remaining.Add(checkpoint.RemainingTasks[i].ToString());
+        }
+
+        var completed = new List<string>(checkpoint.CompletedTasks.Count);
+        for (int i = 0; i < checkpoint.CompletedTasks.Count; i++)
+        {
+            completed.Add(checkpoint.CompletedTasks[i].ToString());
+        }
+
+        var notes = new List<string>(checkpoint.SummaryNotes.Count);
+        for (int i = 0; i < checkpoint.SummaryNotes.Count; i++)
+        {
+            notes.Add(checkpoint.SummaryNotes[i]);
+        }
+
+        return new AutomationCheckpointDto
+        {
+            Flow = checkpoint.Flow.ToString(),
+            CurrentTask = checkpoint.CurrentTask?.ToString(),
+            ReturningHomeAtEnd = checkpoint.ReturningHomeAtEnd,
+            RemainingTasks = remaining,
+            CompletedTasks = completed,
+            SummaryNotes = notes,
+            InterruptedStatus = checkpoint.InterruptedStatus.ToString(),
+            Reason = checkpoint.Reason,
+            InterruptedAtUtc = checkpoint.InterruptedAtUtc
         };
     }
 
@@ -1107,6 +1247,7 @@ public class Behaviour : MonoBehaviour
             return new AutomationStartOutcome(AutomationStartResultKind.AlreadyRunning, GetAutomationStatusSnapshot());
         }
 
+        inst._globalPopupGuard.ResetPauseLatch();
         if (!inst._coordinator.TryStart(flow, BuildRunOptionsFromConfig()))
         {
             return new AutomationStartOutcome(AutomationStartResultKind.AlreadyRunning, GetAutomationStatusSnapshot());
@@ -1116,6 +1257,65 @@ public class Behaviour : MonoBehaviour
         inst._activityTracker.OnFlowStarted(inst._coordinator);
         Plugin.Log.LogInfo($"[Automation] Flow {flow} started via API: Status={inst._coordinator.Status}, Msg={inst._coordinator.StatusMessage}");
         return new AutomationStartOutcome(AutomationStartResultKind.Started, GetAutomationStatusSnapshot());
+    }
+
+    [HideFromIl2Cpp]
+    public static AutomationResumeOutcome ResumeDailyRoutineFromApi()
+    {
+        Behaviour? inst = _instance;
+        if (inst == null)
+        {
+            return new AutomationResumeOutcome(AutomationResumeResultKind.NotReady, GetAutomationStatusSnapshot());
+        }
+
+        if (inst._coordinator.Status == AutomationRunStatus.Running)
+        {
+            return new AutomationResumeOutcome(AutomationResumeResultKind.AlreadyRunning, GetAutomationStatusSnapshot());
+        }
+
+        DailyRoutineCheckpoint? checkpoint = inst._coordinator.DailyCheckpoint;
+        if (checkpoint == null)
+        {
+            return new AutomationResumeOutcome(AutomationResumeResultKind.NoCheckpoint, GetAutomationStatusSnapshot());
+        }
+
+        int prevNotes = checkpoint.SummaryNotes.Count;
+        inst._globalPopupGuard.ResetPauseLatch();
+        if (!inst._coordinator.TryResumeDailyRoutine(BuildRunOptionsFromConfig()))
+        {
+            return new AutomationResumeOutcome(AutomationResumeResultKind.NoCheckpoint, GetAutomationStatusSnapshot());
+        }
+
+        inst._automationRunSeq++;
+        inst._activityTracker.OnFlowResumed(inst._coordinator, prevNotes);
+        Plugin.Log.LogInfo($"[Automation] DailyRoutine resumed via API: Status={inst._coordinator.Status}, Msg={inst._coordinator.StatusMessage}");
+        return new AutomationResumeOutcome(AutomationResumeResultKind.Resumed, GetAutomationStatusSnapshot());
+    }
+
+    [HideFromIl2Cpp]
+    public static AutomationDiscardOutcome DiscardDailyCheckpointFromApi(string? reason)
+    {
+        Behaviour? inst = _instance;
+        if (inst == null)
+        {
+            return new AutomationDiscardOutcome(AutomationDiscardResultKind.NotReady, GetAutomationStatusSnapshot());
+        }
+
+        if (inst._coordinator.Status == AutomationRunStatus.Running)
+        {
+            return new AutomationDiscardOutcome(AutomationDiscardResultKind.AlreadyRunning, GetAutomationStatusSnapshot());
+        }
+
+        if (!inst._coordinator.HasDailyCheckpoint)
+        {
+            return new AutomationDiscardOutcome(AutomationDiscardResultKind.NoCheckpoint, GetAutomationStatusSnapshot());
+        }
+
+        string effectiveReason = string.IsNullOrWhiteSpace(reason) ? "通过 API 放弃日常断点" : reason.Trim();
+        inst._coordinator.DiscardDailyCheckpoint(effectiveReason);
+        inst._activityTracker.RecordCheckpointDiscarded(inst._coordinator, effectiveReason);
+        Plugin.Log.LogInfo($"[Automation] DailyRoutine checkpoint discarded via API: {effectiveReason}");
+        return new AutomationDiscardOutcome(AutomationDiscardResultKind.Discarded, GetAutomationStatusSnapshot());
     }
 
     [HideFromIl2Cpp]

@@ -477,6 +477,67 @@ public class ApiRouterTests : IDisposable
     }
 
     [Fact]
+    public void AutomationCheckpointEndpoints_CoverResumeDiscardStatusAndValidation()
+    {
+        // Initially no checkpoint
+        ApiResponse status0 = _router.Handle(new ApiRequest("GET", "/api/v1/automation/status", EmptyQuery(), ""));
+        Assert.Equal(200, status0.StatusCode);
+        AutomationStatusDto dto0 = JsonSerializer.Deserialize<AutomationStatusDto>(status0.BodyJson, SlJsonOptions.Compact)!;
+        Assert.False(dto0.HasDailyCheckpoint);
+        Assert.Null(dto0.DailyCheckpoint);
+
+        // Resume with no checkpoint -> 404
+        Assert.Equal(404, _router.Handle(new ApiRequest("POST", "/api/v1/automation/resume", EmptyQuery(), "")).StatusCode);
+        // Discard with no checkpoint -> 200 idempotent
+        Assert.Equal(200, _router.Handle(new ApiRequest("POST", "/api/v1/automation/discard", EmptyQuery(), "")).StatusCode);
+
+        // Method & payload validation
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/automation/resume", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/automation/discard", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/automation/resume", EmptyQuery(), "[]")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/automation/resume", EmptyQuery(), "{bad")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/automation/discard", EmptyQuery(), "{bad")).StatusCode);
+
+        // Start & stop dailyRoutine -> creates checkpoint visible on /status & /automation/status
+        Assert.Equal(200, _router.Handle(new ApiRequest("POST", "/api/v1/automation/start", EmptyQuery(), """{"flow":"dailyRoutine"}""")).StatusCode);
+        Assert.Equal(409, _router.Handle(new ApiRequest("POST", "/api/v1/automation/resume", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(409, _router.Handle(new ApiRequest("POST", "/api/v1/automation/discard", EmptyQuery(), "")).StatusCode);
+
+        Assert.Equal(200, _router.Handle(new ApiRequest("POST", "/api/v1/automation/stop", EmptyQuery(), """{"reason":"临时暂停"}""")).StatusCode);
+        ApiResponse fullStatusResp = _router.Handle(new ApiRequest("GET", "/api/v1/status", EmptyQuery(), ""));
+        Assert.Equal(200, fullStatusResp.StatusCode);
+        PluginStatusResponse fullStatus = JsonSerializer.Deserialize<PluginStatusResponse>(fullStatusResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.True(fullStatus.Automation.HasDailyCheckpoint);
+        Assert.Equal("临时暂停", fullStatus.Automation.DailyCheckpoint!.Reason);
+
+        // Resume -> 200 and clears checkpoint in FakeBackend
+        ApiResponse resumeResp = _router.Handle(new ApiRequest("POST", "/api/v1/automation/resume", EmptyQuery(), "{}"));
+        Assert.Equal(200, resumeResp.StatusCode);
+        AutomationStatusDto resumed = JsonSerializer.Deserialize<AutomationStatusDto>(resumeResp.BodyJson, SlJsonOptions.Compact)!;
+        Assert.Equal("Running", resumed.Status);
+        Assert.False(resumed.HasDailyCheckpoint);
+        Assert.Equal(2, resumed.RunSeq);
+
+        // Stop again and discard with default & custom reasons
+        Assert.Equal(200, _router.Handle(new ApiRequest("POST", "/api/v1/automation/stop", EmptyQuery(), "")).StatusCode);
+        ApiResponse discardDefault = _router.Handle(new ApiRequest("POST", "/api/v1/automation/discard", EmptyQuery(), ""));
+        Assert.Equal(200, discardDefault.StatusCode);
+        Assert.Equal("通过 API 放弃日常断点", _backend.LastAutomationDiscardReason);
+        Assert.False(JsonSerializer.Deserialize<AutomationStatusDto>(discardDefault.BodyJson, SlJsonOptions.Compact)!.HasDailyCheckpoint);
+
+        Assert.Equal(200, _router.Handle(new ApiRequest("POST", "/api/v1/automation/start", EmptyQuery(), """{"flow":"dailyRoutine"}""")).StatusCode);
+        Assert.Equal(200, _router.Handle(new ApiRequest("POST", "/api/v1/automation/stop", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(200, _router.Handle(new ApiRequest("POST", "/api/v1/automation/discard", EmptyQuery(), """{"reason":"手动清空"}""")).StatusCode);
+        Assert.Equal("手动清空", _backend.LastAutomationDiscardReason);
+
+        // NotReady -> 503
+        _backend.SimulateAutomationNotReady = true;
+        Assert.Equal(503, _router.Handle(new ApiRequest("POST", "/api/v1/automation/resume", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(503, _router.Handle(new ApiRequest("POST", "/api/v1/automation/discard", EmptyQuery(), "")).StatusCode);
+        _backend.SimulateAutomationNotReady = false;
+    }
+
+    [Fact]
     public void LogsEndpoints_FilterSearchCursorClearAndValidate()
     {
         _backend.LogBuffer.Append(PluginLogLevel.Info, "Plugin loaded");
@@ -1146,6 +1207,7 @@ public class ApiRouterTests : IDisposable
         public PluginLogBuffer LogBuffer { get; } = new(50);
         public bool SimulateAutomationNotReady { get; set; }
         public string? LastAutomationStopReason { get; private set; }
+        public string? LastAutomationDiscardReason { get; private set; }
         public string? LastGeneralSlAbortReason { get; private set; }
         public string? LastClearedBucket { get; private set; }
         public bool LastClearTargetFloorLimit { get; private set; }
@@ -1694,6 +1756,8 @@ public class ApiRouterTests : IDisposable
             CurrentTask = _automation.CurrentTask,
             StatusMessage = _automation.StatusMessage,
             RunSeq = _automation.RunSeq,
+            HasDailyCheckpoint = _automation.HasDailyCheckpoint,
+            DailyCheckpoint = _automation.DailyCheckpoint,
             AutoDismissPopupsEnabled = _automation.AutoDismissPopupsEnabled,
             AutoDismissStatusMessage = _automation.AutoDismissStatusMessage,
             AutoDismissCount = _automation.AutoDismissCount,
@@ -1750,10 +1814,77 @@ public class ApiRouterTests : IDisposable
         public AutomationStatusDto StopAutomationFlow(string? reason)
         {
             LastAutomationStopReason = reason;
+            if (string.Equals(_automation.Status, "Running", StringComparison.Ordinal) &&
+                string.Equals(_automation.CurrentFlow, "DailyRoutine", StringComparison.Ordinal))
+            {
+                _automation.HasDailyCheckpoint = true;
+                _automation.DailyCheckpoint = new AutomationCheckpointDto
+                {
+                    Flow = "DailyRoutine",
+                    CurrentTask = "UnionRequest",
+                    RemainingTasks = new List<string> { "UnionRequest" },
+                    InterruptedStatus = "Stopped",
+                    Reason = reason ?? "已手动停止",
+                    InterruptedAtUtc = DateTimeOffset.UtcNow
+                };
+            }
+
             _automation.Status = "Stopped";
             _automation.CurrentFlow = null;
             _automation.StatusMessage = reason ?? "已手动停止";
             return GetAutomationStatus();
+        }
+
+        public AutomationResumeOutcome ResumeAutomationFlow()
+        {
+            if (SimulateAutomationNotReady)
+            {
+                return new AutomationResumeOutcome(AutomationResumeResultKind.NotReady, GetAutomationStatus());
+            }
+
+            if (string.Equals(_automation.Status, "Running", StringComparison.Ordinal))
+            {
+                return new AutomationResumeOutcome(AutomationResumeResultKind.AlreadyRunning, GetAutomationStatus());
+            }
+
+            if (!_automation.HasDailyCheckpoint)
+            {
+                return new AutomationResumeOutcome(AutomationResumeResultKind.NoCheckpoint, GetAutomationStatus());
+            }
+
+            _automation.HasDailyCheckpoint = false;
+            _automation.DailyCheckpoint = null;
+            _automation.Status = "Running";
+            _automation.CurrentFlow = "DailyRoutine";
+            _automation.LastFlow = "DailyRoutine";
+            _automation.RunSeq++;
+            _automation.StatusMessage = "从断点继续执行(DailyRoutine)";
+            return new AutomationResumeOutcome(AutomationResumeResultKind.Resumed, GetAutomationStatus());
+        }
+
+        public AutomationDiscardOutcome DiscardAutomationCheckpoint(string? reason)
+        {
+            if (SimulateAutomationNotReady)
+            {
+                return new AutomationDiscardOutcome(AutomationDiscardResultKind.NotReady, GetAutomationStatus());
+            }
+
+            if (string.Equals(_automation.Status, "Running", StringComparison.Ordinal))
+            {
+                return new AutomationDiscardOutcome(AutomationDiscardResultKind.AlreadyRunning, GetAutomationStatus());
+            }
+
+            if (!_automation.HasDailyCheckpoint)
+            {
+                return new AutomationDiscardOutcome(AutomationDiscardResultKind.NoCheckpoint, GetAutomationStatus());
+            }
+
+            LastAutomationDiscardReason = reason;
+            _automation.HasDailyCheckpoint = false;
+            _automation.DailyCheckpoint = null;
+            _automation.Status = "Idle";
+            _automation.StatusMessage = reason ?? "已放弃日常断点";
+            return new AutomationDiscardOutcome(AutomationDiscardResultKind.Discarded, GetAutomationStatus());
         }
 
         public PluginLogQueryResult GetPluginLogs(

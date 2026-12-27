@@ -1322,6 +1322,57 @@ public sealed class ApiRouter
             return Ok(_backend.StopAutomationFlow(reason));
         }
 
+        if (segments.Length == 4 && IsSeg(segments[3], "resume"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                using JsonDocument doc = JsonDocument.Parse(body);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return Error(400, "Request body must be a JSON object.");
+                }
+            }
+
+            AutomationResumeOutcome outcome = _backend.ResumeAutomationFlow();
+            return outcome.Result switch
+            {
+                AutomationResumeResultKind.Resumed => Ok(outcome.Status),
+                AutomationResumeResultKind.AlreadyRunning => Error(409, "Another automation flow is already running."),
+                AutomationResumeResultKind.NoCheckpoint => Error(404, "No daily routine checkpoint available to resume."),
+                AutomationResumeResultKind.NotReady => Error(503, "Automation runtime is not ready."),
+                _ => Error(500, "Unexpected automation resume outcome.")
+            };
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "discard"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            DiscardAutomationCheckpointRequest? req = string.IsNullOrWhiteSpace(body)
+                ? null
+                : Deserialize<DiscardAutomationCheckpointRequest>(body);
+            string reason = string.IsNullOrWhiteSpace(req?.Reason)
+                ? "通过 API 放弃日常断点"
+                : req!.Reason!.Trim();
+
+            AutomationDiscardOutcome outcome = _backend.DiscardAutomationCheckpoint(reason);
+            return outcome.Result switch
+            {
+                AutomationDiscardResultKind.Discarded or AutomationDiscardResultKind.NoCheckpoint => Ok(outcome.Status),
+                AutomationDiscardResultKind.AlreadyRunning => Error(409, "Cannot discard checkpoint while an automation flow is running."),
+                AutomationDiscardResultKind.NotReady => Error(503, "Automation runtime is not ready."),
+                _ => Error(500, "Unexpected automation discard outcome.")
+            };
+        }
+
         return Error(404, $"Route not found: {method} {path}");
     }
 

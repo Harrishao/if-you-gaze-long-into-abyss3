@@ -191,4 +191,34 @@ public class GlobalPopupGuardControllerTests
             CancelButtonClickable: true);
         Assert.Equal(GlobalPopupActionKind.ClickTopPopupCancel, guard.Tick(expiresSoon, ctx, 0.7f).Action);
     }
+
+    [Fact]
+    public void ResetPauseLatch_RearmsHardPauseWithoutClearingCounters()
+    {
+        var guard = new GlobalPopupGuardController();
+        var ctx = ActiveDaily();
+
+        // Increment DismissedCount first
+        var pack = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Home,
+            Kind: GlobalPopupKind.RecommendPack,
+            TypeName: "Project.Shop.Recommend.NormalRecommendPopup",
+            IsSystemNotify: true,
+            CloseButtonClickable: true);
+        Assert.Equal(GlobalPopupActionKind.ClickRecommendPopupClose, guard.Tick(pack, ctx, 0.7f).Action);
+        Assert.Equal(1, guard.DismissedCount);
+
+        // Persistent hard pause fires once, then suppresses repeats
+        var captcha = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Home,
+            Kind: GlobalPopupKind.WafCaptcha,
+            TypeName: "Project.WafCaptcha.WafCaptchaPopup");
+        Assert.True(guard.Tick(captcha, ctx, 0.1f).TriggerHardPause);
+        Assert.False(guard.Tick(captcha, ctx, 0.1f).TriggerHardPause);
+
+        // ResetPauseLatch re-arms TriggerHardPause while preserving counters
+        guard.ResetPauseLatch();
+        Assert.Equal(1, guard.DismissedCount);
+        Assert.True(guard.Tick(captcha, ctx, 0.1f).TriggerHardPause);
+    }
 }

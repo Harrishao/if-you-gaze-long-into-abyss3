@@ -123,6 +123,8 @@ export function api(port: number) {
     status: (signal?: AbortSignal) => get<Status>("status", signal),
     automation: (action: AutomationCommand) => {
       if (action === "stop") return request<Automation>(port, "automation/stop", "POST");
+      if (action === "resume") return request<Automation>(port, "automation/resume", "POST");
+      if (action === "discard") return request<Automation>(port, "automation/discard", "POST");
       return "settings" in action
         ? request<Automation>(port, "automation/settings", "PUT", action.settings)
         : request<Automation>(port, "automation/start", "POST", action);
