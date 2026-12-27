@@ -4,7 +4,6 @@ async function connect(page: Page, width = 630) {
   await page.setViewportSize({ width, height: 850 });
   await page.addInitScript(() => {
     Object.defineProperty(screen, "availWidth", { value: 1920 });
-    localStorage.setItem("console.section", "home");
     localStorage.setItem("theme", "game");
   });
   const dailyTasks = [

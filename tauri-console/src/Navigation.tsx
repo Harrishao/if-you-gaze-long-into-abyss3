@@ -28,7 +28,7 @@ export type Section = (typeof destinations)[number]["key"];
 export function useSection() {
   const [section, setSection] = useState<Section>(() => {
     const saved = localStorage.getItem("console.section");
-    return destinations.find((d) => d.key === saved)?.key ?? "abyss";
+    return destinations.find((d) => d.key === saved)?.key ?? "home";
   });
   useEffect(() => localStorage.setItem("console.section", section), [section]);
   return [section, setSection] as const;

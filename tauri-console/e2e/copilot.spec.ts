@@ -3,6 +3,7 @@ import { makeRule, type Rule } from "../src/model";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
+    localStorage.setItem("console.section", "abyss");
     if (!localStorage.getItem("theme")) localStorage.setItem("theme", "game");
   });
 });

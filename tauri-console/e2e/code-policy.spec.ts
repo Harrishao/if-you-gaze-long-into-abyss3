@@ -4,7 +4,10 @@ import { defaultCodeProfile } from "../src/codePresets";
 import type { CodePolicyDocument } from "../src/codeModel";
 
 async function setup(page: Page, width: number, initial?: CodePolicyDocument) {
-  await page.addInitScript(() => localStorage.setItem("theme", "game"));
+  await page.addInitScript(() => {
+    localStorage.setItem("console.section", "abyss");
+    localStorage.setItem("theme", "game");
+  });
   let doc: CodePolicyDocument = initial ?? {
     schemaVersion: 1,
     updatedAtUtc: "2026-12-26T01:00:00Z",
