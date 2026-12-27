@@ -9,7 +9,7 @@ test("glass tint follows the theme even at low opacity", async ({ page }) => {
     }
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "窗口主题" }).click();
+  await page.getByRole("button", { name: "设置" }).click();
   for (const [theme, scheme] of [
     ["暗色", "light"],
     ["亮色", "dark"],
@@ -19,6 +19,7 @@ test("glass tint follows the theme even at low opacity", async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.getByRole("button", { name: theme, exact: true }).click();
     const dark = theme === "暗色" || (theme === "跟随系统" && scheme === "dark");
+    await expect(page.locator(".ac-brand-logo")).toHaveCSS("filter", dark ? "none" : "invert(1)");
     for (const selector of [".ac-window", ".ac-stats", ".ac-chart"]) {
       await expect(page.locator(selector)).toHaveCSS(
         "background-image",

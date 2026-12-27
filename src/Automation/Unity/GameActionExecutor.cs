@@ -820,7 +820,32 @@ public static class GameActionExecutor
         return vc != null && TryClickAppButton(vc._nextButton, "ExplorationResult.Next");
     }
 
-    internal static bool TryClickAppButton(AppButton? button, string label)
+    internal static bool TryRecoverPopup(RecoveryDecision decision, AppButton? expectedButton)
+    {
+        if (expectedButton == null)
+        {
+            return false;
+        }
+
+        RecoveryPopup current = GameStateObserver.ObserveRecoveryPopup(recovering: true, out AppButton? button);
+        if (button == null || button.Pointer != expectedButton.Pointer ||
+            !current.ButtonReady || current.InputBlocked || current.IsClosing)
+        {
+            return false;
+        }
+
+        // Never use the generic close/confirm fallbacks for a paid offer or a system message.
+        return decision switch
+        {
+            RecoveryDecision.CloseRecommendation when current.Kind == RecoveryPopupKind.Recommendation =>
+                TryClickAppButton(button, "NormalRecommendPopup.Close", requireTopHit: true),
+            RecoveryDecision.RetryNetwork when current.IsNetworkRetry =>
+                TryClickAppButton(button, "ErrorPopup.Retry", requireTopHit: true),
+            _ => false
+        };
+    }
+
+    internal static bool TryClickAppButton(AppButton? button, string label, bool requireTopHit = false)
     {
         if (!GameStateObserver.IsButtonClickable(button))
         {
@@ -842,7 +867,8 @@ public static class GameActionExecutor
             Camera? cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
                 ? canvas.worldCamera
                 : null;
-            screenPos = RectTransformUtility.WorldToScreenPoint(cam, rectTransform.position);
+            Vector3 point = requireTopHit ? rectTransform.TransformPoint(rectTransform.rect.center) : rectTransform.position;
+            screenPos = RectTransformUtility.WorldToScreenPoint(cam, point);
         }
 
         var pointerData = new PointerEventData(eventSystem)
@@ -852,6 +878,17 @@ public static class GameActionExecutor
             pressPosition = screenPos,
             clickCount = 1
         };
+
+        if (requireTopHit)
+        {
+            var hits = new Il2CppSystem.Collections.Generic.List<RaycastResult>();
+            eventSystem.RaycastAll(pointerData, hits);
+            GameObject? topHit = hits.Count > 0 ? hits[0].gameObject : null;
+            if (topHit == null || topHit.GetComponentInParent<AppButton>()?.Pointer != button.Pointer)
+            {
+                return false;
+            }
+        }
 
         ExecuteEvents.Execute(target, pointerData, ExecuteEvents.pointerDownHandler);
         ExecuteEvents.Execute(target, pointerData, ExecuteEvents.pointerUpHandler);

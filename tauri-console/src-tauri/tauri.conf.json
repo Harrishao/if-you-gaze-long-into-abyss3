@@ -12,13 +12,14 @@
   "app": {
     "windows": [
       {
-        "title": "IYGLIA 3",
+        "title": "当你凝视深渊时…",
         "width": 630,
         "height": 1050,
         "preventOverflow": true,
         "minWidth": 580,
         "minHeight": 560,
-        "center": true,
+        "center": false,
+        "visible": false,
         "decorations": false,
         "transparent": true,
         "resizable": true,

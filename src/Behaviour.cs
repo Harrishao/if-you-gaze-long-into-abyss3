@@ -22,6 +22,8 @@ public class Behaviour : MonoBehaviour
 
     private readonly DailyRoutineCoordinator _coordinator = new();
     private readonly PopupAutoDismissController _popupAutoDismiss = new();
+    private readonly PopupRecoveryController _popupRecovery = new();
+    private string? _recoveryMessage;
     private readonly AutomationStatusTracker _activityTracker = new();
     private long _automationRunSeq;
 
@@ -149,7 +151,6 @@ public class Behaviour : MonoBehaviour
         LootRuntimeHost.PumpMainThread();
         AbyssSlRuntimeHost.TickMainThread(unscaledDt);
         GeneralSlRuntimeHost.TickMainThread(unscaledDt);
-        AbyssNavRuntimeHost.TickMainThread(unscaledDt);
 
         if (_toastTimer > 0f)
         {
@@ -184,6 +185,13 @@ public class Behaviour : MonoBehaviour
             {
                 _uiBlocker.SetSuppressed(false);
             }
+        }
+
+        _recoveryMessage = TickPopupRecovery(unscaledDt);
+        AbyssNavRuntimeHost.TickMainThread(unscaledDt, _recoveryMessage);
+        if (_recoveryMessage != null)
+        {
+            return;
         }
 
         bool autoDismissEnabled = PluginConfig.EnableAutoDismissPopups.Value;
@@ -250,6 +258,66 @@ public class Behaviour : MonoBehaviour
             _activityTracker.Observe(_coordinator);
         }
     }
+
+    [HideFromIl2Cpp]
+    private bool ShouldRecoverPopups() =>
+        PopupRecoveryController.ShouldMonitor(_coordinator.CurrentFlow, AbyssNavRuntimeHost.CanRecoverPopups);
+
+    [HideFromIl2Cpp]
+    private string? TickPopupRecovery(float unscaledDt)
+    {
+        if (!ShouldRecoverPopups())
+        {
+            _popupRecovery.Reset();
+            return null;
+        }
+
+        try
+        {
+            RecoveryPopup popup = GameStateObserver.ObserveRecoveryPopup(_recoveryMessage != null, out var button);
+            RecoveryDecision decision = _popupRecovery.Tick(popup, unscaledDt, PluginConfig.ActionCooldownSeconds.Value);
+            if (decision == RecoveryDecision.Proceed)
+            {
+                return null;
+            }
+
+            if (decision is RecoveryDecision.CloseRecommendation or RecoveryDecision.RetryNetwork)
+            {
+                if (ShouldRecoverPopups() && GameActionExecutor.TryRecoverPopup(decision, button))
+                {
+                    _activityTracker.RecordPopupDismissed(_popupRecovery.StatusMessage);
+                }
+                else
+                {
+                    _popupRecovery.NotifyClickSkipped(decision);
+                    Plugin.Log.LogDebug($"[PopupRecovery] Skipped {decision}, target unavailable or automation paused.");
+                }
+            }
+            else if (decision == RecoveryDecision.WaitForUser &&
+                     _popupRecovery.StatusMessage is string message && message != _recoveryMessage)
+            {
+                Plugin.Log.LogWarning($"[PopupRecovery] {message}");
+                _activityTracker.Log.Append("status", message, _coordinator.CurrentFlow, _coordinator.CurrentTask);
+                ShowToast(message, false);
+            }
+            return _popupRecovery.StatusMessage ?? "等待弹窗处理";
+        }
+        catch (Exception ex)
+        {
+            const string error = "弹窗检查失败，暂停自动操作";
+            if (_recoveryMessage != error)
+            {
+                Plugin.Log.LogWarning($"[PopupRecovery] {ex}");
+            }
+            return error;
+        }
+    }
+
+    [HideFromIl2Cpp]
+    private string GetRoutineStatusMessage() =>
+        _coordinator.CurrentFlow == TaskFlowKind.DailyRoutine && _recoveryMessage != null
+            ? _recoveryMessage
+            : _coordinator.StatusMessage;
 
     private void OnGUI()
     {
@@ -465,7 +533,7 @@ public class Behaviour : MonoBehaviour
 
         string statusBlock =
             $"流程: {flowLabel} | 状态: {FormatRunStatus(_coordinator.Status)} | 当前: {taskLabel}\n" +
-            $"说明: {_coordinator.StatusMessage}\n" +
+            $"说明: {GetRoutineStatusMessage()}\n" +
             autoDismissLine;
 
         GUI.Label(new Rect(x, y, innerW, statusHeight), new GUIContent(statusBlock), _panelTextStyle!);
@@ -1022,7 +1090,7 @@ public class Behaviour : MonoBehaviour
             CurrentFlow = inst._coordinator.CurrentFlow?.ToString(),
             LastFlow = inst._coordinator.LastFlow?.ToString(),
             CurrentTask = inst._coordinator.CurrentTask?.ToString(),
-            StatusMessage = inst._coordinator.StatusMessage,
+            StatusMessage = inst.GetRoutineStatusMessage(),
             RunSeq = inst._automationRunSeq,
             AutoDismissPopupsEnabled = PluginConfig.EnableAutoDismissPopups.Value,
             AutoDismissStatusMessage = inst._popupAutoDismiss.StatusMessage,

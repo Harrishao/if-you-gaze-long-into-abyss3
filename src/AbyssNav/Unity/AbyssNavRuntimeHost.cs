@@ -110,7 +110,18 @@ public static class AbyssNavRuntimeHost
             $"codeObserveOnly={s.CodePickerObserveOnly}.");
     }
 
-    public static void TickMainThread(float unscaledDt)
+    internal static bool CanRecoverPopups
+    {
+        get
+        {
+            lock (StateLock)
+            {
+                return _initialized && _coordinator.CanRecoverPopups;
+            }
+        }
+    }
+
+    public static void TickMainThread(float unscaledDt, string? popupRecoveryMessage = null)
     {
         if (!_initialized)
         {
@@ -160,6 +171,20 @@ public static class AbyssNavRuntimeHost
             }
 
             AbyssTelemetrySnapshot telemetry = mapSnapshot?.Telemetry ?? AbyssStateAndMapReader.ReadTelemetry(activeType);
+            if (popupRecoveryMessage != null)
+            {
+                // Keep map telemetry live without advancing navigation or a pending code transaction.
+                lock (StateLock)
+                {
+                    _latestStatus = _coordinator.BuildStatusSnapshot(telemetry, activeMode);
+                    if (_coordinator.CanRecoverPopups)
+                    {
+                        _latestStatus.StatusMessage = popupRecoveryMessage;
+                    }
+                }
+                return;
+            }
+
             AbyssActivePopupSnapshot popupSnap = inExploration
                 ? new AbyssActivePopupSnapshot()
                 : AbyssStateAndMapReader.ReadActivePopupSnapshot(

@@ -28,6 +28,8 @@ public sealed class AbyssNavCoordinator
 
     public AbyssNavSettings Settings => _settings.Clone();
     public AbyssNavState State { get; private set; } = AbyssNavState.Idle;
+    public bool CanRecoverPopups => _settings.Enabled && !_settings.CodePickerObserveOnly &&
+        State is AbyssNavState.Running or AbyssNavState.YieldingToSl;
     public string StatusMessage { get; private set; } = "空闲";
     public float ActionCooldownSeconds { get; set; } = 0.55f;
     public float PopupSettleSeconds { get; set; } = 0.45f;

@@ -59,7 +59,12 @@ function App() {
   const rules = plugin.rules.data;
   const enabled = rules && [...rules.nether1, ...rules.nether2].filter((r) => r.enabled).length;
   return (
-    <div className="ac-window" data-theme={appearance.theme} style={appearance.style}>
+    <div
+      className="ac-window"
+      data-theme={appearance.theme}
+      data-resolved-theme={appearance.mode}
+      style={appearance.style}
+    >
       <WindowBar appearance={appearance} plugin={plugin} />
       <RunNotice plugin={plugin} />
       <div className="iy-body">

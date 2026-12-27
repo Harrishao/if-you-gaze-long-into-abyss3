@@ -70,6 +70,29 @@ public sealed class AbyssNavCoordinatorTests
     }
 
     [Fact]
+    public void PopupRecovery_RequiresLiveNavigation_AndStopsOnPause()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        Assert.False(coordinator.CanRecoverPopups);
+        coordinator.SetEnabled(true);
+        Assert.True(coordinator.CanRecoverPopups);
+
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { CodePickerObserveOnly = true });
+        Assert.False(coordinator.CanRecoverPopups);
+        coordinator.SetEnabled(true);
+        coordinator.Tick(new AbyssNavFrameInput { IsBattleActive = true });
+        Assert.True(coordinator.CanRecoverPopups);
+
+        coordinator.Tick(new AbyssNavFrameInput { ActivePopup = AbyssNavPopupKind.CodeSelectPopup });
+        Assert.Equal(AbyssNavState.PausedNeedCodePicker, coordinator.State);
+        Assert.False(coordinator.CanRecoverPopups);
+        coordinator.ResumeCodePicker();
+        Assert.True(coordinator.CanRecoverPopups);
+        coordinator.Pause();
+        Assert.False(coordinator.CanRecoverPopups);
+    }
+
+    [Fact]
     public void Tick_YieldsImmediatelyWhenSlOrBattleActive()
     {
         var coordinator = new AbyssNavCoordinator();

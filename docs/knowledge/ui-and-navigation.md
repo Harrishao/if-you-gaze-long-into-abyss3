@@ -102,3 +102,17 @@
 | `Popup_FullScreen_FriendPt(Clone)` | `Project.Outgame.FriendPointGetPopup` | 点击 `Box/Parent/FullScreenCloseButton` | 首页协助迎击友情点通知 |
 | （升级提示） | `Project.Home.Mission.PlayerLvUpPopup` | `PopupBase` 通用关闭/确认按钮 | 任务或日常领取玩家经验升级时触发 |
 | （首登其他） | `LoginLimitedDaysBonusRewardsPopup` / `ExpiresSoonLimitedItemPopup` / `SubscriptionUpdatePopup` / `ConvertItemPopup` | `ExpiresSoonLimitedItemPopup` 仅点取消（禁点使用）；其余点关闭 | `Home.TopScene` 进场流可能弹出的首登提示 |
+| `Popup_Recommend(Clone)` | `Project.Shop.Recommend.NormalRecommendPopup` | 只点 `Anim/ButtonSet/Button_Close` | 同级 `Button_Buy` 会购买礼包，禁止使用通用确认兜底 |
+| `Popup_SystemMessage(Clone)` | `Project.ErrorPopup` | 仅对匹配的通信错误点击 `Box/Contents/Popup_ButtonSet2/Button_Confirm` | 必须只有这一个激活的按钮，且按钮文字明确表示重试 |
+
+### 4.3 自动寻路与日常任务的弹窗恢复
+
+`logs/ui-dumps_0008.log` 的第一份记录来自主页推荐礼包。第二份记录中，`ActivePages` 仍显示装备选择页，实际顶层是 `Engine/View/Canvas/System UI/ErrorPopupRoot/Popup_SystemMessage(Clone)`。该层位于常规 `PopupService/NormalRoot` 之外。应先读取 `PopupService.GetFrontMostPopup()`，再核对组件类型和按钮路径，不能根据当前场景推断是否有错误提示。
+
+`PopupRecoveryController` 在日常任务流运行或自动寻路处于运行、战斗让渡状态时生效。单独领奖、待机、暂停寻路和仅观察抓码不会启用它。此逻辑独立于常驻首登弹窗开关。
+
+- 系统提示的正文必须以已知的日文或中文通信超时、通信错误文案开头。确认键文字须为 `リトライ`、`重试` 或 `重試`，且没有其他激活的按钮。其余错误沿用原有未知弹窗保护。
+- 点击前重新核对顶层弹窗、按钮实例和可交互状态，在按钮中心调用 `EventSystem.RaycastAll`，首个命中必须属于目标按钮。系统重试键可以位于仍在等待的请求遮罩上方。礼包关闭键仍需通过全局加载检查。
+- 弹窗处理期间保留寻路、抓码及日常任务的当前步骤，暂停计时。弹窗消失、加载结束且界面稳定至少 0.55 秒后恢复。
+- 通信异常最多重试 3 次，后两次分别至少间隔 2 秒和 4 秒。连续正常运行 30 秒后重新计数。礼包最多连续点击关闭 3 次。射线被挡住不会消耗次数。
+- 达到次数上限或弹窗持续 20 秒未响应时，面板和 API 的 `statusMessage` 会提示手动处理。关闭弹窗后可以继续原流程。日志中的 `NormalRecommendPopup.Close` 和 `ErrorPopup.Retry` 表示已派发点击，实际结果需观察弹窗是否消失。

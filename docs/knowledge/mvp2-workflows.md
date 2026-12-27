@@ -61,4 +61,4 @@ MVP2 在 MVP1（挂机箱、主页礼物、每日势力塔、每日灾厄）基�
   - `ConfirmButtonTwoPopup`：**仅当正文同时匹配浏览器与公告关键词**（日文含 `ブラウザ`/`ウェブブラウザ` + `お知らせ`，或中文含 `浏览器` + `公告`）时识别为 `BrowserNewsConfirm` 并点击 **`Button_Cancel`**；其余 `ConfirmButtonTwoPopup` 一律视作 `Unknown` 不自动点击！
   - `FriendPointGetPopup` / `LoginLimitedDaysBonusRewardsPopup` / `SubscriptionUpdatePopup` / `ConvertItemPopup`：关闭。
   - `ExpiresSoonLimitedItemPopup`：仅点击取消/关闭，绝不触发 `_useButton` 或确认。
-- **永久排除**：`Unknown`、战斗恢复确认弹窗、报错弹窗、验证码弹窗、非 `LoginBonus` 场景的奖励弹窗、以及所有常规业务流程弹窗（邮箱/购买确认/物品领取等）。
+- **常驻助手排除** `Unknown`、战斗恢复确认弹窗、报错弹窗、验证码弹窗、非 `LoginBonus` 场景的奖励弹窗、以及所有常规业务流程弹窗（邮箱/购买确认/物品领取等）。自动寻路和日常任务运行期间，推荐礼包与单按钮通信重试由[独立的弹窗恢复逻辑](./ui-and-navigation.md#43-自动寻路与日常任务的弹窗恢复)处理。

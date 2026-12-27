@@ -33,6 +33,7 @@ public class Plugin : BasePlugin
         AddComponent<Behaviour>();
 
         LocalApiServer.Start(new PluginApiBackend());
+        ConsoleLauncher.TryAutoLaunch();
 
         Log.LogInfo($"{MyPluginInfo.PLUGIN_NAME} loaded successfully.");
     }

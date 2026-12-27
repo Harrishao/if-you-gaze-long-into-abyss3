@@ -1,6 +1,40 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { ChevronDown, Gamepad2, Monitor, Moon, RotateCcw, Sun } from "lucide-react";
+import { currentMonitor } from "@tauri-apps/api/window";
+import {
+  ArrowDownLeft,
+  ArrowDownRight,
+  ArrowUpLeft,
+  ArrowUpRight,
+  Gamepad2,
+  Monitor,
+  Moon,
+  RotateCcw,
+  Settings,
+  Sun,
+} from "lucide-react";
+import {
+  detectActiveWidthPreset,
+  formatWidthPercent,
+  sizeWindowByRatio,
+  snapWindowToCorner,
+  WIDTH_PRESETS,
+  type ScreenCorner,
+} from "./windowLayout";
+
+const optionIcon = Object.values(
+  import.meta.glob<string>(
+    "../../../if-you-gaze-long-into-abyss2/tools/all_sprites_dump/CommonUI_hd/Common_Icon_Option.png",
+    { eager: true, import: "default" },
+  ),
+)[0];
+
+const cornerItems: ReadonlyArray<{ corner: ScreenCorner; label: string; ariaLabel: string; Icon: typeof ArrowUpLeft }> = [
+  { corner: "top-left", label: "左上", ariaLabel: "对齐屏幕左上角", Icon: ArrowUpLeft },
+  { corner: "top-right", label: "右上", ariaLabel: "对齐屏幕右上角", Icon: ArrowUpRight },
+  { corner: "bottom-left", label: "左下", ariaLabel: "对齐屏幕左下角", Icon: ArrowDownLeft },
+  { corner: "bottom-right", label: "右下", ariaLabel: "对齐屏幕右下角", Icon: ArrowDownRight },
+];
 
 const choices = { game: "游戏 UI", light: "亮色", dark: "暗色", system: "跟随系统" };
 const icons = { game: Gamepad2, dark: Moon, light: Sun, system: Monitor };
@@ -49,6 +83,7 @@ export function useAppearance() {
   useDesktopBlur(glass.blur, glass.mapBlur);
   return {
     theme,
+    mode,
     setTheme,
     glass,
     update: (patch: Partial<Glass>) => setAll((prev) => ({ ...prev, [mode]: { ...prev[mode], ...patch } })),
@@ -100,10 +135,43 @@ function useDesktopBlur(blur: number, mapBlur: number) {
 }
 
 export type Appearance = ReturnType<typeof useAppearance>;
-export function ThemePanel({ theme, setTheme, glass, update, reset }: Appearance) {
+
+function useScreenWidthRatio(active: boolean) {
+  const [screenWidth, setScreenWidth] = useState(() => (window.screen?.width > 0 ? window.screen.width : 1920));
+  const [winWidth, setWinWidth] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const sync = () => {
+      setWinWidth(window.innerWidth);
+      if (isTauri()) {
+        void currentMonitor()
+          .then((monitor) => {
+            if (monitor && monitor.scaleFactor > 0) {
+              setScreenWidth(monitor.size.width / monitor.scaleFactor);
+            }
+          })
+          .catch(() => undefined);
+      } else if (window.screen?.width > 0) {
+        setScreenWidth(window.screen.width);
+      }
+    };
+    sync();
+    window.addEventListener("resize", sync);
+    return () => window.removeEventListener("resize", sync);
+  }, [active]);
+  const ratio = screenWidth > 0 ? winWidth / screenWidth : 0;
+  return {
+    ratio,
+    percent: formatWidthPercent(winWidth, screenWidth),
+    activePreset: detectActiveWidthPreset(ratio),
+  };
+}
+
+export function SettingsPanel({ theme, setTheme, glass, update, reset }: Appearance) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const desktop = isTauri();
+  const { percent, activePreset } = useScreenWidthRatio(open);
   useEffect(() => {
     if (!open) return;
     const outside = (e: Event) => {
@@ -125,7 +193,6 @@ export function ThemePanel({ theme, setTheme, glass, update, reset }: Appearance
       document.removeEventListener("keydown", escape);
     };
   }, [open]);
-  const Icon = icons[theme];
   const slider = (key: keyof Glass, name: string) => (
     <label>
       {name}
@@ -144,45 +211,97 @@ export function ThemePanel({ theme, setTheme, glass, update, reset }: Appearance
     <div ref={root} className="ac-appearance">
       <button
         ref={trigger}
-        aria-label="窗口主题"
+        className="ac-settings-btn"
+        aria-label="设置"
+        title="设置"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <Icon size={16} />
-        {choices[theme]}
-        <ChevronDown size={13} />
+        {optionIcon ? (
+          <img className="ac-settings-icon" src={optionIcon} width={18} height={18} alt="" draggable={false} />
+        ) : (
+          <Settings size={17} />
+        )}
       </button>
       {open && (
-        <div role="dialog" aria-label="外观" className="ac-theme-panel">
+        <div role="dialog" aria-label="设置" className="ac-theme-panel ac-settings-panel">
           <div className="ac-line">
-            <h3>外观</h3>
+            <h3>设置</h3>
             <span className="ac-space" />
             <button onClick={reset}>
               <RotateCcw size={13} />
               恢复默认
             </button>
           </div>
-          <div className="ac-themes">
-            {(Object.keys(choices) as Theme[]).map((key) => {
-              const Symbol = icons[key];
-              return (
-                <button key={key} aria-pressed={theme === key} onClick={() => setTheme(key)}>
-                  <Symbol size={18} />
-                  {choices[key]}
-                </button>
-              );
-            })}
-          </div>
-          {theme !== "game" && (
-            <div className="ac-sliders">
-              {slider("blur", "窗口模糊")}
-              {slider("opacity", "窗口不透明度")}
+          <div className="ac-settings-section">
+            <div className="ac-line">
+              <h4>外观</h4>
+              <span className="ac-space" />
+              <small>{choices[theme]}</small>
             </div>
-          )}
-          <div className="ac-sliders">
-            {slider("mapBlur", "地图模糊")}
-            {slider("mapOpacity", "地图不透明度")}
+            <div className="ac-themes">
+              {(Object.keys(choices) as Theme[]).map((key) => {
+                const Symbol = icons[key];
+                return (
+                  <button key={key} aria-pressed={theme === key} onClick={() => setTheme(key)}>
+                    <Symbol size={18} />
+                    {choices[key]}
+                  </button>
+                );
+              })}
+            </div>
+            {theme !== "game" && (
+              <div className="ac-sliders">
+                {slider("blur", "窗口模糊")}
+                {slider("opacity", "窗口不透明度")}
+              </div>
+            )}
+            <div className="ac-sliders">
+              {slider("mapBlur", "地图模糊")}
+              {slider("mapOpacity", "地图不透明度")}
+            </div>
+          </div>
+          <div className="ac-settings-section">
+            <div className="ac-line">
+              <h4>窗口宽度</h4>
+              <span className="ac-space" />
+              <small>当前 {percent}%</small>
+            </div>
+            <div className="ac-width-presets" role="group" aria-label="窗口宽度比例">
+              {WIDTH_PRESETS.map((preset) => (
+                <button
+                  key={preset.key}
+                  aria-pressed={activePreset === preset.key}
+                  disabled={!desktop}
+                  title={desktop ? preset.desc : "仅桌面窗口模式可用"}
+                  onClick={() => void sizeWindowByRatio(preset.ratio)}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="ac-settings-section">
+            <div className="ac-line">
+              <h4>窗口定位</h4>
+              <span className="ac-space" />
+              <small>对齐屏幕四角</small>
+            </div>
+            <div className="ac-corner-grid" role="group" aria-label="屏幕四角定位">
+              {cornerItems.map(({ corner, label, ariaLabel, Icon }) => (
+                <button
+                  key={corner}
+                  aria-label={ariaLabel}
+                  disabled={!desktop}
+                  title={desktop ? ariaLabel : "仅桌面窗口模式可用"}
+                  onClick={() => void snapWindowToCorner(corner)}
+                >
+                  <Icon size={15} />
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}

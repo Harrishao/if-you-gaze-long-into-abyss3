@@ -26,6 +26,7 @@ using Project.Outgame.UIParts;
 using Project.PresentBox;
 using Project.QuestSelect.Top;
 using Project.Shop.PaymentShop;
+using Project.Shop.Recommend;
 using Project.UnionRequest;
 using Project.User;
 using TMPro;
@@ -255,12 +256,7 @@ public static class GameStateObserver
     internal static PopupBase? ResolveTopMostPopup()
     {
         var popupServiceGo = GameObject.Find(PopupServicePath);
-        if (popupServiceGo == null || !popupServiceGo.activeInHierarchy)
-        {
-            return null;
-        }
-
-        var serviceComp = popupServiceGo.GetComponent<PopupService>();
+        var serviceComp = popupServiceGo != null ? popupServiceGo.GetComponent<PopupService>() : null;
         if (serviceComp != null && serviceComp.HasOpenPopup())
         {
             PopupBase? frontPopup = serviceComp.GetFrontMostPopup();
@@ -268,6 +264,20 @@ public static class GameStateObserver
             {
                 return frontPopup;
             }
+        }
+
+        // ErrorPopupRoot is on System UI, outside the normal popup hierarchy.
+        PopupBase? error = serviceComp != null
+            ? serviceComp._errorPopup
+            : GameObject.Find("Engine/View/Canvas/System UI/ErrorPopupRoot/Popup_SystemMessage(Clone)")?.GetComponent<ErrorPopup>();
+        if (error != null && error.gameObject != null && error.gameObject.activeInHierarchy)
+        {
+            return error;
+        }
+
+        if (popupServiceGo == null || !popupServiceGo.activeInHierarchy)
+        {
+            return null;
         }
 
         Transform serviceTransform = popupServiceGo.transform;
@@ -296,6 +306,44 @@ public static class GameStateObserver
         }
 
         return null;
+    }
+
+    internal static RecoveryPopup ObserveRecoveryPopup(bool recovering, out AppButton? target)
+    {
+        target = null;
+        PopupBase? popup = ResolveTopMostPopup();
+        if (popup != null && popup.TryCast<NormalRecommendPopup>() != null)
+        {
+            target = FindChildAppButton(popup.transform, "Anim/ButtonSet/Button_Close");
+            return new RecoveryPopup(
+                RecoveryPopupKind.Recommendation,
+                ButtonReady: IsButtonClickable(target) && target!.IsInteractable(),
+                InputBlocked: DetectInputBlocked(),
+                IsClosing: popup.IsClosing);
+        }
+
+        ErrorPopup? error = popup != null ? popup.TryCast<ErrorPopup>() : null;
+        if (error != null)
+        {
+            target = FindChildAppButton(error.transform, "Box/Contents/Popup_ButtonSet2/Button_Confirm");
+            TMP_Text? label = target != null
+                ? target.transform.Find("RootUI/Parts/Text")?.GetComponent<TMP_Text>()
+                : null;
+            TMP_Text? body = error.Text ?? error.transform.Find("Box/Contents/Text")?.GetComponent<TMP_Text>();
+            var buttons = error.GetComponentsInChildren<AppButton>(includeInactive: false);
+            // The failed request may still hold Absf.Loading underneath System UI.
+            // Validate the actual top raycast at dispatch instead of trusting the lower mask.
+            return new RecoveryPopup(
+                RecoveryPopupKind.SystemMessage,
+                ButtonReady: buttons?.Length == 1 && IsButtonClickable(target) && target!.IsInteractable(),
+                IsClosing: error.IsClosing,
+                Body: body != null && body.gameObject.activeInHierarchy ? body.text : null,
+                ConfirmText: label != null && label.gameObject.activeInHierarchy ? label.text : null,
+                HasOtherAction: buttons == null || buttons.Length > 1 ||
+                    (buttons.Length == 1 && (target == null || buttons[0] == null || buttons[0].Pointer != target.Pointer)));
+        }
+
+        return new RecoveryPopup(RecoveryPopupKind.None, InputBlocked: recovering && DetectInputBlocked());
     }
 
     internal static AppButton? ResolvePopupConfirmButton(PopupBase? popup)

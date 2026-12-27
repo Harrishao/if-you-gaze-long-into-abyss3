@@ -139,6 +139,7 @@
       <Output TaskParameter="CopiedFiles" ItemName="DeployedPluginFiles" />
     </Copy>
     <Copy SourceFiles="$(TargetDir)$(TargetName).pdb" DestinationFolder="$(DeployDir)" Condition="Exists('$(TargetDir)$(TargetName).pdb')" Retries="1" RetryDelayMilliseconds="200" ContinueOnError="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\tauri-console\src-tauri\target\release\iyglia3-console.exe" DestinationFolder="$(DeployDir)" Condition="Exists('$(MSBuildProjectDirectory)\tauri-console\src-tauri\target\release\iyglia3-console.exe')" Retries="1" RetryDelayMilliseconds="200" ContinueOnError="true" />
     <Message Importance="high" Condition="'@(DeployedPluginFiles)' != ''" Text="[IfYouGazeLongIntoAbyss3] Successfully deployed plugin to $(DeployDir)" />
     <Message Importance="high" Condition="'@(DeployedPluginFiles)' == ''" Text="[IfYouGazeLongIntoAbyss3] Deployment skipped or locked (close game and rebuild to deploy to $(DeployDir))." />
   </Target>

@@ -213,9 +213,10 @@ select:disabled {
   & .ac-chart :is(.ac-key, .ac-focus, .ac-graphhead) {
     background: color-mix(in srgb, var(--panel) 26%, transparent);
   }
-  & .ac-appearance > button {
-    white-space: nowrap;
-    font-size: 12px;
+  & .ac-appearance > button.ac-settings-btn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
   }
   & .ac-theme-panel {
     position: absolute;
@@ -223,6 +224,8 @@ select:disabled {
     top: calc(var(--bar) + 4px);
     right: 12px;
     width: min(344px, calc(100% - 24px));
+    max-height: calc(100% - var(--bar) - 16px);
+    overflow-y: auto;
     padding: 14px 16px 18px;
     background: color-mix(in srgb, var(--panel) 96%, transparent);
     backdrop-filter: blur(22px);
@@ -234,6 +237,15 @@ select:disabled {
   & .ac-theme-panel .ac-line button {
     color: var(--soft);
     font-size: 12px;
+  }
+  & .ac-settings-section {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--edge);
+  }
+  & .ac-settings-section h4 {
+    font-size: 12px;
+    font-weight: 600;
   }
   & .ac-themes {
     display: grid;
@@ -247,10 +259,33 @@ select:disabled {
     font-size: 12px;
     border: 1px solid var(--edge);
   }
-  & .ac-themes button[aria-pressed="true"] {
+  & .ac-themes button[aria-pressed="true"],
+  & .ac-width-presets button[aria-pressed="true"] {
     color: var(--key);
     background: var(--wash);
     border-color: currentColor;
+  }
+  & .ac-width-presets {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  & .ac-width-presets button {
+    padding: 7px 10px;
+    font-size: 12px;
+    border: 1px solid var(--edge);
+  }
+  & .ac-corner-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  & .ac-corner-grid button {
+    padding: 7px 10px;
+    font-size: 12px;
+    border: 1px solid var(--edge);
   }
   & .ac-sliders {
     margin-top: 14px;

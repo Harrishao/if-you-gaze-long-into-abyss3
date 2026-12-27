@@ -162,6 +162,59 @@ async function connect(page: Page, width = 630) {
         );
         return reply({ totalBuffered: logs.length, latestId: logs.at(-1)?.id ?? 3, items });
       }
+      case "abyss-nav/map":
+        return reply({
+          available: true,
+          mode: "nether1",
+          floorLevel: 91,
+          currentNodeKey: "91:1",
+          startFloorLevel: 91,
+          maxTotalFloorSize: 2,
+          visitedNodeKeys: [],
+          telemetry: null,
+          nodes: [
+            {
+              nodeKey: "91:1",
+              mapFloorId: 1,
+              extendId: 0,
+              floorLevel: 91,
+              floorIndex: 0,
+              floorPosition: 0,
+              rawFloorType: 1,
+              nodeType: "battle",
+              isUnlocked: true,
+              isVisited: false,
+              isCurrent: true,
+              codeDropRatio: null,
+              nextKeys: ["92:1"],
+              detailSummary: "普通敌人",
+              eventId: null,
+              eventOptions: [],
+              shopItems: [],
+            },
+            {
+              nodeKey: "92:1",
+              mapFloorId: 2,
+              extendId: 0,
+              floorLevel: 92,
+              floorIndex: 0,
+              floorPosition: 0,
+              rawFloorType: 2,
+              nodeType: "battleBoss",
+              isUnlocked: false,
+              isVisited: false,
+              isCurrent: false,
+              codeDropRatio: null,
+              nextKeys: [],
+              detailSummary: "首领",
+              eventId: null,
+              eventOptions: [],
+              shopItems: [],
+            },
+          ],
+          plan: null,
+          error: null,
+        });
       case "loot/recent":
         return reply({
           items: [
@@ -233,6 +286,7 @@ test("home keeps the transparent sprite and monitor to the left of both actions 
   page,
 }) => {
   await connect(page);
+  await expect(page.getByRole("heading", { name: "…深渊也在凝视着你" })).toBeVisible();
   const sprite = button(page, "切换像素小人");
   const monitor = page.getByRole("region", { name: "运行监控" });
   const daily = button(page, "一键做日常");
@@ -295,7 +349,6 @@ test("navigation follows half-screen, stacked and bottom layouts without displac
   await page.setViewportSize({ width: 800, height: 850 });
   await expect(rail).toHaveAttribute("data-mode", "stack");
   await tab(page, "Abyss Copilot").click();
-  await button(page, "查看示例地图").click();
   const node = page.getByRole("button", { name: /91 层.*第 1 个节点/ });
   await node.click();
   await page.setViewportSize({ width: 630, height: 850 });

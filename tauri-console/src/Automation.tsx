@@ -215,7 +215,7 @@ export function Home({ plugin, visible }: { plugin: Plugin; visible: boolean }) 
   return (
     <main hidden={!visible} className="ac-content iy-page iy-home">
       <div className="ac-line">
-        <h2>主页</h2>
+        <h2>…深渊也在凝视着你</h2>
         <span className="ac-space" />
         <span className="iy-status" data-running={plugin.online && running(plugin.status?.automation)}>
           {flowStatus(plugin)}
