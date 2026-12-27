@@ -337,6 +337,7 @@ const tab = (page: Page, name: string) => nav(page).getByRole("button", { name, 
 
 test("misc selects a specific equipment side and starts once with remembered limits", async ({ page }) => {
   const { writes } = await connect(page, 960);
+  await expect(tab(page, "杂项").locator("img")).toHaveAttribute("src", /Common_Footer_Gacha_Normal/);
   await tab(page, "杂项").click();
   await expect(page.getByRole("heading", { name: "杂项" })).toBeVisible();
   await expect(page.getByRole("region", { name: "通用 SL", exact: true })).toBeVisible();

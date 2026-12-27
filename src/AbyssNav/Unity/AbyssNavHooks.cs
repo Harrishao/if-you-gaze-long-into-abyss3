@@ -21,6 +21,7 @@ using Project.Nether.NetherContinueConfirmPopup;
 using Project.Nether.NetherEventPopup;
 using Project.Nether.NetherFloorEventHintBox;
 using Project.Nether.NetherRecoverPopup;
+using Project.Nether.NetherReturnItemSelectionPopup;
 using Project.Nether.NetherShopConfirmPopup;
 using Project.Nether.NetherShopPopup;
 using Project.Nether.NetherTreasurePopup;
@@ -58,6 +59,7 @@ public static class AbyssNavHooks
     private static (NetherShopConfirmPopupController Controller, NetherShopConfirmPopup Popup)? _shopConfirm;
     private static (NetherSkipPopupController Controller, NetherSkipPopup Popup)? _skip;
     private static (NetherContinueConfirmPopupController Controller, NetherContinueConfirmPopup Popup)? _continueConfirm;
+    private static (NetherReturnItemSelectionPopupController Controller, NetherReturnItemSelectionPopup Popup)? _returnItems;
     private static (NetherBoostConfirmPopupController Controller, NetherBoostConfirmPopup Popup)? _boostConfirm;
     private static (AbyssCodeSelectPopupController Controller, AbyssCodeSelectPopup Popup)? _codeSelect;
     private static (AbyssCodeListPopupController Controller, AbyssCodeListPopup Popup)? _codeList;
@@ -176,6 +178,14 @@ public static class AbyssNavHooks
                 nameof(NetherContinueConfirmPopupController.SetupPopupEvent),
                 new[] { typeof(NetherContinueConfirmPopup), typeof(Il2CppSystem.Action) }),
             nameof(ContinueConfirmSetupPostfix));
+
+        TryPatch(ref total, ref patched,
+            "NetherReturnItemSelectionPopupController.SetupPopupEvent",
+            () => AccessTools.DeclaredMethod(
+                typeof(NetherReturnItemSelectionPopupController),
+                nameof(NetherReturnItemSelectionPopupController.SetupPopupEvent),
+                new[] { typeof(NetherReturnItemSelectionPopup), typeof(Il2CppSystem.Action) }),
+            nameof(ReturnItemsSetupPostfix));
 
         TryPatch(ref total, ref patched,
             "NetherBoostConfirmPopupController.SetupPopupEvent",
@@ -306,6 +316,7 @@ public static class AbyssNavHooks
             _shopConfirm = null;
             _skip = null;
             _continueConfirm = null;
+            _returnItems = null;
             _boostConfirm = null;
             _codeSelect = null;
             _codeList = null;
@@ -332,6 +343,7 @@ public static class AbyssNavHooks
             if (_shopConfirm.HasValue && !IsPopupActive(_shopConfirm.Value.Popup)) _shopConfirm = null;
             if (_skip.HasValue && !IsPopupActive(_skip.Value.Popup)) _skip = null;
             if (_continueConfirm.HasValue && !IsPopupActive(_continueConfirm.Value.Popup)) _continueConfirm = null;
+            if (_returnItems.HasValue && !IsPopupActive(_returnItems.Value.Popup)) _returnItems = null;
             if (_boostConfirm.HasValue && !IsPopupActive(_boostConfirm.Value.Popup)) _boostConfirm = null;
             if (_codeSelect.HasValue && !IsPopupActive(_codeSelect.Value.Popup))
             {
@@ -415,6 +427,9 @@ public static class AbyssNavHooks
 
     public static bool TryGetActiveContinueConfirm(out NetherContinueConfirmPopupController controller, out NetherContinueConfirmPopup popup)
         => TryGetActive(ref _continueConfirm, out controller, out popup);
+
+    public static bool TryGetActiveReturnItems(out NetherReturnItemSelectionPopupController controller, out NetherReturnItemSelectionPopup popup)
+        => TryGetActive(ref _returnItems, out controller, out popup);
 
     public static bool TryGetActiveBoostConfirm(out NetherBoostConfirmPopupController controller, out NetherBoostConfirmPopup popup)
         => TryGetActive(ref _boostConfirm, out controller, out popup);
@@ -829,6 +844,9 @@ public static class AbyssNavHooks
 
     private static void ContinueConfirmSetupPostfix(NetherContinueConfirmPopupController __instance, NetherContinueConfirmPopup __0)
         => Capture(ref _continueConfirm, __instance, __0);
+
+    private static void ReturnItemsSetupPostfix(NetherReturnItemSelectionPopupController __instance, NetherReturnItemSelectionPopup __0)
+        => Capture(ref _returnItems, __instance, __0);
 
     private static void BoostConfirmSetupPostfix(NetherBoostConfirmPopupController __instance, NetherBoostConfirmPopup __0)
         => Capture(ref _boostConfirm, __instance, __0);

@@ -5,7 +5,8 @@ import footerHomeNormal from "./assets/icons/Common_Footer_Home_Normal.png";
 import footerHomeSelected from "./assets/icons/Common_Footer_Home_Selected.png";
 import footerQuestNormal from "./assets/icons/Common_Footer_Quest_Normal.png";
 import footerQuestSelected from "./assets/icons/Common_Footer_Quest_Selected.png";
-import footerGacha from "./assets/icons/Common_Footer_Gacha_Selected.png";
+import footerGachaNormal from "./assets/icons/Common_Footer_Gacha_Normal.png";
+import footerGachaSelected from "./assets/icons/Common_Footer_Gacha_Selected.png";
 import arrowListOpen from "./assets/icons/Common_Arrow_ListOpen.png";
 import novelTitleEffect03 from "./assets/icons/Common_Novel_Title_Effect03.png";
 import { watchNavigationInset } from "./windowLayout";
@@ -15,8 +16,8 @@ const sprites: Record<string, string> = {
   Footer_Home_Selected: footerHomeSelected,
   Footer_Quest_Normal: footerQuestNormal,
   Footer_Quest_Selected: footerQuestSelected,
-  Footer_Gacha_Normal: footerGacha,
-  Footer_Gacha_Selected: footerGacha,
+  Footer_Gacha_Normal: footerGachaNormal,
+  Footer_Gacha_Selected: footerGachaSelected,
   Arrow_ListOpen: arrowListOpen,
   Novel_Title_Effect03: novelTitleEffect03,
 };

@@ -47,6 +47,7 @@
   - `IdleExploration/UICanvas/RootUI/UIGroup/EncounterQuest`（`Project.IdleExploration.EncounterQuestList.SubScene`）：遭遇关卡列表页
 - `Exploration`（`Project.Ingame.Exploration.ExplorationScene`）：探索/遭遇关卡自动战斗场景
 - `ExplorationResult`（`Project.BattleResult.ExplorationResult.TopScene`）：探索/遭遇关卡结算场景（挂载 `OthersBattleResultViewController`）
+- 深渊战斗结算在 `logs/ui-dumps_0010.log` 中的场景名为 `ExplorarionNetherResult`，也兼容 `ExplorationNetherResult`。根节点 `ExploreNetherResult` 挂载 `Project.BattleResult.NetherResult.TopScene`。自动寻路等 SL 让出控制权、弹窗和遮罩消失后，点击 `ExploreNetherResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next`（下一步）。
 
 ### 3.2 常驻全局导航（`GlobalMenu` / `Header` / `Footer`）
 - 根节点路径：`Engine/View/Canvas/Front/GlobalMenu`（挂载 `Project.Outgame.GlobalMenuViewController`）
@@ -107,3 +108,7 @@
 | （人机验证） | `Project.WafCaptcha.WafCaptchaPopup` | **严禁点击/绕过**，强制安全暂停等待人工完成 | WAF 反爬验证码弹窗 |
 | （中断战局/退出/VIP/奖励关卡） | `BattleSessionConfirmPopup` / `ExitPopup` / `VipRankUpPopup` / `EventBonusQuestPopup` | 前两者强制暂停；`VipRankUpPopup` 与 `EventBonusQuestPopup` 安全关闭（后者可先跳过演出） | 跨场景/任务期间常见常规与系统弹窗 |
 | （侵蚀度提醒/警告） | `ErosionPointNotificationPopup` / `NetherErosionCautionPopup` | 由 `AbyssNavCoordinator` 仅在 Nether2 场景下按规则处理（其他场景等待手动） | 参见 `040d6cd` Nether2 自动寻路逻辑 |
+| `Popup_HintBoxNetherEvent(Clone)` | `Project.Nether.NetherFloorEventHintBox.NetherFloorEventHintBoxPopup` | 仅在顶层点击 `Anim/FullScreenCloseButton` | 事件选项确认后的结果提示。按 `logs/ui-dumps_0010.log` 的 TopPopup 定位，避开射线命中的共用 `NormalRoot/TouchArea` |
+| `Popup_SelectItemSendBase(Clone)` | `Project.Nether.NetherReturnItemSelectionPopup.NetherReturnItemSelectionPopup` | 按列表顺序补齐送回物资，点击 `Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm`（送る）继续 | `logs/ui-dumps_0011.log` 中的 `Contnet` 是游戏原拼写。`Button_Cancel` 表示不送回。 |
+
+跨层送回物资时，`CellView(Clone)` 会复用缩略图名称。按 `ReturnableItemScrollViewController` 的数据索引调用 `OnThumbnailClicked(index)`，每次重读 `SelectedContentIndexList` 并跳过已选项。当已选数量达到 `_maxSelectedCount` 与 `_contentModelList.Count` 的较小值且大于零时，才可点击送回。处理请求期间等待，保留原有继续探索与用票策略。

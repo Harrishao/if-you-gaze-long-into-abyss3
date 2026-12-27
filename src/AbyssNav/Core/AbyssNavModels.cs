@@ -54,7 +54,9 @@ public enum AbyssNavPopupKind
     ErosionNotificationPopup,
     ErosionCautionPopup,
     ManualDecisionBlockingPopup,
-    GlobalGuardManagedPopup
+    GlobalGuardManagedPopup,
+    FloorEventHintBoxPopup,
+    ReturnItemSelectionPopup
 }
 
 public enum AbyssNavCommandKind
@@ -81,7 +83,11 @@ public enum AbyssNavCommandKind
     ClickReplaceOnList,
     ConfirmCodeReplace,
     DismissErosionNotification,
-    ConfirmErosionCaution
+    ConfirmErosionCaution,
+    AdvanceNetherResult,
+    DismissFloorEventHint,
+    SelectReturnItem,
+    ConfirmReturnItems
 }
 
 public enum AbyssCodeDecisionKind
@@ -586,9 +592,14 @@ public sealed class AbyssContinueTicketDecision
     };
 }
 
+public sealed record AbyssReturnItemsSnapshot(
+    int ItemCount, int MaxSelectedCount, IReadOnlyList<int> SelectedIndices, bool CanConfirm);
+
 public sealed class AbyssNavFrameInput
 {
     public float UnscaledDeltaTime { get; set; }
+    public string ActiveSceneName { get; set; } = string.Empty;
+    public bool CanAdvanceNetherResult { get; set; }
     public bool IsInNetherMapScene { get; set; }
     public bool IsInExplorationScene { get; set; }
     public bool IsBattleActive { get; set; }
@@ -596,6 +607,7 @@ public sealed class AbyssNavFrameInput
     public AbyssNavPopupKind ActivePopup { get; set; }
     public List<AbyssEventOptionSnapshot>? ActivePopupEventOptions { get; set; }
     public List<AbyssShopItemSnapshot>? ActivePopupShopItems { get; set; }
+    public AbyssReturnItemsSnapshot? ReturnItems { get; set; }
     public int CodeCandidateCount { get; set; }
     public List<string>? CodeCandidateSummaries { get; set; }
     public AbyssMapSnapshot? MapSnapshot { get; set; }

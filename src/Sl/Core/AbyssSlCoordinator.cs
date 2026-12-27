@@ -35,6 +35,9 @@ public sealed class AbyssSlCoordinator
     public const string ResultSceneTypoName = "ExplorarionNetherResult";
     public const string ResultSceneName = "ExplorationNetherResult";
 
+    public static bool IsNetherResultScene(string sceneName) =>
+        sceneName is ResultSceneTypoName or ResultSceneName;
+
     private NetherBattleToken _pendingToken;
     private float _totalWaitElapsed;
     private float _readyElapsed;
@@ -96,8 +99,7 @@ public sealed class AbyssSlCoordinator
         float dt = input.UnscaledDeltaTime > 0f ? input.UnscaledDeltaTime : 0f;
         string scene = input.ActiveSceneName ?? string.Empty;
 
-        if (string.Equals(scene, ResultSceneTypoName, StringComparison.Ordinal) ||
-            string.Equals(scene, ResultSceneName, StringComparison.Ordinal))
+        if (IsNetherResultScene(scene))
         {
             AbyssMode mode = _pendingToken.Mode;
             Abort("结算场景直接返回地图");

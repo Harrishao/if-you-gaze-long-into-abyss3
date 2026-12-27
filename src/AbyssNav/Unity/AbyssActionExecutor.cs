@@ -1,5 +1,7 @@
 using System;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
+using IfYouGazeLongIntoAbyss3.Automation.Unity;
+using IfYouGazeLongIntoAbyss3.Sl.Core;
 using Project;
 using Project.Master;
 using Project.Master.NoaMessagePack;
@@ -18,6 +20,7 @@ using Project.Nether.NetherEventPopup;
 using Project.Nether.NetherFloorEventHintBox;
 using Project.Nether.NetherInsuranceApplicationConfirmPopup;
 using Project.Nether.NetherRecoverPopup;
+using Project.Nether.NetherReturnItemSelectionPopup;
 using Project.Nether.NetherShopConfirmPopup;
 using Project.Nether.NetherShopPopup;
 using Project.Nether.NetherTreasurePopup;
@@ -30,6 +33,7 @@ using Project.Shop.Recommend;
 using Project.WafCaptcha;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
 
 namespace IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
 
@@ -57,6 +61,11 @@ public static class AbyssActionExecutor
             return command.Kind switch
             {
                 AbyssNavCommandKind.ClickMapNode => ClickMapNode(command, activeNetherType),
+                AbyssNavCommandKind.AdvanceNetherResult =>
+                    TryInvokeAppButton(ResolveNetherResultNext(), "NetherResult.Next"),
+                AbyssNavCommandKind.DismissFloorEventHint => DismissFloorEventHint(),
+                AbyssNavCommandKind.SelectReturnItem or AbyssNavCommandKind.ConfirmReturnItems =>
+                    ExecuteReturnItems(command),
                 AbyssNavCommandKind.SelectRecoveryChoice => SelectRecoveryOption(command),
                 AbyssNavCommandKind.SelectEventOption => SelectEventOption(command),
                 AbyssNavCommandKind.SelectTreasureOption => SelectTreasureOption(command),
@@ -814,6 +823,55 @@ public static class AbyssActionExecutor
         return TryInvokeAppButton(confirmBtn, $"BoostConfirmPopup.Confirm(tickets={requestedTickets})");
     }
 
+    internal static bool CanAdvanceNetherResult() => IsButtonClickable(ResolveNetherResultNext());
+
+    private static AppButton? ResolveNetherResultNext()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (!AbyssSlCoordinator.IsNetherResultScene(scene.name) ||
+            GameStateObserver.ResolveTopMostPopup() != null || GameStateObserver.DetectInputBlocked())
+        {
+            return null;
+        }
+
+        GameObject? root = GameObject.Find("/ExploreNetherResult");
+        if (root == null || root.scene != scene || root.GetComponent<Project.BattleResult.NetherResult.TopScene>() == null)
+        {
+            return null;
+        }
+
+        return FindChildAppButton(root.transform, "UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next");
+    }
+
+    private static bool ExecuteReturnItems(AbyssNavCommand command)
+    {
+        var popup = AbyssStateAndMapReader.TryGetFrontMostPopup()?.TryCast<NetherReturnItemSelectionPopup>();
+        if (popup == null) return false;
+
+        var items = AbyssStateAndMapReader.ReadReturnItems(popup, out var confirm);
+        var live = AbyssNavCoordinator.PlanReturnItems(items);
+        if (live.Kind != command.Kind || live.OptionSlotIndex != command.OptionSlotIndex) return false;
+
+        if (command.Kind == AbyssNavCommandKind.ConfirmReturnItems)
+        {
+            return TryInvokeAppButton(confirm, "ReturnItemSelection.Send");
+        }
+
+        // Recycled cells repeat thumbnail names. Use the same data index as the game's click handler.
+        if (live.OptionSlotIndex is not int index) return false;
+        popup.ReturnableItemScrollViewController.OnThumbnailClicked(index);
+        Plugin.Log.LogInfo($"[AbyssNav] ReturnItemSelection[{index}] {live.Reason}");
+        return true;
+    }
+
+    private static bool DismissFloorEventHint()
+    {
+        var hint = AbyssStateAndMapReader.TryGetFrontMostPopup()?.TryCast<NetherFloorEventHintBoxPopup>();
+        return hint != null && !GameStateObserver.DetectInputBlocked() &&
+            TryInvokeAppButton(FindChildAppButton(hint.transform, "Anim/FullScreenCloseButton"),
+                "NetherFloorEventHintBoxPopup.FullScreenCloseButton");
+    }
+
     private static bool DismissInfoPopup()
     {
         if (AbyssNavHooks.TryGetActiveCodeReplaceComplete(out _, out AbyssCodeReplaceCompletePopup replaceComplete))
@@ -829,11 +887,6 @@ public static class AbyssActionExecutor
         if (AbyssNavHooks.TryGetActiveCodeReceived(out _, out AbyssCodeReceivedPopup codeReceived))
         {
             return TryDismissPopup(codeReceived, "AbyssCodeReceivedPopup");
-        }
-
-        if (AbyssNavHooks.TryGetActiveFloorEventHintBox(out _, out NetherFloorEventHintBoxPopup floorHint))
-        {
-            return TryDismissPopup(floorHint, "NetherFloorEventHintBoxPopup");
         }
 
         if (AbyssNavHooks.TryGetActiveHintBox(out _, out HintBoxPopup hintBox))

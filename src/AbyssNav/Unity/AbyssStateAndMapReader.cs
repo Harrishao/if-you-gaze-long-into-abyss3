@@ -55,6 +55,7 @@ public sealed class AbyssActivePopupSnapshot
     public AbyssNavPopupKind Kind { get; init; } = AbyssNavPopupKind.None;
     public List<AbyssEventOptionSnapshot>? EventOptions { get; init; }
     public List<AbyssShopItemSnapshot>? ShopItems { get; init; }
+    public AbyssReturnItemsSnapshot? ReturnItems { get; init; }
     public int CodeCandidateCount { get; init; }
     public List<string>? CodeCandidateSummaries { get; init; }
     public AbyssCodeSelectPopupSnapshot? CodeSelectSnapshot { get; init; }
@@ -744,6 +745,14 @@ public static class AbyssStateAndMapReader
 
         switch (kind)
         {
+            case AbyssNavPopupKind.ReturnItemSelectionPopup:
+                return new AbyssActivePopupSnapshot
+                {
+                    Kind = kind,
+                    InventorySignature = inventorySignature,
+                    ReturnItems = ReadReturnItems(frontMost?.TryCast<NetherReturnItemSelectionPopup>(), out _)
+                };
+
             case AbyssNavPopupKind.EventPopup:
                 if (AbyssNavHooks.TryGetActiveEvent(out NetherEventPopupController evCtrl, out _))
                 {
@@ -873,6 +882,27 @@ public static class AbyssStateAndMapReader
         }
     }
 
+    internal static AbyssReturnItemsSnapshot? ReadReturnItems(NetherReturnItemSelectionPopup? popup, out AppButton? confirm)
+    {
+        confirm = null;
+        if (popup == null || GameStateObserver.DetectInputBlocked()) return null;
+        if (AbyssNavHooks.TryGetActiveReturnItems(out var controller, out var captured) &&
+            captured.Pointer == popup.Pointer && controller._isProcessingRequest)
+        {
+            return null;
+        }
+
+        var list = popup.ReturnableItemScrollViewController;
+        var items = list?._contentModelList;
+        var selected = list?.SelectedContentIndexList;
+        if (list == null || !list.gameObject.activeInHierarchy || items == null || selected == null) return null;
+
+        var indices = new int[selected.Count];
+        for (int i = 0; i < indices.Length; i++) indices[i] = selected[i];
+        confirm = FindChildAppButton(popup.transform, "Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm");
+        return new AbyssReturnItemsSnapshot(items.Count, list._maxSelectedCount, indices, IsAppButtonReady(confirm));
+    }
+
     private static AbyssNavPopupKind ResolveTopPopupKind(PopupBase? frontMost, out string? blockingReason)
     {
         blockingReason = null;
@@ -912,7 +942,7 @@ public static class AbyssStateAndMapReader
             if (frontMost.TryCast<ErosionPointNotificationPopup>() != null) return AbyssNavPopupKind.ErosionNotificationPopup;
             if (frontMost.TryCast<NetherErosionCautionPopup>() != null) return AbyssNavPopupKind.ErosionCautionPopup;
             if (frontMost.TryCast<NetherSkipPopup>() != null) return AbyssNavPopupKind.SkipPopup;
-            if (frontMost.TryCast<NetherFloorEventHintBoxPopup>() != null) return AbyssNavPopupKind.HintBoxPopup;
+            if (frontMost.TryCast<NetherFloorEventHintBoxPopup>() != null) return AbyssNavPopupKind.FloorEventHintBoxPopup;
             if (frontMost.TryCast<HintBoxPopup>() != null) return AbyssNavPopupKind.HintBoxPopup;
             if (frontMost.TryCast<NetherContentAcquiredPopup>() != null) return AbyssNavPopupKind.ContentAcquiredPopup;
 
@@ -924,8 +954,7 @@ public static class AbyssStateAndMapReader
 
             if (frontMost.TryCast<NetherReturnItemSelectionPopup>() != null)
             {
-                blockingReason = "深渊带回道具选择弹窗，暂停等待人工处理";
-                return AbyssNavPopupKind.ManualDecisionBlockingPopup;
+                return AbyssNavPopupKind.ReturnItemSelectionPopup;
             }
 
             if (frontMost.TryCast<NetherInsuranceApplicationConfirmPopup>() != null ||
@@ -975,7 +1004,7 @@ public static class AbyssStateAndMapReader
 
         if (AbyssNavHooks.TryGetActiveShopConfirm(out _, out _)) return AbyssNavPopupKind.ShopConfirmPopup;
         if (AbyssNavHooks.TryGetActiveBoostConfirm(out _, out _)) return AbyssNavPopupKind.BoostConfirmPopup;
-        if (AbyssNavHooks.TryGetActiveFloorEventHintBox(out _, out _)) return AbyssNavPopupKind.HintBoxPopup;
+        if (AbyssNavHooks.TryGetActiveFloorEventHintBox(out _, out _)) return AbyssNavPopupKind.FloorEventHintBoxPopup;
         if (AbyssNavHooks.TryGetActiveHintBox(out _, out _)) return AbyssNavPopupKind.HintBoxPopup;
         if (AbyssNavHooks.TryGetActiveContentAcquired(out _, out _)) return AbyssNavPopupKind.ContentAcquiredPopup;
         if (AbyssNavHooks.TryGetActiveSkip(out _, out _)) return AbyssNavPopupKind.SkipPopup;

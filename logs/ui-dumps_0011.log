@@ -1,0 +1,316 @@
+﻿========== [UI DUMP 2026-12-27 23:16:45] ==========
+Mouse: (311, 476) | Screen: 1294x1018
+ActiveScenes: Nether*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)
+RaycastHits (6):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button/Ray
+    [ACTIVE] Depth=29, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV
+    [ACTIVE] Depth=18, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=5, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Nether/Anim/UI/UICanvas/RootUI/UIGroup/UI/TouchGuard
+    [ACTIVE] Depth=80, Layer=0, Order=1
+    [Absl.UI.RaycastReceiver]
+  #4 Nether/Anim/Map/MapCanvas/RootUI/UIGroup/Stage/Back/MapFloor_Triple_BattleBoss(Clone)/Anim/Button/Ray_DragIgnored
+    [ACTIVE] Depth=434, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #5 Nether/Anim/Map/MapCanvas/RootUI/UIGroup/Stage/Back/MapFloor_Single_Shop(Clone)/Anim/Button/Ray_DragIgnored
+    [ACTIVE] Depth=408, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)]:
+  Components: [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Nether.NetherReturnItemSelectionPopup.NetherReturnItemSelectionPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (5):
+    - Anim/TextTitle: "拠点に送るアイテムを選択してください"
+    - Anim/TextTitle/TextPositive: "拠点に送ったアイテムは、探索に失敗しても獲得できます。"
+    - Anim/Contnet/ItemList/Head/TextTitle: "アイテム一覧"
+    - Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "送らない"
+    - Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "送る"
+  Buttons (13):
+    - [ACTIVE] Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="送らない"
+    - [ACTIVE] Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm | Button(interactable=False, raycast=True) | Text="送る"
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (4)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (3)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (4)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator, UniRx.Triggers.ObservablePointerUpTrigger, UniRx.Triggers.ObservablePointerDownTrigger] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting | [Project.Outgame.UI.ThumbnailReadinessView]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether | [Project.Outgame.UI.NetherItemThumbnail]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1) | [Project.Outgame.UI.ContentThumbnail, Project.Outgame.UIParts.SelectableView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup, UnityEngine.UI.LayoutElement]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container | [UnityEngine.UI.VerticalLayoutGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV | [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List | [UnityEngine.UI.Image, UnityEngine.CanvasGroup, Project.Nether.NetherReturnItemSelectionPopup.NetherReturnableItemScrollViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone) | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Nether.NetherReturnItemSelectionPopup.NetherReturnItemSelectionPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator, UniRx.Triggers.ObservablePointerUpTrigger, UniRx.Triggers.ObservablePointerDownTrigger] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Fade | [UnityEngine.CanvasGroup]
+  [ACTIVE] RootUI/Fade/Base | [no-components]
+  [ACTIVE] RootUI/Fade/Info | [no-components]
+  [ACTIVE] RootUI/Fade/State | [no-components]
+  [ACTIVE] RootUI/Fade/Base/SpriteBg | [UnityEngine.UI.Image, Project.Outgame.UIParts.EquipmentThumbBackgroundSpriteSwitcher]
+  [ACTIVE] RootUI/Fade/Base/SpriteIconShadow | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Fade/Base/SpriteIcon | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition | [Project.Outgame.UIParts.PositionViewSwitcher]
+  [inactive] RootUI/Fade/State/New | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.Shop.PaymentShop.SingleStateSyncAnimator]
+  [inactive] RootUI/Fade/State/Label_Rare | [no-components]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition/Forward | [no-components]
+  [inactive] RootUI/Fade/Info/ObjectPosition/Back | [no-components]
+  [inactive] RootUI/Fade/Info/ObjectPosition/Assist | [no-components]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition/None | [no-components]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition/CategoryIcon | [no-components]
+  [inactive (self=true)] RootUI/Fade/State/New/Icon | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/New/Common_GFont_New03 | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/New/Common_GFont_New02 | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/New/Common_GFont_New01 | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/Label_Rare/GFont_SRare | [UnityEngine.UI.Image]
+===================================================
+
+========== [UI DUMP 2026-12-27 23:16:46] ==========
+Mouse: (450, 472) | Screen: 1294x1018
+ActiveScenes: Nether*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)
+RaycastHits (5):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button/Ray
+    [ACTIVE] Depth=38, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV
+    [ACTIVE] Depth=18, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=5, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Nether/Anim/UI/UICanvas/RootUI/UIGroup/UI/TouchGuard
+    [ACTIVE] Depth=80, Layer=0, Order=1
+    [Absl.UI.RaycastReceiver]
+  #4 Nether/Anim/Map/MapCanvas/RootUI/UIGroup/Stage/Back/MapFloor_Triple_BattleBoss(Clone)/Anim/Button/Ray_DragIgnored
+    [ACTIVE] Depth=434, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)]:
+  Components: [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Nether.NetherReturnItemSelectionPopup.NetherReturnItemSelectionPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (5):
+    - Anim/TextTitle: "拠点に送るアイテムを選択してください"
+    - Anim/TextTitle/TextPositive: "拠点に送ったアイテムは、探索に失敗しても獲得できます。"
+    - Anim/Contnet/ItemList/Head/TextTitle: "アイテム一覧"
+    - Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "送らない"
+    - Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "送る"
+  Buttons (13):
+    - [ACTIVE] Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="送らない"
+    - [ACTIVE] Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm | Button(interactable=False, raycast=True) | Text="送る"
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (4)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (3)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (4)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator, UniRx.Triggers.ObservablePointerUpTrigger, UniRx.Triggers.ObservablePointerDownTrigger] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting | [Project.Outgame.UI.ThumbnailReadinessView]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether | [Project.Outgame.UI.NetherItemThumbnail]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2) | [Project.Outgame.UI.ContentThumbnail, Project.Outgame.UIParts.SelectableView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup, UnityEngine.UI.LayoutElement]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container | [UnityEngine.UI.VerticalLayoutGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV | [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List | [UnityEngine.UI.Image, UnityEngine.CanvasGroup, Project.Nether.NetherReturnItemSelectionPopup.NetherReturnableItemScrollViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone) | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Nether.NetherReturnItemSelectionPopup.NetherReturnItemSelectionPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator, UniRx.Triggers.ObservablePointerUpTrigger, UniRx.Triggers.ObservablePointerDownTrigger] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Fade | [UnityEngine.CanvasGroup]
+  [ACTIVE] RootUI/Fade/Base | [no-components]
+  [ACTIVE] RootUI/Fade/Info | [no-components]
+  [ACTIVE] RootUI/Fade/State | [no-components]
+  [ACTIVE] RootUI/Fade/Base/SpriteBg | [UnityEngine.UI.Image, Project.Outgame.UIParts.EquipmentThumbBackgroundSpriteSwitcher]
+  [ACTIVE] RootUI/Fade/Base/SpriteIconShadow | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Fade/Base/SpriteIcon | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition | [Project.Outgame.UIParts.PositionViewSwitcher]
+  [inactive] RootUI/Fade/State/New | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.Shop.PaymentShop.SingleStateSyncAnimator]
+  [inactive] RootUI/Fade/State/Label_Rare | [no-components]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition/Forward | [no-components]
+  [inactive] RootUI/Fade/Info/ObjectPosition/Back | [no-components]
+  [inactive] RootUI/Fade/Info/ObjectPosition/Assist | [no-components]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition/None | [no-components]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition/CategoryIcon | [no-components]
+  [inactive (self=true)] RootUI/Fade/State/New/Icon | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/New/Common_GFont_New03 | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/New/Common_GFont_New02 | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/New/Common_GFont_New01 | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/Label_Rare/GFont_SRare | [UnityEngine.UI.Image]
+===================================================
+
+========== [UI DUMP 2026-12-27 23:16:48] ==========
+Mouse: (581, 478) | Screen: 1294x1018
+ActiveScenes: Nether*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)
+RaycastHits (7):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button/Ray
+    [ACTIVE] Depth=47, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV
+    [ACTIVE] Depth=18, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=5, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Nether/Anim/UI/UICanvas/RootUI/UIGroup/UI/TouchGuard
+    [ACTIVE] Depth=80, Layer=0, Order=1
+    [Absl.UI.RaycastReceiver]
+  #4 Nether/Anim/Map/MapCanvas/RootUI/UIGroup/Stage/Back/MapFloor_Triple_BattleBoss(Clone)/Anim/Button/Ray_DragIgnored
+    [ACTIVE] Depth=434, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #5 Nether/Anim/Map/MapCanvas/RootUI/UIGroup/Stage/Back/MapRoad_Light(Clone)/Anim/Button/Ray_DragIgnored
+    [ACTIVE] Depth=423, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #6 Nether/Anim/Map/MapCanvas/RootUI/UIGroup/Stage/Back/MapFloor_Double_Shop(Clone)/Anim/Button/Ray_DragIgnored
+    [ACTIVE] Depth=415, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)]:
+  Components: [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Nether.NetherReturnItemSelectionPopup.NetherReturnItemSelectionPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (5):
+    - Anim/TextTitle: "拠点に送るアイテムを選択してください"
+    - Anim/TextTitle/TextPositive: "拠点に送ったアイテムは、探索に失敗しても獲得できます。"
+    - Anim/Contnet/ItemList/Head/TextTitle: "アイテム一覧"
+    - Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "送らない"
+    - Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "送る"
+  Buttons (13):
+    - [ACTIVE] Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="送らない"
+    - [ACTIVE] Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm | Button(interactable=False, raycast=True) | Text="送る"
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (4)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (3)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (4)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | Button(interactable=True, raycast=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator, UniRx.Triggers.ObservablePointerUpTrigger, UniRx.Triggers.ObservablePointerDownTrigger] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting | [Project.Outgame.UI.ThumbnailReadinessView]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether | [Project.Outgame.UI.NetherItemThumbnail]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5) | [Project.Outgame.UI.ContentThumbnail, Project.Outgame.UIParts.SelectableView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup, UnityEngine.UI.LayoutElement]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container | [UnityEngine.UI.VerticalLayoutGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV | [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List | [UnityEngine.UI.Image, UnityEngine.CanvasGroup, Project.Nether.NetherReturnItemSelectionPopup.NetherReturnableItemScrollViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone) | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Nether.NetherReturnItemSelectionPopup.NetherReturnItemSelectionPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/RootUI/Fade/EquipmentNether/Thumbnail_Equipment_Nether/Waiting/Button]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator, UniRx.Triggers.ObservablePointerUpTrigger, UniRx.Triggers.ObservablePointerDownTrigger] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Fade | [UnityEngine.CanvasGroup]
+  [ACTIVE] RootUI/Fade/Base | [no-components]
+  [ACTIVE] RootUI/Fade/Info | [no-components]
+  [ACTIVE] RootUI/Fade/State | [no-components]
+  [ACTIVE] RootUI/Fade/Base/SpriteBg | [UnityEngine.UI.Image, Project.Outgame.UIParts.EquipmentThumbBackgroundSpriteSwitcher]
+  [ACTIVE] RootUI/Fade/Base/SpriteIconShadow | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Fade/Base/SpriteIcon | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition | [Project.Outgame.UIParts.PositionViewSwitcher]
+  [inactive] RootUI/Fade/State/New | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.Shop.PaymentShop.SingleStateSyncAnimator]
+  [inactive] RootUI/Fade/State/Label_Rare | [no-components]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition/Forward | [no-components]
+  [inactive] RootUI/Fade/Info/ObjectPosition/Back | [no-components]
+  [inactive] RootUI/Fade/Info/ObjectPosition/Assist | [no-components]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition/None | [no-components]
+  [ACTIVE] RootUI/Fade/Info/ObjectPosition/CategoryIcon | [no-components]
+  [inactive (self=true)] RootUI/Fade/State/New/Icon | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/New/Common_GFont_New03 | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/New/Common_GFont_New02 | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/New/Common_GFont_New01 | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Fade/State/Label_Rare/GFont_SRare | [UnityEngine.UI.Image]
+===================================================
+
+========== [UI DUMP 2026-12-27 23:16:52] ==========
+Mouse: (984, 226) | Screen: 1294x1018
+ActiveScenes: Nether*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=198, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=5, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #2 Nether/Anim/UI/UICanvas/RootUI/UIGroup/UI/TouchGuard
+    [ACTIVE] Depth=80, Layer=0, Order=1
+    [Absl.UI.RaycastReceiver]
+  #3 Nether/Anim/Map/MapCanvas/RootUI/UIGroup/Stage/Back/MapFloor_Triple_BattleBoss(Clone)/Anim/Button/Ray_DragIgnored
+    [ACTIVE] Depth=434, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)]:
+  Components: [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Nether.NetherReturnItemSelectionPopup.NetherReturnItemSelectionPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (8):
+    - Anim/TextTitle: "拠点に送るアイテムを選択してください"
+    - Anim/TextTitle/TextPositive: "拠点に送ったアイテムは、探索に失敗しても獲得できます。"
+    - Anim/Contnet/ItemList/Head/TextTitle: "アイテム一覧"
+    - Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "送らない"
+    - Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "送る"
+    - Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (1)/Select/Label/Text: "選択中"
+    - Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (2)/Select/Label/Text: "選択中"
+    - Anim/Contnet/ItemList/List/ScrollerV/Container/CellView(Clone)/Thumbnail_ContentAll_Nether (5)/Select/Label/Text: "選択中"
+  Buttons (2):
+    - [ACTIVE] Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="送らない"
+    - [ACTIVE] Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="送る"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone) | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Nether.NetherReturnItemSelectionPopup.NetherReturnItemSelectionPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_SelectItemSendBase(Clone)/Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="送る"
+===================================================
+

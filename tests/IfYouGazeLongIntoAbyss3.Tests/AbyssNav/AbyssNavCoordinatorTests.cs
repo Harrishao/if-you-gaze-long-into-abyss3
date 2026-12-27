@@ -86,6 +86,159 @@ public sealed class AbyssNavCoordinatorTests
     }
 
     [Fact]
+    public void Tick_NetherResult_WaitsForNextAndResumesOnMap()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        var frame = new AbyssNavFrameInput
+        {
+            ActiveSceneName = "ExplorarionNetherResult",
+            UnscaledDeltaTime = 1f,
+            CanAdvanceNetherResult = true
+        };
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        coordinator.SetEnabled(true);
+        frame.CanAdvanceNetherResult = false;
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.CanAdvanceNetherResult = true;
+        frame.UnscaledDeltaTime = 0.25f;
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        Assert.Equal(AbyssNavCommandKind.AdvanceNetherResult, coordinator.Tick(frame).Kind);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+
+        frame.ActiveSceneName = "Nether";
+        frame.IsInNetherMapScene = true;
+        frame.MapSnapshot = MakeSimpleMap();
+        frame.UnscaledDeltaTime = 1f;
+        Assert.Equal(AbyssNavCommandKind.ClickMapNode, coordinator.Tick(frame).Kind);
+    }
+
+    [Theory]
+    [InlineData("ExplorarionNetherResult")]
+    [InlineData("ExplorationNetherResult")]
+    public void Tick_NetherResult_RespectsSlGuardAndBlockingPopup(string scene)
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1f,
+            ActiveSceneName = scene,
+            CanAdvanceNetherResult = true,
+            IsAbyssSlBusy = true
+        };
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.IsAbyssSlBusy = false;
+        frame.IsGlobalGuardHandling = true;
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.IsGlobalGuardHandling = false;
+        frame.ActivePopup = AbyssNavPopupKind.UnknownBlockingPopup;
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.ActivePopup = AbyssNavPopupKind.None;
+        Assert.Equal(AbyssNavCommandKind.AdvanceNetherResult, coordinator.Tick(frame).Kind);
+        frame.ActiveSceneName = "DisasterResult";
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+    }
+
+    [Fact]
+    public void Tick_FloorEventHint_ClosesOnlyTheEventResultBeforeMovingOn()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 0.25f,
+            IsInNetherMapScene = true,
+            MapSnapshot = MakeSimpleMap(),
+            ActivePopup = AbyssNavPopupKind.FloorEventHintBoxPopup
+        };
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        Assert.Equal(AbyssNavCommandKind.DismissFloorEventHint, coordinator.Tick(frame).Kind);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.UnscaledDeltaTime = 1f;
+        frame.ActivePopup = AbyssNavPopupKind.None;
+        Assert.Equal(AbyssNavCommandKind.ClickMapNode, coordinator.Tick(frame).Kind);
+        frame.ActivePopup = AbyssNavPopupKind.HintBoxPopup;
+        Assert.Equal(AbyssNavCommandKind.DismissPopup, coordinator.Tick(frame).Kind);
+    }
+
+    [Fact]
+    public void Tick_ReturnItems_FillsInListOrderThenConfirmsAndResumesMap()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1f,
+            IsInNetherMapScene = true,
+            MapSnapshot = MakeSimpleMap(),
+            ActivePopup = AbyssNavPopupKind.ReturnItemSelectionPopup,
+            ReturnItems = new(11, 3, Array.Empty<int>(), false)
+        };
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        coordinator.SetEnabled(true);
+        for (int i = 0; i < 3; i++)
+        {
+            // The send button can be enabled before all slots are filled.
+            frame.ReturnItems = new(11, 3, Enumerable.Range(0, i).ToArray(), i > 0);
+            var cmd = coordinator.Tick(frame);
+            Assert.Equal(AbyssNavCommandKind.SelectReturnItem, cmd.Kind);
+            Assert.Equal(i, cmd.OptionSlotIndex);
+            frame.UnscaledDeltaTime = 0.1f;
+            Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+            frame.UnscaledDeltaTime = 1f;
+        }
+
+        frame.ReturnItems = new(11, 3, new[] { 0, 1, 2 }, false);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.ReturnItems = frame.ReturnItems with { CanConfirm = true };
+        Assert.Equal(AbyssNavCommandKind.ConfirmReturnItems, coordinator.Tick(frame).Kind);
+        frame.ActivePopup = AbyssNavPopupKind.None;
+        frame.ReturnItems = null;
+        Assert.Equal(AbyssNavCommandKind.ClickMapNode, coordinator.Tick(frame).Kind);
+    }
+
+    [Fact]
+    public void Tick_ReturnItems_PreservesExistingSelectionAndSendsAllWhenSlotsExceedSupply()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1f,
+            ActivePopup = AbyssNavPopupKind.ReturnItemSelectionPopup,
+            ReturnItems = new(3, 5, new[] { 2, 0 }, true),
+            IsGlobalGuardHandling = true
+        };
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.IsGlobalGuardHandling = false;
+        var cmd = coordinator.Tick(frame);
+        Assert.Equal(AbyssNavCommandKind.SelectReturnItem, cmd.Kind);
+        Assert.Equal(1, cmd.OptionSlotIndex);
+        frame.ReturnItems = new(3, 5, new[] { 2, 0, 1 }, true);
+        Assert.Equal(AbyssNavCommandKind.ConfirmReturnItems, coordinator.Tick(frame).Kind);
+    }
+
+    [Fact]
+    public void Tick_ReturnItems_WaitsForValidListAndCapacityWithoutCancelling()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1f,
+            ActivePopup = AbyssNavPopupKind.ReturnItemSelectionPopup
+        };
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.ReturnItems = new(0, 3, Array.Empty<int>(), true);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.ReturnItems = new(11, 0, Array.Empty<int>(), true);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.ReturnItems = new(11, 2, new[] { 1, 1 }, true);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.ReturnItems = new(11, 2, new[] { 1, 11 }, true);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+    }
+
+    [Fact]
     public void Tick_YieldsImmediatelyWhenSlOrBattleActive()
     {
         var coordinator = new AbyssNavCoordinator();

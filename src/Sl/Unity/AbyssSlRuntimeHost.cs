@@ -456,8 +456,7 @@ public static class AbyssSlRuntimeHost
         string.Equals(sceneName, "NetherTop", StringComparison.Ordinal) ||
         string.Equals(sceneName, AbyssSlCoordinator.BattleSceneName, StringComparison.Ordinal) ||
         string.Equals(sceneName, "Exploration", StringComparison.Ordinal) ||
-        string.Equals(sceneName, AbyssSlCoordinator.ResultSceneName, StringComparison.Ordinal) ||
-        string.Equals(sceneName, AbyssSlCoordinator.ResultSceneTypoName, StringComparison.Ordinal);
+        AbyssSlCoordinator.IsNetherResultScene(sceneName);
 
     private static void LogWarning(string message) => Plugin.Log.LogWarning(message);
 }

@@ -1,0 +1,62 @@
+﻿========== [UI DUMP 2026-12-27 22:44:20] ==========
+Mouse: (1209, 197) | Screen: 1294x1018
+ActiveScenes: ExplorarionNetherResult*
+ActivePages: GlobalMenu
+RaycastHits (1):
+  #0 ExploreNetherResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next/Ray
+    [ACTIVE] Depth=43, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+AncestorChain:
+  - ExploreNetherResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next/Ray | [Absl.UI.RaycastReceiver]
+  - ExploreNetherResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - ExploreNetherResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout | [UnityEngine.UI.HorizontalLayoutGroup]
+  - ExploreNetherResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet | [UnityEngine.CanvasGroup, UnityEngine.UI.HorizontalLayoutGroup]
+  - ExploreNetherResult/UICanvas/UIRoot/UIGroup/RightContents | [UnityEngine.CanvasGroup]
+  - ExploreNetherResult/UICanvas/UIRoot/UIGroup | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.Common.AnimationEventHandler]
+  - ExploreNetherResult/UICanvas/UIRoot | [UnityEngine.CanvasGroup]
+  - ExploreNetherResult/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - ExploreNetherResult | [Project.BattleResult.NetherResult.TopScene]
+ContainerSubtree [ExploreNetherResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="下一步"
+  [ACTIVE] RootUI/Parts/Text/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+===================================================
+
+========== [UI DUMP 2026-12-27 22:44:45] ==========
+Mouse: (643, 376) | Screen: 1294x1018
+ActiveScenes: Nether*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_HintBoxNetherEvent(Clone)
+RaycastHits (2):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=5, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #1 Nether/Anim/UI/UICanvas/RootUI/UIGroup/UI/TouchGuard
+    [ACTIVE] Depth=66, Layer=0, Order=1
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_HintBoxNetherEvent(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Nether.NetherFloorEventHintBox.NetherFloorEventHintBoxPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (4):
+    - Anim/Box/Layout/TextTitle: "<color=#4cf37b>浸食率20減少</color>,<color=#ff8232>アビスコイン40個消費</color>"
+    - Anim/Box/Layout/Text: "探索队把几件物资放在原地，试着作为标记。\n如果再次看见这些物资，就说明一直在同一处打转。\n结果之后再也没有见到那些物资。就当是买了个安心吧。"
+    - Anim/Box/Next/Text: "確認して次へ"
+    - Anim/Box/Next/Text_Over: "確認して次へ"
+  Buttons (1):
+    - [ACTIVE] Anim/FullScreenCloseButton | Button(interactable=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea]:
+  [ACTIVE] . | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  [ACTIVE] Mask | [UnityEngine.UI.Image, UnityEngine.Animator, UnityEngine.CanvasGroup]
+===================================================
+

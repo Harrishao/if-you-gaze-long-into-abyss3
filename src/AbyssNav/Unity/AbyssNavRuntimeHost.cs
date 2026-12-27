@@ -207,6 +207,9 @@ public static class AbyssNavRuntimeHost
                     activeType,
                     slRules,
                     telemetry.FloorLevel ?? mapSnapshot?.FloorLevel);
+            bool canAdvanceResult = AbyssSlCoordinator.IsNetherResultScene(activeScene) &&
+                                    popupSnap.Kind == AbyssNavPopupKind.None &&
+                                    AbyssActionExecutor.CanAdvanceNetherResult();
 
             AbyssNavCommand cmd;
             AbyssNavStatusSnapshot status;
@@ -218,6 +221,8 @@ public static class AbyssNavRuntimeHost
                 var input = new AbyssNavFrameInput
                 {
                     UnscaledDeltaTime = unscaledDt,
+                    ActiveSceneName = activeScene,
+                    CanAdvanceNetherResult = canAdvanceResult,
                     IsInNetherMapScene = inNetherMap,
                     IsInExplorationScene = inExploration,
                     IsBattleActive = isBattleActive,
@@ -225,6 +230,7 @@ public static class AbyssNavRuntimeHost
                     ActivePopup = popupSnap.Kind,
                     ActivePopupEventOptions = popupSnap.EventOptions,
                     ActivePopupShopItems = popupSnap.ShopItems,
+                    ReturnItems = popupSnap.ReturnItems,
                     CodeCandidateCount = popupSnap.CodeCandidateCount,
                     CodeCandidateSummaries = popupSnap.CodeCandidateSummaries,
                     MapSnapshot = mapSnapshot,

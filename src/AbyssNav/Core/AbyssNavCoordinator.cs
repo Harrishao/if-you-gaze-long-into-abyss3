@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 
 namespace IfYouGazeLongIntoAbyss3.AbyssNav.Core;
@@ -13,6 +14,7 @@ public sealed class AbyssNavCoordinator
 
     private float _cooldownRemaining;
     private float _popupElapsed;
+    private float _resultReadyElapsed;
     private AbyssNavPopupKind _lastPopup = AbyssNavPopupKind.None;
     private AbyssMode? _lastMapMode;
     private string? _pendingErosionNodeKey;
@@ -50,6 +52,7 @@ public sealed class AbyssNavCoordinator
             _settings.CodePickerObserveOnly = false;
             _codeTransaction.Resume();
             _cooldownRemaining = 0f;
+            _resultReadyElapsed = 0f;
             _popupElapsed = 0f;
             _lastPopup = AbyssNavPopupKind.None;
             State = AbyssNavState.Running;
@@ -204,6 +207,13 @@ public sealed class AbyssNavCoordinator
         }
         _popupElapsed += dt;
 
+        bool inResult = AbyssSlCoordinator.IsNetherResultScene(input.ActiveSceneName);
+        _resultReadyElapsed = inResult && input.CanAdvanceNetherResult &&
+            input.ActivePopup == AbyssNavPopupKind.None && !input.IsGlobalGuardHandling &&
+            !input.IsAbyssSlBusy && !input.IsBattleActive
+            ? _resultReadyElapsed + dt
+            : 0f;
+
         if (!_settings.Enabled)
         {
             State = AbyssNavState.Idle;
@@ -339,6 +349,21 @@ public sealed class AbyssNavCoordinator
             return HandlePopup(input, map);
         }
 
+        if (inResult)
+        {
+            if (!input.CanAdvanceNetherResult || _resultReadyElapsed < PopupSettleSeconds || _cooldownRemaining > 0f)
+            {
+                StatusMessage = "等待深渊战斗结算就绪";
+                return AbyssNavCommand.None(StatusMessage);
+            }
+
+            return IssueAction(new AbyssNavCommand
+            {
+                Kind = AbyssNavCommandKind.AdvanceNetherResult,
+                Reason = "深渊战斗结算，点击下一步"
+            });
+        }
+
         if (!input.IsInNetherMapScene)
         {
             return AbyssNavCommand.None("不在深渊地图场景");
@@ -434,6 +459,21 @@ public sealed class AbyssNavCoordinator
 
         switch (input.ActivePopup)
         {
+            case AbyssNavPopupKind.ReturnItemSelectionPopup:
+            {
+                AbyssNavCommand next = PlanReturnItems(input.ReturnItems);
+                if (next.Kind != AbyssNavCommandKind.None) return IssueAction(next);
+                StatusMessage = next.Reason;
+                return next;
+            }
+
+            case AbyssNavPopupKind.FloorEventHintBoxPopup:
+                return IssueAction(new AbyssNavCommand
+                {
+                    Kind = AbyssNavCommandKind.DismissFloorEventHint,
+                    Reason = "关闭深渊事件结果提示"
+                });
+
             case AbyssNavPopupKind.ErosionNotificationPopup:
                 return IssueAction(new AbyssNavCommand
                 {
@@ -530,6 +570,42 @@ public sealed class AbyssNavCoordinator
             default:
                 return AbyssNavCommand.None();
         }
+    }
+
+    internal static AbyssNavCommand PlanReturnItems(AbyssReturnItemsSnapshot? items)
+    {
+        if (items == null || items.ItemCount <= 0 || items.MaxSelectedCount <= 0)
+        {
+            return AbyssNavCommand.None("等待送回基地的物资列表就绪");
+        }
+
+        int target = Math.Min(items.ItemCount, items.MaxSelectedCount);
+        var selected = new HashSet<int>(items.SelectedIndices);
+        if (selected.Count != items.SelectedIndices.Count || selected.Count > target ||
+            selected.Any(index => index < 0 || index >= items.ItemCount))
+        {
+            return AbyssNavCommand.None("等待送回物资的选择状态同步");
+        }
+
+        if (selected.Count < target)
+        {
+            int index = 0;
+            while (selected.Contains(index)) index++;
+            return new AbyssNavCommand
+            {
+                Kind = AbyssNavCommandKind.SelectReturnItem,
+                OptionSlotIndex = index,
+                Reason = $"选择第 {index + 1} 件物资送回基地（{selected.Count + 1}/{target}）"
+            };
+        }
+
+        return items.CanConfirm
+            ? new AbyssNavCommand
+            {
+                Kind = AbyssNavCommandKind.ConfirmReturnItems,
+                Reason = $"送回 {target} 件物资并继续探索"
+            }
+            : AbyssNavCommand.None("等待物资送回按钮可用");
     }
 
     private AbyssNavCommand HandleShopPopup(
