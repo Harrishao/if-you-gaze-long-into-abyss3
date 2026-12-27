@@ -177,7 +177,6 @@ export function CodeWeights({
                 max={1000}
                 step={1}
                 value={profile.effects[key]}
-                note={meta.nether1Only ? "仅一深渊常规卡" : meta.note}
                 update={(value) => change({ ...profile, effects: { ...profile.effects, [key]: value } })}
               />
             );
