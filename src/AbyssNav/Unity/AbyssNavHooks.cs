@@ -303,6 +303,15 @@ public static class AbyssNavHooks
         }
     }
 
+    public static void ClearCachedMapModels()
+    {
+        lock (CacheLock)
+        {
+            LatestMapModelsByType.Clear();
+            _latestCreatedMapModel = null;
+        }
+    }
+
     public static void ClearCaches()
     {
         lock (CacheLock)

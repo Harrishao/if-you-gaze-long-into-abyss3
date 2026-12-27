@@ -22,7 +22,8 @@ public static class AbyssNavRuntimeHost
     private const string ExplorationSceneName = "Exploration";
 
     private static readonly object StateLock = new();
-    private static readonly Dictionary<AbyssMode, AbyssMapSnapshot> LatestMaps = new();
+    private static readonly AbyssMapSnapshotCache MapCache = new();
+    private static AbyssMapSnapshot? _lastLiveMap;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -137,8 +138,8 @@ public static class AbyssNavRuntimeHost
 
             _coordinator.LatchErrorPause(reason);
             AbyssMode mode = _lastRefreshedMode;
-            AbyssTelemetrySnapshot? telemetry = LatestMaps.TryGetValue(mode, out AbyssMapSnapshot? map)
-                ? map.Telemetry
+            AbyssTelemetrySnapshot? telemetry = MapCache.TryGet(mode, out AbyssMapSnapshot? map)
+                ? map?.Telemetry
                 : null;
             status = _coordinator.BuildStatusSnapshot(telemetry, _latestStatus.ActiveMode);
             _latestStatus = status;
@@ -165,48 +166,67 @@ public static class AbyssNavRuntimeHost
             TryWarmCodeCatalogCache();
 
             bool inNetherMap = AbyssStateAndMapReader.IsInNetherMapScene(out NetherType? activeMapType);
-            NetherType activeType = activeMapType ?? AbyssStateAndMapReader.DetectPreferredNetherType();
-            AbyssMode activeMode = AbyssStateAndMapReader.ToAbyssMode(activeType);
-
             string activeScene = AbyssSlRuntimeHost.SafeActiveSceneName();
             bool inExploration = string.Equals(activeScene, ExplorationSceneName, StringComparison.Ordinal);
             bool isBattleActive = AbyssSlRuntimeHost.IsNetherBattleActive;
+            bool isNonNetherBattleActive = GeneralSlRuntimeHost.IsBattleActive;
             bool isSlBusy = AbyssSlRuntimeHost.State != AbyssSlState.Idle;
+
+            NetherType activeType = ResolveActiveNetherType(activeMapType, isBattleActive);
+            AbyssMode activeMode = AbyssStateAndMapReader.ToAbyssMode(activeType);
+
+            SyncAbyssPresence(activeScene, inNetherMap, isBattleActive, isSlBusy, isNonNetherBattleActive);
 
             AbyssSlRulesDocument slRules = AbyssSlRuntimeHost.GetRulesDocument();
 
             float now = Time.unscaledTime;
             long dirtyVersion = AbyssNavHooks.MapDirtyVersion;
             bool shouldRefreshMap;
-            AbyssMapSnapshot? mapSnapshot;
+            AbyssMapSnapshot? liveMap;
             lock (StateLock)
             {
                 shouldRefreshMap =
-                    !LatestMaps.TryGetValue(activeMode, out mapSnapshot) ||
+                    _lastLiveMap == null ||
                     activeMode != _lastRefreshedMode ||
                     dirtyVersion != _lastObservedDirtyVersion ||
                     now - _lastMapRefreshTime >= MapRefreshIntervalSeconds;
+                liveMap = _lastLiveMap;
             }
 
             if (shouldRefreshMap)
             {
-                mapSnapshot = AbyssStateAndMapReader.ReadMapSnapshot(activeMode, slRules);
+                liveMap = AbyssStateAndMapReader.ReadMapSnapshot(activeMode, slRules);
+                bool leftAbyss;
                 lock (StateLock)
                 {
-                    LatestMaps[activeMode] = mapSnapshot;
+                    MapCache.Update(
+                        activeMode,
+                        liveMap,
+                        activeScene,
+                        inNetherMap,
+                        isBattleActive,
+                        isSlBusy,
+                        isNonNetherBattleActive,
+                        out leftAbyss);
+                    _lastLiveMap = liveMap;
                     _lastRefreshedMode = activeMode;
                     _lastObservedDirtyVersion = dirtyVersion;
                     _lastMapRefreshTime = now;
                 }
+
+                if (leftAbyss)
+                {
+                    AbyssNavHooks.ClearCachedMapModels();
+                }
             }
 
-            AbyssTelemetrySnapshot telemetry = mapSnapshot?.Telemetry ?? AbyssStateAndMapReader.ReadTelemetry(activeType);
+            AbyssTelemetrySnapshot telemetry = liveMap?.Telemetry ?? AbyssStateAndMapReader.ReadTelemetry(activeType);
             AbyssActivePopupSnapshot popupSnap = inExploration
                 ? new AbyssActivePopupSnapshot()
                 : AbyssStateAndMapReader.ReadActivePopupSnapshot(
                     activeType,
                     slRules,
-                    telemetry.FloorLevel ?? mapSnapshot?.FloorLevel);
+                    telemetry.FloorLevel ?? liveMap?.FloorLevel);
             bool canAdvanceResult = AbyssSlCoordinator.IsNetherResultScene(activeScene) &&
                                     popupSnap.Kind == AbyssNavPopupKind.None &&
                                     AbyssActionExecutor.CanAdvanceNetherResult();
@@ -234,7 +254,7 @@ public static class AbyssNavRuntimeHost
                     ReturnItems = popupSnap.ReturnItems,
                     CodeCandidateCount = popupSnap.CodeCandidateCount,
                     CodeCandidateSummaries = popupSnap.CodeCandidateSummaries,
-                    MapSnapshot = mapSnapshot,
+                    MapSnapshot = liveMap,
                     SlRules = slRules,
                     CodeSelectSnapshot = popupSnap.CodeSelectSnapshot,
                     CodeReplaceListSnapshot = popupSnap.CodeReplaceListSnapshot,
@@ -331,6 +351,8 @@ public static class AbyssNavRuntimeHost
             _coordinator.Pause("插件卸载，自动寻路已停止");
             _latestStatus = _coordinator.BuildStatusSnapshot(null, null);
             _lastObserveLogKey = string.Empty;
+            MapCache.Clear();
+            _lastLiveMap = null;
             AbyssNavHooks.ClearCaches();
             _initialized = false;
         }
@@ -350,17 +372,45 @@ public static class AbyssNavRuntimeHost
         {
             try
             {
+                bool inNetherMap = AbyssStateAndMapReader.IsInNetherMapScene(out NetherType? activeMapType);
+                string activeScene = AbyssSlRuntimeHost.SafeActiveSceneName();
+                bool isBattleActive = AbyssSlRuntimeHost.IsNetherBattleActive;
+                bool isNonNetherBattleActive = GeneralSlRuntimeHost.IsBattleActive;
+                bool isSlBusy = AbyssSlRuntimeHost.State != AbyssSlState.Idle;
+
+                SyncAbyssPresence(activeScene, inNetherMap, isBattleActive, isSlBusy, isNonNetherBattleActive);
+
                 NetherType targetType = requestedMode.HasValue
                     ? AbyssStateAndMapReader.ToNetherType(requestedMode.Value)
-                    : AbyssStateAndMapReader.DetectPreferredNetherType();
+                    : ResolveActiveNetherType(activeMapType, isBattleActive);
                 AbyssMode mode = AbyssStateAndMapReader.ToAbyssMode(targetType);
                 AbyssSlRulesDocument slRules = AbyssSlRuntimeHost.GetRulesDocument();
                 AbyssMapSnapshot fresh = AbyssStateAndMapReader.ReadMapSnapshot(mode, slRules);
+                AbyssMapSnapshot result;
+                bool leftAbyss;
                 lock (StateLock)
                 {
-                    LatestMaps[mode] = fresh;
+                    result = MapCache.Update(
+                        mode,
+                        fresh,
+                        activeScene,
+                        inNetherMap,
+                        isBattleActive,
+                        isSlBusy,
+                        isNonNetherBattleActive,
+                        out leftAbyss);
+                    if (leftAbyss)
+                    {
+                        _lastLiveMap = null;
+                    }
                 }
-                return fresh;
+
+                if (leftAbyss)
+                {
+                    AbyssNavHooks.ClearCachedMapModels();
+                }
+
+                return result;
             }
             catch (Exception ex)
             {
@@ -371,7 +421,7 @@ public static class AbyssNavRuntimeHost
         lock (StateLock)
         {
             AbyssMode mode = requestedMode ?? _lastRefreshedMode;
-            if (LatestMaps.TryGetValue(mode, out AbyssMapSnapshot? cached))
+            if (MapCache.TryGet(mode, out AbyssMapSnapshot? cached) && cached != null)
             {
                 return cached;
             }
@@ -382,6 +432,50 @@ public static class AbyssNavRuntimeHost
                 Mode = mode,
                 Error = "尚未采集到该模式的地图快照"
             };
+        }
+    }
+
+    private static NetherType ResolveActiveNetherType(NetherType? activeMapType, bool isBattleActive)
+    {
+        if (activeMapType.HasValue)
+        {
+            return activeMapType.Value;
+        }
+
+        if (isBattleActive && AbyssSlRuntimeHost.ActiveBattleMode is AbyssMode battleMode)
+        {
+            return AbyssStateAndMapReader.ToNetherType(battleMode);
+        }
+
+        return AbyssStateAndMapReader.DetectPreferredNetherType();
+    }
+
+    private static void SyncAbyssPresence(
+        string activeScene,
+        bool inNetherMap,
+        bool isBattleActive,
+        bool isSlBusy,
+        bool isNonNetherBattleActive)
+    {
+        bool leftAbyss;
+        lock (StateLock)
+        {
+            MapCache.ClearIfLeftAbyss(
+                activeScene,
+                inNetherMap,
+                isBattleActive,
+                isSlBusy,
+                isNonNetherBattleActive,
+                out leftAbyss);
+            if (leftAbyss)
+            {
+                _lastLiveMap = null;
+            }
+        }
+
+        if (leftAbyss)
+        {
+            AbyssNavHooks.ClearCachedMapModels();
         }
     }
 
@@ -573,8 +667,8 @@ public static class AbyssNavRuntimeHost
         {
             _coordinator.ResumeCodePicker();
             AbyssMode mode = _lastRefreshedMode;
-            AbyssTelemetrySnapshot? telemetry = LatestMaps.TryGetValue(mode, out AbyssMapSnapshot? map)
-                ? map.Telemetry
+            AbyssTelemetrySnapshot? telemetry = MapCache.TryGet(mode, out AbyssMapSnapshot? map)
+                ? map?.Telemetry
                 : null;
             status = _coordinator.BuildStatusSnapshot(telemetry, _latestStatus.ActiveMode);
             _latestStatus = status;
@@ -727,7 +821,7 @@ public static class AbyssNavRuntimeHost
         {
             lock (StateLock)
             {
-                if (LatestMaps.TryGetValue(mode, out AbyssMapSnapshot? map))
+                if (MapCache.TryGet(mode, out AbyssMapSnapshot? map) && map != null)
                 {
                     partyMembers = map.Telemetry?.PartyMembers;
                 }
@@ -829,8 +923,8 @@ public static class AbyssNavRuntimeHost
 
             toSave = _coordinator.Settings;
             AbyssMode mode = _lastRefreshedMode;
-            AbyssTelemetrySnapshot? telemetry = LatestMaps.TryGetValue(mode, out AbyssMapSnapshot? map)
-                ? map.Telemetry
+            AbyssTelemetrySnapshot? telemetry = MapCache.TryGet(mode, out AbyssMapSnapshot? map)
+                ? map?.Telemetry
                 : null;
             status = _coordinator.BuildStatusSnapshot(telemetry, _latestStatus.ActiveMode);
             _latestStatus = status;
@@ -852,8 +946,8 @@ public static class AbyssNavRuntimeHost
             _coordinator.Pause(reason);
             toSave = _coordinator.Settings;
             AbyssMode mode = _lastRefreshedMode;
-            AbyssTelemetrySnapshot? telemetry = LatestMaps.TryGetValue(mode, out AbyssMapSnapshot? map)
-                ? map.Telemetry
+            AbyssTelemetrySnapshot? telemetry = MapCache.TryGet(mode, out AbyssMapSnapshot? map)
+                ? map?.Telemetry
                 : null;
             status = _coordinator.BuildStatusSnapshot(telemetry, _latestStatus.ActiveMode);
             _latestStatus = status;
