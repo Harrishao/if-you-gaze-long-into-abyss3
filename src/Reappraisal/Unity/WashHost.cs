@@ -19,9 +19,17 @@ internal static class WashHost
     private static int _tickets, _cost;
     private static float _interval;
     private static bool _busy;
+    private static bool _started;
     private static IntPtr _controller;
     internal static bool Active => Run.Active;
-    internal static void Stop() { if (Active) Run.Stop("已停止，请在游戏中处理未确认的结果"); }
+    internal static bool ConsumeStarted()
+    {
+        bool started = _started;
+        _started = false;
+        return started;
+    }
+    internal static void Stop() => Stop("已停止，请在游戏中处理未确认的结果");
+    internal static void Stop(string reason) { if (Active) Run.Stop(reason); }
 
     private static EquipmentDataStore Inventory()
     {
@@ -69,6 +77,7 @@ internal static class WashHost
                                     _target = selected;
                                     _controller = IntPtr.Zero;
                                     _interval = 0;
+                                    _started = true;
                                 }
                             }
                         }
@@ -91,9 +100,15 @@ internal static class WashHost
         if (busy && Active) Run.Stop("其他自动任务已启动，停止洗练");
     }
 
-    internal static void Tick(float dt)
+    internal static void Tick(float dt, bool isGlobalGuardHandling = false, string? guardMessage = null)
     {
         if (!Active || _target == null) return;
+        if (isGlobalGuardHandling)
+        {
+            _interval = 0;
+            Run.PauseForGuard(guardMessage, dt);
+            return;
+        }
         _interval += dt;
         if (_interval < 0.15f) return;
         try
@@ -119,6 +134,7 @@ internal static class WashHost
         WashFrame Frame(Screen screen, Roll? roll = null, int before = -1, int after = -1) =>
             new(screen, _tickets, _cost, before, after, AppraisalHooks.Epoch, roll);
         var top = GameStateObserver.ResolveTopMostPopup();
+        if (top != null && top.TryCast<ErrorPopup>() != null) return Frame(Screen.Wait);
         if (top != null && top.TryCast<UsePurchasePointPopup>() != null)
         {
             Run.Stop("出现点数消费弹窗，已停止");

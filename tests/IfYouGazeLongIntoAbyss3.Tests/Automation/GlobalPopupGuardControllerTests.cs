@@ -273,4 +273,95 @@ public class GlobalPopupGuardControllerTests
         Assert.True(guard.Tick(captcha, ctx, 0.1f).TriggerHardPause);
     }
 
+    [Fact]
+    public void ReappraisalOnly_RetriesTransientErrorAndHardPausesFatalErrorOrCaptcha()
+    {
+        var guard = new GlobalPopupGuardController { MaxErrorRetries = 2 };
+        var ctx = new GlobalPopupGuardContext(AutoDismissPopupsEnabled: true, ReappraisalActive: true);
+
+        var retryable = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Unknown,
+            RawSceneName: "Party",
+            IsInputBlocked: true,
+            Kind: GlobalPopupKind.ErrorPopup,
+            TypeName: "Project.ErrorPopup",
+            ConfirmButtonText: "リトライ",
+            ConfirmButtonClickable: true,
+            ErrorMetadata: new ErrorPopupHookMetadata(
+                ErrorPopupOriginKind.ClientTimeoutRetryOnly,
+                ErrorCodeCategory.RetryableTransient,
+                -101,
+                true,
+                "System Message",
+                "通信がタイムアウトしました。"));
+
+        var d1 = guard.Tick(retryable, ctx, 0.016f);
+        Assert.True(d1.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.ClickErrorPopupRetry, d1.Action);
+        Assert.False(d1.TriggerHardPause);
+
+        var d2 = guard.Tick(retryable, ctx, 2.0f);
+        Assert.Equal(GlobalPopupActionKind.ClickErrorPopupRetry, d2.Action);
+
+        var exhausted = guard.Tick(retryable, ctx, 3.0f);
+        Assert.True(exhausted.InterceptFrame);
+        Assert.True(exhausted.TriggerHardPause);
+        Assert.Contains("上限", exhausted.PauseReason);
+
+        var fatal = retryable with
+        {
+            ConfirmButtonText = "タイトルへ",
+            ErrorMetadata = new ErrorPopupHookMetadata(
+                ErrorPopupOriginKind.VoidRebootRequest,
+                ErrorCodeCategory.FatalNonRetryable,
+                0,
+                false,
+                "System Message",
+                "メンテナンス中です。")
+        };
+        var fatalDecision = guard.Tick(fatal, ctx, 0.1f);
+        Assert.True(fatalDecision.InterceptFrame);
+        Assert.True(fatalDecision.TriggerHardPause);
+        Assert.Equal(GlobalPopupActionKind.None, fatalDecision.Action);
+
+        var captcha = new GlobalPopupSnapshot(
+            RawSceneName: "Party",
+            Kind: GlobalPopupKind.WafCaptcha,
+            TypeName: "Project.WafCaptcha.WafCaptchaPopup");
+        var captchaDecision = guard.Tick(captcha, ctx, 0.1f);
+        Assert.True(captchaDecision.InterceptFrame);
+        Assert.True(captchaDecision.TriggerHardPause);
+    }
+
+    [Theory]
+    [InlineData(GlobalPopupKind.UnsafePurchaseConfirm)]
+    [InlineData(GlobalPopupKind.RecommendPack)]
+    [InlineData(GlobalPopupKind.RecommendInfo)]
+    [InlineData(GlobalPopupKind.ConfirmButtonTwo)]
+    [InlineData(GlobalPopupKind.TextNotice)]
+    [InlineData(GlobalPopupKind.TextWithNote)]
+    [InlineData(GlobalPopupKind.HintBox)]
+    [InlineData(GlobalPopupKind.ImageBanner)]
+    [InlineData(GlobalPopupKind.VipRankUp)]
+    [InlineData(GlobalPopupKind.PlayerLvUp)]
+    public void ReappraisalOnly_PassesThroughNonErrorPopupsEvenWhenAutoDismissEnabled(GlobalPopupKind kind)
+    {
+        var guard = new GlobalPopupGuardController();
+        var ctx = new GlobalPopupGuardContext(AutoDismissPopupsEnabled: true, ReappraisalActive: true);
+        var snapshot = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Party",
+            Kind: kind,
+            TypeName: $"Mock.{kind}",
+            IsSystemNotify: true,
+            CloseButtonClickable: true,
+            CancelButtonClickable: true,
+            ConfirmButtonClickable: true,
+            LiveBody: "お知らせを開く");
+
+        var decision = guard.Tick(snapshot, ctx, 1.0f);
+        Assert.False(decision.InterceptFrame);
+        Assert.False(decision.TriggerHardPause);
+        Assert.Equal(GlobalPopupActionKind.None, decision.Action);
+    }
 }

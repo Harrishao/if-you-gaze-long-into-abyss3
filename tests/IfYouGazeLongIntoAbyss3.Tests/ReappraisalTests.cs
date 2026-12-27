@@ -115,4 +115,58 @@ public class ReappraisalTests
         Assert.False(run.Active);
         Assert.Equal(WashAction.None,Step(Frame(Screen.Result,4,hit)));
     }
+
+    [Fact]
+    public void GuardWaitPausesPhaseTimeoutClearsStabilityAndRecoversCleanly()
+    {
+        Draw();
+        // Approach the normal 25s phase timeout before the network popup arrives.
+        Assert.Equal(WashAction.None, run.Tick(Frame(Screen.Wait, 5), 20f));
+        Assert.Equal(WashAction.None, run.PauseForGuard("异常恢复: 自动重试通信 (1/5)", 15f));
+        Assert.True(run.Active);
+        Assert.Equal("异常恢复: 自动重试通信 (1/5)", run.Message);
+
+        // After recovery, the retried phase gets a fresh 25s budget and restores the phase message.
+        Assert.Equal(WashAction.None, run.Tick(Frame(Screen.Result, 4, hit), 0.3f));
+        Assert.Equal("等待本次鉴定结果", run.Message);
+        Assert.Equal(WashAction.None, run.Tick(Frame(Screen.Result, 4, hit), 0.4f));
+        Assert.False(run.Active);
+        Assert.Single(run.History);
+        Assert.True(run.History[0].Hit);
+    }
+
+    [Fact]
+    public void GuardWaitStillRequiresFreshStabilityWindowAfterPopupClears()
+    {
+        Assert.Null(run.Start(plan, item, 5, 1));
+        Assert.Equal(WashAction.Open, Step(Frame(Screen.Detail, 5, epoch: 0)));
+        Assert.Equal(WashAction.None, run.Tick(Frame(Screen.Ticket, 5, epoch: 0), 0.5f));
+        Assert.Equal(WashAction.None, run.PauseForGuard("通信异常重试冷却中(1/5)...", 2f));
+        // Previously accumulated 0.5s stability must be cleared after popup recovery.
+        Assert.Equal(WashAction.None, run.Tick(Frame(Screen.Ticket, 5, epoch: 0), 0.3f));
+        Assert.Equal(WashAction.Draw, run.Tick(Frame(Screen.Ticket, 5, epoch: 0), 0.4f));
+    }
+
+    [Fact]
+    public void RepeatedGuardWaitsCannotHangPhaseForever()
+    {
+        Draw();
+        for (int i = 0; i < 6; i++)
+        {
+            Assert.Equal(WashAction.None, run.PauseForGuard("异常恢复: 自动重试通信", 25f));
+            Assert.Equal(WashAction.None, run.Tick(Frame(Screen.Wait, 5), 5f));
+        }
+
+        Assert.Equal(WashAction.None, run.PauseForGuard("异常恢复: 自动重试通信", 1f));
+        Assert.False(run.Active);
+        Assert.Contains("超时", run.Message);
+    }
+
+    [Fact]
+    public void PauseForGuardIsNoOpWhenInactive()
+    {
+        Assert.Equal(WashAction.None, run.PauseForGuard("ignored", 500f));
+        Assert.False(run.Active);
+        Assert.Equal("", run.Message);
+    }
 }

@@ -50,7 +50,8 @@ function PlanEditor({ item, status, start, locked }: {
   item: WashItem; status: WashStatus; start: (plan: WashPlan) => void; locked: boolean;
 }) {
   const [targets, setTargets] = useState<number[]>([]);
-  const [quality, setQuality] = useState(3);
+  const [qualityRaw, setQualityRaw] = useBudgetInput("wash.minQuality", "3", 1, 3);
+  const quality = Number(qualityRaw);
   const [limit, setLimit, limitValid] = useBudgetInput("wash.maxAttempts", "10", 1, 999);
   const [reserve, setReserve, reserveValid] = useBudgetInput("wash.reserve", "0", 0, 2147483647);
   const max = Number(limit), keep = Number(reserve);
@@ -69,7 +70,7 @@ function PlanEditor({ item, status, start, locked }: {
           <small>命中任一项 · 已选 {selected.length} · 展示最高品质效果</small>
           <span className="ac-space" />
           <label>最低品质
-            <select value={quality} onChange={e => setQuality(Number(e.target.value))}>
+            <select value={quality} onChange={e => setQualityRaw(e.target.value)}>
               <option value={1}>1 级及以上</option>
               <option value={2}>2 级及以上</option>
               <option value={3}>仅 3 级</option>

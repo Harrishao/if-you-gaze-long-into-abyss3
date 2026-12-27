@@ -156,7 +156,10 @@ public class Behaviour : MonoBehaviour
         LocalApiServer.PumpMainThread();
         WashHost.SetBusy(OtherAutomationRunning());
         bool washing = WashHost.Active;
-        WashHost.Tick(unscaledDt);
+        if (WashHost.ConsumeStarted() && washing)
+        {
+            _globalPopupGuard.ResetPauseLatch();
+        }
         LootRuntimeHost.PumpMainThread();
 
         var guardContext = new GlobalPopupGuardContext(
@@ -164,10 +167,11 @@ public class Behaviour : MonoBehaviour
             DailyRoutineRunning: _coordinator.Status == AutomationRunStatus.Running,
             AbyssNavActive: AbyssNavRuntimeHost.IsActiveForGlobalGuard,
             AbyssSlActive: AbyssSlRuntimeHost.IsActiveForGlobalGuard,
-            GeneralSlActive: GeneralSlRuntimeHost.IsActiveForGlobalGuard);
+            GeneralSlActive: GeneralSlRuntimeHost.IsActiveForGlobalGuard,
+            ReappraisalActive: washing);
 
         bool isGlobalGuardHandling = false;
-        if (!washing && (guardContext.AnyAutomationActive || guardContext.AutoDismissPopupsEnabled))
+        if (guardContext.AnyAutomationActive || guardContext.ReappraisalActive || guardContext.AutoDismissPopupsEnabled)
         {
             GlobalPopupSnapshot guardSnap = GameStateObserver.ObserveGlobalPopupSnapshot();
             if (guardSnap.Kind == GlobalPopupKind.ErrorPopup)
@@ -212,6 +216,11 @@ public class Behaviour : MonoBehaviour
                     GeneralSlRuntimeHost.Abort(pauseReason);
                 }
 
+                if (WashHost.Active)
+                {
+                    WashHost.Stop(pauseReason);
+                }
+
                 Plugin.Log.LogWarning($"[GlobalPopupGuard] Hard pause triggered: {pauseReason}");
                 _activityTracker.RecordPopupDismissed($"异常拦截: {pauseReason}");
                 ShowToast(pauseReason, false);
@@ -234,6 +243,7 @@ public class Behaviour : MonoBehaviour
             _globalPopupGuard.Reset();
         }
 
+        WashHost.Tick(unscaledDt, isGlobalGuardHandling, _globalPopupGuard.StatusMessage);
         AbyssSlRuntimeHost.TickMainThread(unscaledDt, isGlobalGuardHandling);
         GeneralSlRuntimeHost.TickMainThread(unscaledDt, isGlobalGuardHandling);
         AbyssNavRuntimeHost.TickMainThread(unscaledDt, isGlobalGuardHandling);
@@ -512,7 +522,8 @@ public class Behaviour : MonoBehaviour
                                  _coordinator.Status == AutomationRunStatus.Running ||
                                  AbyssNavRuntimeHost.IsActiveForGlobalGuard ||
                                  AbyssSlRuntimeHost.IsActiveForGlobalGuard ||
-                                 GeneralSlRuntimeHost.IsActiveForGlobalGuard
+                                 GeneralSlRuntimeHost.IsActiveForGlobalGuard ||
+                                 WashHost.Active
             ? $"弹窗助手: {_globalPopupGuard.StatusMessage} (处理 {_globalPopupGuard.TotalHandledCount})"
             : "弹窗助手: 已关闭";
 

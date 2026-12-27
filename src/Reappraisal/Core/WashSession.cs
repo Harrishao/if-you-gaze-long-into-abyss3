@@ -18,12 +18,16 @@ public sealed record WashFrame(Screen Screen, int Tickets, int Cost, int Before,
 
 public sealed class WashSession
 {
+    private const float MaxPhaseTotalSeconds = 180f;
     private enum Phase { Detail, Ticket, Result }
     private Phase _phase;
     private int _balance, _cost, _epoch;
     private float _time;
     private WashFrame? _stable;
     private float _elapsed;
+    private float _totalElapsed;
+    private bool _inGuard;
+    private string? _phaseMessage;
     private readonly List<WashEntry> _history = new();
     public IReadOnlyList<WashEntry> History => _history;
     public bool Active { get; private set; }
@@ -56,7 +60,26 @@ public sealed class WashSession
     public WashAction Stop(string message)
     {
         Active = false;
+        _inGuard = false;
         Message = message;
+        return WashAction.None;
+    }
+
+    public WashAction PauseForGuard(string? message, float dt)
+    {
+        if (!Active) return WashAction.None;
+        if (!_inGuard)
+        {
+            _inGuard = true;
+            _phaseMessage = Message;
+        }
+        _stable = null;
+        _time = 0;
+        _totalElapsed += Math.Max(0f, dt);
+        if (_totalElapsed > MaxPhaseTotalSeconds)
+            return Stop("网络或异常弹窗处理超时，请核对游戏内结果和余额");
+        if (!string.IsNullOrWhiteSpace(message))
+            Message = message;
         return WashAction.None;
     }
 
@@ -64,15 +87,27 @@ public sealed class WashSession
     {
         _phase = phase;
         _stable = null;
-        _time = _elapsed = 0;
+        _time = _elapsed = _totalElapsed = 0;
+        _inGuard = false;
+        _phaseMessage = message;
         Message = message;
     }
 
     public WashAction Tick(WashFrame f, float dt)
     {
         if (!Active || Plan == null) return WashAction.None;
+        if (_inGuard)
+        {
+            _inGuard = false;
+            _elapsed = 0;
+            _stable = null;
+            _time = 0;
+            if (_phaseMessage != null) Message = _phaseMessage;
+        }
         _elapsed += dt;
+        _totalElapsed += dt;
         if (f.Screen == Screen.Unsafe) return Stop("装备或弹窗发生变化，已停止");
+        if (_totalElapsed > MaxPhaseTotalSeconds) return Stop("网络或异常弹窗处理超时，请核对游戏内结果和余额");
         if (_elapsed > 25) return Stop("等待超时，请核对游戏内结果和余额");
         if (_stable != f) { _stable = f; _time = 0; }
         _time += dt;

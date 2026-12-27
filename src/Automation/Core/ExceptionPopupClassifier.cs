@@ -68,6 +68,20 @@ public static class ExceptionPopupClassifier
             return (GlobalPopupDisposition.PassThrough, "待机");
         }
 
+        // Reappraisal spends limited lenses: only reuse error retry and hard-pause checks,
+        // leaving UsePurchasePointPopup and all other popups to WashHost's strict stop guard.
+        if (context.ReappraisalActive && !context.AnyAutomationActive)
+        {
+            return snapshot.Kind switch
+            {
+                GlobalPopupKind.ErrorPopup => ClassifyErrorPopup(snapshot),
+                GlobalPopupKind.WafCaptcha => (GlobalPopupDisposition.HardPauseRequired, "检测到人机验证(WAF Captcha)弹窗，请手动完成验证"),
+                GlobalPopupKind.BattleSessionConfirm => (GlobalPopupDisposition.HardPauseRequired, "检测到中断战斗恢复确认弹窗，已安全暂停等待人工决定"),
+                GlobalPopupKind.ExitConfirm => (GlobalPopupDisposition.HardPauseRequired, "检测到退出游戏确认弹窗，已安全暂停"),
+                _ => (GlobalPopupDisposition.PassThrough, "待机")
+            };
+        }
+
         bool anyActive = context.AnyAutomationActive;
 
         switch (snapshot.Kind)

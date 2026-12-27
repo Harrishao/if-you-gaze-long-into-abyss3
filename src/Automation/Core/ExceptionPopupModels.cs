@@ -106,7 +106,8 @@ public sealed record GlobalPopupGuardContext(
     bool DailyRoutineRunning = false,
     bool AbyssNavActive = false,
     bool AbyssSlActive = false,
-    bool GeneralSlActive = false)
+    bool GeneralSlActive = false,
+    bool ReappraisalActive = false)
 {
     public bool AnyAutomationActive =>
         DailyRoutineRunning || AbyssNavActive || AbyssSlActive || GeneralSlActive;
