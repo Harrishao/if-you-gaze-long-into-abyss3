@@ -25,6 +25,46 @@ export interface WidthPreset {
 
 export const MIN_LOGICAL_WIDTH = 580;
 
+export function navigationInset(clientBottom: number, workBottom: number, scale: number) {
+  // Allow for a taskbar overlap, but don't chase a window dragged off screen.
+  return Math.min(60, Math.max(0, Math.ceil(12 + (clientBottom - workBottom) / scale)));
+}
+
+export function watchNavigationInset(update: (pixels: number) => void) {
+  if (!isTauri()) return;
+  const win = getCurrentWindow();
+  let revision = 0;
+  let timer: number;
+  const refresh = () => {
+    const request = ++revision;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(async () => {
+      let inset = window.innerHeight >= screen.availHeight ? 12 : 0;
+      try {
+        const [monitor, pos, size] = await Promise.all([currentMonitor(), win.innerPosition(), win.innerSize()]);
+        if (monitor) {
+          const area = monitor.workArea;
+          inset = navigationInset(pos.y + size.height, area.position.y + area.size.height, monitor.scaleFactor);
+        }
+      } catch {
+        // Keep the full-height fallback if native geometry is unavailable.
+      }
+      if (request === revision) update(inset);
+    }, 50);
+  };
+  const moved = win.onMoved(refresh).catch(() => undefined);
+  window.addEventListener("resize", refresh);
+  window.addEventListener("focus", refresh);
+  refresh();
+  return () => {
+    ++revision;
+    window.clearTimeout(timer);
+    window.removeEventListener("resize", refresh);
+    window.removeEventListener("focus", refresh);
+    void moved.then((stop) => stop?.());
+  };
+}
+
 export const WIDTH_PRESETS: readonly WidthPreset[] = [
   {
     key: "compact",

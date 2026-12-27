@@ -87,6 +87,8 @@
     font-size: 12px;
   }
   & .iy-navigation[data-mode="bottom"] {
+    /* Lift the arrow and menu together while keeping the bottom edge hoverable. */
+    --handle-base: calc(var(--frame) + var(--nav-inset, 0px));
     position: absolute;
     inset: auto 0 calc(-1 * var(--frame));
     display: flex;
@@ -101,8 +103,8 @@
       bottom: 0;
       width: min(210px, 70%);
       min-height: 0;
-      height: calc(var(--frame) + 14px);
-      padding: 0 0 var(--frame);
+      height: calc(var(--handle-base) + 14px);
+      padding: 0 0 var(--handle-base);
       background: none;
       pointer-events: auto;
       touch-action: manipulation;
@@ -110,7 +112,7 @@
     & .iy-handle::before {
       content: "";
       position: absolute;
-      bottom: var(--frame);
+      bottom: var(--handle-base);
       width: 68px;
       height: 11px;
       background: var(--panel);
@@ -132,7 +134,7 @@
       grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 4px;
       padding: 5px;
-      margin-bottom: calc(11px + var(--frame));
+      margin-bottom: calc(11px + var(--handle-base));
       background: var(--panel);
       border: 1px solid var(--edge2);
       border-radius: 38px;
@@ -150,7 +152,7 @@
     }
     @media (prefers-reduced-motion: reduce) { & nav { transition: none } }
     @media (pointer: coarse) {
-      &:not([data-open="true"]) .iy-handle { height: 44px; align-items: end; padding-bottom: calc(var(--frame) + 2px) }
+      &:not([data-open="true"]) .iy-handle { height: calc(44px + var(--nav-inset, 0px)); align-items: end; padding-bottom: calc(var(--handle-base) + 2px) }
     }
   }
   &[data-theme="game"] .iy-navigation {
