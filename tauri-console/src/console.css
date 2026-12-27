@@ -226,25 +226,33 @@
   }
   & .ac-brand {
     font:
-      600 14px/1 "Bahnschrift",
-      "Segoe UI",
+      600 14px/1 "Segoe UI Variable Display",
+      "Microsoft YaHei UI",
+      "PingFang SC",
       sans-serif;
-    letter-spacing: 1.5px;
+    letter-spacing: 0.4px;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  & .ac-brand b {
-    color: var(--key);
+  & .ac-brand-logo {
+    display: block;
+    flex: none;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  & .ac-settings-icon {
+    display: block;
+    flex: none;
+    object-fit: contain;
+  }
+  & .ac-window[data-resolved-theme="light"] :is(.ac-brand-logo, .ac-settings-icon) {
+    filter: invert(1);
   }
   & .ac-window .ac-connection {
     font-size: 11px;
     padding: 4px 7px;
     color: var(--soft);
-    white-space: nowrap;
-  }
-  & .ac-window .ac-width {
-    padding: 3px 7px;
-    color: var(--soft);
-    font-size: 12px;
     white-space: nowrap;
   }
   & .ac-window .ac-controls {
@@ -829,10 +837,6 @@
   @container app (max-width:444px) {
     & .ac-window .ac-title {
       padding-inline: 7px;
-    }
-    & .ac-window .ac-width {
-      padding-inline: 2px;
-      gap: 3px;
     }
     & .ac-window .ac-heading h2 {
       font-size: 19px;
@@ -1511,18 +1515,66 @@
   }
   & .ac-telemetry {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
-    padding: 7px var(--tilepad);
+    flex-direction: column;
+    gap: 0;
+    padding: 2px var(--tilepad);
     border-bottom: 1px solid var(--edge);
     font-size: 11px;
     color: var(--soft);
     background: color-mix(in srgb, var(--block) 52%, transparent);
   }
-  & .ac-telemetry b {
+  & .ac-tel-row {
+    display: grid;
+    grid-template-columns: minmax(82px, 1.08fr) repeat(3, minmax(0, 1fr));
+    column-gap: 8px;
+    align-items: center;
+    min-height: 26px;
+    padding-block: 3px;
+  }
+  & .ac-tel-row + .ac-tel-row {
+    border-top: 1px solid color-mix(in srgb, var(--edge) 55%, transparent);
+  }
+  & .ac-tel-cell {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  & .ac-tel-span3 {
+    grid-column: 2 / -1;
+  }
+  & .ac-tel-k {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--soft);
+    flex: none;
+  }
+  & .ac-tel-v {
     color: var(--ink);
     font-weight: 600;
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  & .ac-tel-warn .ac-tel-k,
+  & .ac-tel-warn .ac-tel-v {
+    color: var(--le);
+  }
+  & .ac-tel-mod {
+    gap: 6px;
+    overflow: hidden;
+  }
+  & .ac-tel-delta {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    flex: none;
+  }
+  & .ac-tel-sign {
+    display: inline-block;
+    min-width: 2.8ch;
+    text-align: left;
   }
   & .ac-pill {
     display: inline-flex;
@@ -1865,6 +1917,17 @@
     }
     & .ac-focus {
       padding-inline: 10px;
+    }
+    & .ac-telemetry {
+      font-size: 10.5px;
+      padding-inline: 10px;
+    }
+    & .ac-tel-row {
+      grid-template-columns: minmax(74px, 1.08fr) repeat(3, minmax(0, 1fr));
+      column-gap: 4px;
+    }
+    & .ac-tel-mod {
+      gap: 4px;
     }
   }
   @container mapbox (max-width:295px) {

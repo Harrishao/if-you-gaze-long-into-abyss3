@@ -113,7 +113,7 @@ export async function discover(candidates: number[], signal?: AbortSignal) {
       if (signal?.aborted) throw error;
     }
   }
-  throw new Error("未找到 IYGLIA 3，请启动游戏并启用本地 API");
+  throw new Error("未找到「当你凝视深渊时…」，请启动游戏并启用本地 API");
 }
 
 export function api(port: number) {

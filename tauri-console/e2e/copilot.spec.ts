@@ -41,6 +41,58 @@ const fixtures: Record<string, unknown> = {
     ],
   },
   "abyss-sl/rules": { nether1: [{ ...makeRule(), id: "r1", name: "透镜" }], nether2: [] },
+  "abyss-nav/map": {
+    available: true,
+    mode: "nether1",
+    floorLevel: 91,
+    currentNodeKey: "91:1",
+    startFloorLevel: 91,
+    maxTotalFloorSize: 2,
+    visitedNodeKeys: [],
+    telemetry: null,
+    nodes: [
+      {
+        nodeKey: "91:1",
+        mapFloorId: 1,
+        extendId: 0,
+        floorLevel: 91,
+        floorIndex: 0,
+        floorPosition: 0,
+        rawFloorType: 1,
+        nodeType: "battle",
+        isUnlocked: true,
+        isVisited: false,
+        isCurrent: true,
+        codeDropRatio: null,
+        nextKeys: ["92:1"],
+        detailSummary: "普通敌人",
+        eventId: null,
+        eventOptions: [],
+        shopItems: [],
+      },
+      {
+        nodeKey: "92:1",
+        mapFloorId: 2,
+        extendId: 0,
+        floorLevel: 92,
+        floorIndex: 0,
+        floorPosition: 0,
+        rawFloorType: 2,
+        nodeType: "battleBoss",
+        isUnlocked: false,
+        isVisited: false,
+        isCurrent: false,
+        codeDropRatio: null,
+        nextKeys: [],
+        detailSummary: "首领",
+        eventId: null,
+        eventOptions: [],
+        shopItems: [],
+      },
+    ],
+    plan: null,
+    error: null,
+  },
   "loot/stats": {
     nether1: {
       totalBattles: 2,
@@ -133,7 +185,6 @@ for (const width of [630, 960]) {
       });
       await page.goto("/");
       await expect(page.getByText("已连接", { exact: true })).toBeVisible();
-      await page.getByRole("button", { name: "查看示例地图" }).click();
       const first = page.getByRole("button", { name: /91 层.*第 1 个节点/ });
       await first.click();
       await enter(page, "代码抓取规则");
@@ -240,7 +291,7 @@ test("game controls drag once, keep the editor open on picker Escape and follow 
   await expect(page.getByRole("button", { name: "+ ID", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "非", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "排除物品", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "窗口主题" }).click();
+  await page.getByRole("button", { name: "设置" }).click();
   for (const theme of ["亮色", "暗色", "跟随系统", "游戏 UI"]) {
     await page.getByRole("button", { name: theme, exact: true }).click();
     await expect(back).toHaveText(theme === "游戏 UI" ? "" : "返回");
@@ -257,19 +308,39 @@ test("game controls drag once, keep the editor open on picker Escape and follow 
   }
 });
 
-test("theme panel keeps independent window and map glass settings", async ({ page }) => {
+test("settings panel consolidates branding, theme, width ratios, corner snaps and removes map preview", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 580, height: 560 });
   await page.goto("/");
-  const trigger = page.getByRole("button", { name: "窗口主题" });
+  await expect(page.locator(".ac-brand")).toHaveText("当你凝视深渊时…");
+  await expect(page.getByRole("button", { name: "查看示例地图" })).toHaveCount(0);
+  const logo = page.locator(".ac-brand-logo");
+  const settingsIcon = page.locator(".ac-settings-icon");
+  const trigger = page.getByRole("button", { name: "设置" });
   await trigger.click();
-  const panel = page.getByRole("dialog", { name: "外观" });
+  const panel = page.getByRole("dialog", { name: "设置" });
+  await expect(panel.getByRole("button", { name: "紧凑 33%" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "宽屏 50%" })).toBeVisible();
+  for (const label of ["对齐屏幕左上角", "对齐屏幕右上角", "对齐屏幕左下角", "对齐屏幕右下角"]) {
+    await expect(panel.getByRole("button", { name: label })).toBeVisible();
+  }
   const slider = (name: string) => panel.getByRole("slider", { name });
   await expect(slider("窗口模糊")).toHaveCount(0);
   await expect(slider("窗口不透明度")).toHaveCount(0);
+  await expect(logo).toHaveCSS("filter", "none");
+  await expect(settingsIcon).toHaveCSS("filter", "none");
   await slider("地图模糊").fill("30");
   await slider("地图不透明度").fill("23");
   for (const theme of ["亮色", "暗色", "跟随系统"]) {
     await panel.getByRole("button", { name: theme }).click();
+    if (theme === "亮色") {
+      await expect(logo).toHaveCSS("filter", "invert(1)");
+      await expect(settingsIcon).toHaveCSS("filter", "invert(1)");
+    } else if (theme === "暗色") {
+      await expect(logo).toHaveCSS("filter", "none");
+      await expect(settingsIcon).toHaveCSS("filter", "none");
+    }
     await slider("窗口模糊").fill("55");
     await slider("窗口不透明度").fill("72");
     await slider("地图模糊").fill("80");
@@ -297,8 +368,7 @@ test("theme panel keeps independent window and map glass settings", async ({ pag
   await expect(page.locator(".ac-stats")).toHaveCSS("border-top", "1px solid rgba(255, 255, 255, 0.1)");
   await page.mouse.click(20, 120);
   await expect(panel).toBeHidden();
-  await page.getByRole("button", { name: "查看示例地图" }).click();
-  await expect(page.locator(".ac-net")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(page.getByRole("button", { name: "查看示例地图" })).toHaveCount(0);
 });
 
 test("map header omits mode switcher and nav config card uses compact game-styled controls at 630 px", async ({
@@ -368,6 +438,11 @@ test("map header omits mode switcher and nav config card uses compact game-style
       canNetherBoost: true,
       hasErosionReduceCode30024: false,
       hasErosionEnhanceCode40024: false,
+      hasResolvedErosionModifiers: true,
+      blueNetCount: -7,
+      hasBlue5ErosionSkill: false,
+      erosionRiseDelta: 0,
+      erosionFallDelta: 0,
       diagnostics: [],
     },
     nodes: [
@@ -444,7 +519,25 @@ test("map header omits mode switcher and nav config card uses compact game-style
   await expect(page.locator('.ac-window[data-theme="game"]')).toBeVisible();
 
   const mapRegion = page.getByRole("region", { name: "地图透视" });
-  await expect(mapRegion.getByLabel("深渊遥测")).toContainText("侵蚀 50/100");
+  const telemetry = mapRegion.getByLabel("深渊遥测");
+  const telRows = telemetry.locator(".ac-tel-row");
+  await expect(telRows).toHaveCount(3);
+  await expect(telRows.nth(0)).toContainText("存活 10/10");
+  await expect(telRows.nth(0)).toContainText("血量区间 90%–100%");
+  await expect(telRows.nth(1)).toContainText("侵蚀 50/100");
+  await expect(telRows.nth(1)).toContainText("侵蚀变化补正");
+  await expect(telRows.nth(1)).toContainText("上升量+0");
+  await expect(telRows.nth(1)).toContainText("下降量+0");
+  await expect(telemetry).not.toContainText("蓝净值");
+  await expect(telRows.nth(2)).toContainText("倍率 1x");
+  await expect(telRows.nth(2)).toContainText("多倍 可用");
+  await expect(telRows.nth(2)).toContainText("金币 315");
+  await expect(telRows.nth(2)).toContainText("钥匙 0");
+  const firstColXs = await Promise.all(
+    [0, 1, 2].map(async (i) => (await bounds(telRows.nth(i).locator(".ac-tel-cell").first())).x),
+  );
+  expect(Math.abs(firstColXs[0] - firstColXs[1])).toBeLessThanOrEqual(1);
+  expect(Math.abs(firstColXs[0] - firstColXs[2])).toBeLessThanOrEqual(1);
   await expect(mapRegion.getByRole("group", { name: "深渊模式" })).toHaveCount(0);
   await expect(mapRegion.getByRole("button", { name: "第一深渊" })).toHaveCount(0);
   await expect(mapRegion.getByRole("button", { name: "第二深渊" })).toHaveCount(0);

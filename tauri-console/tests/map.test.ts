@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatErosionModifierSummary, formatSignedDelta } from "../src/MapPane";
-import { exampleMap, fromApiMap, layout, mapNodeKind, type MapSnapshot } from "../src/mapModel";
+import { fromApiMap, layout, mapNodeKind, type MapSnapshot } from "../src/mapModel";
 import type { ApiMapNode, ApiMapSnapshot } from "../src/model";
 
 it("preserves supplied links and all nodes even beyond six columns", () => {
@@ -28,9 +28,25 @@ it("preserves supplied links and all nodes even beyond six columns", () => {
   expect(layout(data, true).levels[0].y).toBe(result.levels[1].y);
 });
 it("draws only the past trail as visited", () => {
-  const graph = layout(exampleMap(), false);
-  expect(graph.edges.filter((e) => e.traversed)).toHaveLength(4);
-  expect(graph.levels).toHaveLength(10);
+  const sample: MapSnapshot = {
+    currentId: "3.0",
+    visited: ["0.0", "1.0", "2.1"],
+    floors: [
+      { level: 91, nodes: [{ id: "0.0", kind: "sword", detail: "", next: ["1.0"] }] },
+      { level: 92, nodes: [{ id: "1.0", kind: "event", detail: "", next: ["2.0", "2.1"] }] },
+      {
+        level: 93,
+        nodes: [
+          { id: "2.0", kind: "heal", detail: "", next: ["3.0"] },
+          { id: "2.1", kind: "elite", detail: "", next: ["3.0"] },
+        ],
+      },
+      { level: 94, nodes: [{ id: "3.0", kind: "shell", detail: "", next: [] }] },
+    ],
+  };
+  const graph = layout(sample, false);
+  expect(graph.edges.filter((e) => e.traversed)).toHaveLength(3);
+  expect(graph.levels).toHaveLength(4);
 });
 
 function makeApiNode(overrides: Partial<ApiMapNode>): ApiMapNode {
@@ -417,7 +433,7 @@ describe("erosion modifier telemetry formatting", () => {
     ).toBeNull();
   });
 
-  it("formats blue net count, blue5 highlight, and rise/fall deltas", () => {
+  it("formats erosion change modifier with rise/fall deltas and blue net tooltip", () => {
     expect(
       formatErosionModifierSummary({
         hasResolvedErosionModifiers: true,
@@ -427,25 +443,29 @@ describe("erosion modifier telemetry formatting", () => {
         erosionFallDelta: 10,
       }),
     ).toEqual({
-      blueNetText: "蓝净值 5",
+      label: "侵蚀变化补正",
+      riseText: "-10",
+      fallText: "+10",
       hasBlue5: true,
-      deltaText: "修正 升-10 降+10",
-      summary: "蓝净值 5 (蓝5) · 修正 升-10 降+10",
+      summary: "侵蚀变化补正 上升量-10 下降量+10",
+      tooltip: "侵蚀变化补正 上升量-10 下降量+10（蓝净值 5 · 蓝5）",
     });
 
     expect(
       formatErosionModifierSummary({
         hasResolvedErosionModifiers: true,
-        blueNetCount: 2,
+        blueNetCount: -7,
         hasBlue5ErosionSkill: false,
         erosionRiseDelta: 0,
-        erosionFallDelta: 5,
+        erosionFallDelta: 0,
       }),
     ).toEqual({
-      blueNetText: "蓝净值 2",
+      label: "侵蚀变化补正",
+      riseText: "+0",
+      fallText: "+0",
       hasBlue5: false,
-      deltaText: "修正 升+0 降+5",
-      summary: "蓝净值 2 · 修正 升+0 降+5",
+      summary: "侵蚀变化补正 上升量+0 下降量+0",
+      tooltip: "侵蚀变化补正 上升量+0 下降量+0（蓝净值 -7）",
     });
 
     expect(
@@ -454,10 +474,12 @@ describe("erosion modifier telemetry formatting", () => {
         blueNetCount: 3,
       }),
     ).toEqual({
-      blueNetText: "蓝净值 3",
+      label: "侵蚀变化补正",
+      riseText: "?",
+      fallText: "?",
       hasBlue5: false,
-      deltaText: null,
-      summary: "蓝净值 3",
+      summary: "侵蚀变化补正 上升量? 下降量?",
+      tooltip: "侵蚀变化补正 上升量? 下降量?（蓝净值 3）",
     });
 
     expect(
@@ -468,10 +490,12 @@ describe("erosion modifier telemetry formatting", () => {
         erosionFallDelta: null,
       }),
     ).toEqual({
-      blueNetText: "蓝净值 ?",
+      label: "侵蚀变化补正",
+      riseText: "-5",
+      fallText: "?",
       hasBlue5: false,
-      deltaText: "修正 升-5 降?",
-      summary: "蓝净值 ? · 修正 升-5 降?",
+      summary: "侵蚀变化补正 上升量-5 下降量?",
+      tooltip: "侵蚀变化补正 上升量-5 下降量?",
     });
   });
 });

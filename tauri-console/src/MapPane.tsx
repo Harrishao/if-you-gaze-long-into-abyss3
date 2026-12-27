@@ -16,7 +16,7 @@ import {
   Swords,
   Target,
 } from "lucide-react";
-import { exampleMap, fromApiMap, layout, type Kind, type MapSnapshot } from "./mapModel";
+import { fromApiMap, layout, type Kind, type MapSnapshot } from "./mapModel";
 import type { ApiMapSnapshot, ApiTelemetry } from "./model";
 
 const symbols: Record<Kind, readonly [string, typeof Sword, string]> = {
@@ -30,7 +30,6 @@ const symbols: Record<Kind, readonly [string, typeof Sword, string]> = {
   other: ["其他", CircleDot, "--soft"],
 };
 const legend: Kind[] = ["sword", "elite", "event", "heal", "box", "shop", "other"];
-const sample = exampleMap();
 
 function formatPercent(value: number | null | undefined) {
   return value == null ? "?" : Math.round(value) + "%";
@@ -48,10 +47,12 @@ export function formatSignedDelta(value: number | null | undefined): string {
 }
 
 export interface ErosionModifierDisplay {
-  blueNetText: string;
+  label: string;
+  riseText: string;
+  fallText: string;
   hasBlue5: boolean;
-  deltaText: string | null;
   summary: string;
+  tooltip: string;
 }
 
 export function formatErosionModifierSummary(
@@ -64,16 +65,21 @@ export function formatErosionModifierSummary(
     | "erosionFallDelta"
   >,
 ): ErosionModifierDisplay | null {
-  if (!telemetry.hasResolvedErosionModifiers && telemetry.blueNetCount == null) return null;
-  const blueNetText = `蓝净值 ${telemetry.blueNetCount ?? "?"}`;
+  if (!telemetry.hasResolvedErosionModifiers && telemetry.blueNetCount == null) {
+    return null;
+  }
+  const riseText = formatSignedDelta(telemetry.erosionRiseDelta);
+  const fallText = formatSignedDelta(telemetry.erosionFallDelta);
   const hasBlue5 = telemetry.hasBlue5ErosionSkill === true;
-  const hasDeltas = telemetry.erosionRiseDelta != null || telemetry.erosionFallDelta != null;
-  const deltaText = hasDeltas
-    ? `修正 升${formatSignedDelta(telemetry.erosionRiseDelta)} 降${formatSignedDelta(telemetry.erosionFallDelta)}`
-    : null;
-  const summary =
-    blueNetText + (hasBlue5 ? " (蓝5)" : "") + (deltaText ? ` · ${deltaText}` : "");
-  return { blueNetText, hasBlue5, deltaText, summary };
+  const label = "侵蚀变化补正";
+  const summary = `${label} 上升量${riseText} 下降量${fallText}`;
+  const blueInfo =
+    telemetry.blueNetCount != null
+      ? `（蓝净值 ${telemetry.blueNetCount}${hasBlue5 ? " · 蓝5" : ""}）`
+      : hasBlue5
+        ? "（蓝5）"
+        : "";
+  return { label, riseText, fallText, hasBlue5, summary, tooltip: summary + blueInfo };
 }
 
 function TelemetryStrip({ telemetry }: { telemetry: ApiTelemetry }) {
@@ -90,57 +96,62 @@ function TelemetryStrip({ telemetry }: { telemetry: ApiTelemetry }) {
   const erosionMod = formatErosionModifierSummary(telemetry);
   return (
     <div className="ac-telemetry" aria-label="深渊遥测">
-      <span>
-        存活 <b>{telemetry.aliveCount}/{totalMembers}</b>
-        {hpRange ? ` · ${hpRange}` : ""}
-      </span>
-      <span className={telemetry.isErosionAnomalous ? "ac-pill ac-pill-warn" : undefined}>
-        {telemetry.isErosionAnomalous && <AlertTriangle size={12} />}
-        侵蚀{" "}
-        <b>
-          {telemetry.erosionPoint ?? "?"}
-          {telemetry.maxErosionPoint != null ? `/${telemetry.maxErosionPoint}` : ""}
-        </b>
-        {telemetry.isErosionAnomalous ? " 异常" : ""}
-      </span>
-      {erosionMod && (
-        <span
-          className="ac-pill"
-          style={{
-            gap: 5,
-            background: "color-mix(in srgb, var(--key) 12%, transparent)",
-            border: "1px solid color-mix(in srgb, var(--key) 32%, transparent)",
-          }}
-          title={erosionMod.summary}
-        >
-          <span>
-            蓝净值 <b>{telemetry.blueNetCount ?? "?"}</b>
-          </span>
-          {erosionMod.hasBlue5 && (
-            <span className="ac-badge ac-badge-sl" style={{ paddingBlock: 0 }}>
-              蓝5
-            </span>
-          )}
-          {erosionMod.deltaText && (
-            <span>
-              · 修正 升<b>{formatSignedDelta(telemetry.erosionRiseDelta)}</b> 降
-              <b>{formatSignedDelta(telemetry.erosionFallDelta)}</b>
-            </span>
-          )}
+      <div className="ac-tel-row">
+        <span className="ac-tel-cell">
+          <span className="ac-tel-k">存活</span>{" "}
+          <b className="ac-tel-v">{telemetry.aliveCount}/{totalMembers}</b>
         </span>
-      )}
-      <span>
-        倍率 <b>{telemetry.effectiveMultiplier}x</b>
-      </span>
-      <span>
-        多倍 <b>{boostText}</b>
-      </span>
-      <span>
-        金币 <b>{telemetry.netherGold ?? "?"}</b>
-      </span>
-      <span>
-        钥匙 <b>{telemetry.treasureKey ?? "?"}</b>
-      </span>
+        <span className="ac-tel-cell ac-tel-span3">
+          <span className="ac-tel-k">血量区间</span>{" "}
+          <b className="ac-tel-v">{hpRange ?? "—"}</b>
+        </span>
+      </div>
+      <div className="ac-tel-row">
+        <span className={"ac-tel-cell" + (telemetry.isErosionAnomalous ? " ac-tel-warn" : "")}>
+          <span className="ac-tel-k">
+            {telemetry.isErosionAnomalous && <AlertTriangle size={12} />}
+            侵蚀
+          </span>{" "}
+          <b className="ac-tel-v">
+            {telemetry.erosionPoint ?? "?"}
+            {telemetry.maxErosionPoint != null ? `/${telemetry.maxErosionPoint}` : ""}
+            {telemetry.isErosionAnomalous ? " 异常" : ""}
+          </b>
+        </span>
+        {erosionMod ? (
+          <span className="ac-tel-cell ac-tel-span3 ac-tel-mod" title={erosionMod.tooltip}>
+            <span className="ac-tel-k ac-tel-mod-label">{erosionMod.label}</span>
+            <span className="ac-tel-delta">
+              <span>上升量</span>
+              <b className="ac-tel-v ac-tel-sign">{erosionMod.riseText}</b>
+            </span>
+            <span className="ac-tel-delta">
+              <span>下降量</span>
+              <b className="ac-tel-v ac-tel-sign">{erosionMod.fallText}</b>
+            </span>
+          </span>
+        ) : (
+          <span className="ac-tel-cell ac-tel-span3" aria-hidden="true" />
+        )}
+      </div>
+      <div className="ac-tel-row">
+        <span className="ac-tel-cell">
+          <span className="ac-tel-k">倍率</span>{" "}
+          <b className="ac-tel-v">{telemetry.effectiveMultiplier}x</b>
+        </span>
+        <span className="ac-tel-cell">
+          <span className="ac-tel-k">多倍</span>{" "}
+          <b className="ac-tel-v">{boostText}</b>
+        </span>
+        <span className="ac-tel-cell">
+          <span className="ac-tel-k">金币</span>{" "}
+          <b className="ac-tel-v">{telemetry.netherGold ?? "?"}</b>
+        </span>
+        <span className="ac-tel-cell">
+          <span className="ac-tel-k">钥匙</span>{" "}
+          <b className="ac-tel-v">{telemetry.treasureKey ?? "?"}</b>
+        </span>
+      </div>
     </div>
   );
 }
@@ -156,11 +167,9 @@ export function MapPane({
   expanded: boolean;
   expand: (b: boolean) => void;
 }) {
-  const [demo, setDemo] = useState(false);
   const [reverse, setReverse] = useState(false);
   const [selected, setSelected] = useState<string>();
-  const liveSnapshot = useMemo(() => snapshot ?? fromApiMap(apiMap), [snapshot, apiMap]);
-  const data = liveSnapshot ?? (demo ? sample : undefined);
+  const data = useMemo(() => snapshot ?? fromApiMap(apiMap), [snapshot, apiMap]);
   const graph = useMemo(() => data && layout(data, reverse), [data, reverse]);
   const plannedIds = useMemo(() => new Set(data?.plannedNodeKeys ?? []), [data?.plannedNodeKeys]);
   const current = data && graph?.byId.get(data.currentId);
@@ -178,17 +187,6 @@ export function MapPane({
       <div className="ac-line ac-graphhead">
         <MapIcon size={17} />
         <h3>地图透视</h3>
-        {!liveSnapshot && demo && (
-          <button
-            className="ac-textbtn"
-            onClick={() => {
-              setDemo(false);
-              expand(false);
-            }}
-          >
-            退出示例
-          </button>
-        )}
         <span className="ac-space" />
         {range?.length ? (
           <>
@@ -358,10 +356,7 @@ export function MapPane({
                     )
                   )}
                 </div>
-                <small>
-                  {!liveSnapshot && "示例 · "}
-                  {focus.detail || "无详细说明"}
-                </small>
+                <small>{focus.detail || "无详细说明"}</small>
                 {focus.plannedChoice && (
                   <div className="ac-choice-note">
                     <b>策略：</b>
@@ -465,10 +460,7 @@ export function MapPane({
         <div className="ac-empty-map">
           <MapIcon size={40} strokeWidth={1.25} />
           <strong>暂未接入地图数据</strong>
-          {apiMap?.error && <small>{apiMap.error}</small>}
-          <button className="ac-outline" onClick={() => setDemo(true)}>
-            查看示例地图
-          </button>
+          {apiMap?.error ? <small>{apiMap.error}</small> : <small>进入深渊后自动显示实时地图</small>}
         </div>
       )}
     </section>
