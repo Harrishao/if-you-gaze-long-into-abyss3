@@ -799,6 +799,7 @@ public class ApiRouterTests : IDisposable
 
         // Valid write with warning (rerollThreshold < declineThreshold).
         AbyssCodePolicyDocument warningDoc = initial.Clone();
+        warningDoc.ActivePresetIds.Remove("nether1"); // Exercise the legacy direct profile write.
         warningDoc.Profiles["nether1"].Effects.Attack = 45.0;
         warningDoc.Profiles["nether1"].Advanced.RerollThreshold = 1.0;
         warningDoc.Profiles["nether1"].Advanced.DeclineThreshold = 5.0;
@@ -1073,14 +1074,14 @@ public class ApiRouterTests : IDisposable
         Assert.Equal(AbyssCodeDecisionKind.Select, byIds.Decision.DecisionKind);
         Assert.Equal(10001L, byIds.Decision.SelectedCodeId);
 
-        // 2. Override profile pins 30024 (normally 0 score) without mutating stored policy.
+        // 2. Override the default pin without mutating the stored policy.
         AbyssCodePolicyProfile pinOverride = AbyssCodePolicyDocument.CreateDefaultProfile(AbyssMode.Nether1);
-        pinOverride.PinIds = new List<long> { 30024 };
+        pinOverride.PinIds = new List<long> { 10002 };
         var overrideReq = new CodeEvaluatePreviewRequest
         {
             Mode = "nether1",
             Profile = pinOverride,
-            CodeIds = new List<long> { 10001, 30024 }
+            CodeIds = new List<long> { 10001, 10002 }
         };
         ApiResponse overrideResp = _router.Handle(new ApiRequest(
             "POST",
@@ -1089,8 +1090,8 @@ public class ApiRouterTests : IDisposable
             JsonSerializer.Serialize(overrideReq, AbyssCodeJsonOptions.Compact)));
         Assert.Equal(200, overrideResp.StatusCode);
         AbyssCodeEvaluationResult overrideEval = JsonSerializer.Deserialize<AbyssCodeEvaluationResult>(overrideResp.BodyJson, AbyssCodeJsonOptions.Compact)!;
-        Assert.Equal(30024L, overrideEval.Decision.SelectedCodeId);
-        Assert.Empty(_backend.GetAbyssCodePolicyProfile(AbyssMode.Nether1).PinIds);
+        Assert.Equal(10002L, overrideEval.Decision.SelectedCodeId);
+        Assert.Equal(new[] { 30024L }, _backend.GetAbyssCodePolicyProfile(AbyssMode.Nether1).PinIds);
 
         // 3. Nether2 candidates with owned upgrade + partyMembers + allowHappeningAsReplaceSource.
         var n2Req = new CodeEvaluatePreviewRequest

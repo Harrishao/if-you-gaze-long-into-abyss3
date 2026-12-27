@@ -59,7 +59,7 @@ public sealed class AbyssCodePolicyTests : IDisposable
     };
 
     [Fact]
-    public void CreateDefault_MatchesDesignSpecDefaultsAndSeededPreset()
+    public void CreateDefault_SelectsResearchFirstForEachAbyssAndIsolatesTheTemplates()
     {
         AbyssCodePolicyDocument doc = AbyssCodePolicyDocument.CreateDefault();
 
@@ -72,16 +72,10 @@ public sealed class AbyssCodePolicyTests : IDisposable
         Assert.True(n1.Enabled);
         Assert.Equal(new[] { 1, 2, 3, 4 }, n1.AllowedCategories);
         Assert.True(n1.PinOverridesColorGate);
-        Assert.Empty(n1.PinIds);
+        Assert.Equal(new[] { 30024L }, n1.PinIds);
         Assert.Equal(new[] { 40024L }, n1.BanIds);
-        Assert.Equal(AbyssCodeWeightModes.Manual, n1.System.Passion.Mode);
-        Assert.Equal(AbyssCodeWeightModes.Manual, n1.System.Impact.Mode);
-        Assert.Equal(AbyssCodeWeightModes.Manual, n1.Position.Front.Mode);
-        Assert.Equal(AbyssCodeWeightModes.Manual, n1.Position.Back.Mode);
         Assert.Equal(1.0, n1.System.Passion.Value);
         Assert.Equal(1.0, n1.Erosion.Linear);
-        Assert.Equal(1.0, n1.Erosion.Threshold);
-        Assert.Equal(0.0, n1.Meta.ResearchPoint);
         Assert.Equal(new[] { 1.0, 1.8, 2.6, 3.2 }, n1.Advanced.LevelMultipliers);
         Assert.True(n1.Advanced.AllowReplaceOnFull);
         Assert.Equal(0.0, n1.Advanced.ReplaceMinGainThreshold);
@@ -92,24 +86,29 @@ public sealed class AbyssCodePolicyTests : IDisposable
         Assert.False(n2.Enabled);
         Assert.Empty(n2.PinIds);
         Assert.Empty(n2.BanIds);
-        Assert.Equal(AbyssCodeWeightModes.Adaptive, n2.System.Passion.Mode);
-        Assert.Equal(AbyssCodeWeightModes.Adaptive, n2.System.Impact.Mode);
-        Assert.Equal(AbyssCodeWeightModes.Adaptive, n2.Position.Front.Mode);
-        Assert.Equal(AbyssCodeWeightModes.Adaptive, n2.Position.Back.Mode);
-
-        Assert.Single(doc.Presets);
-        AbyssCodePolicyPreset preset = doc.Presets[0];
-        Assert.Equal("preset-default-combat", preset.Id);
-        Assert.Equal("均衡战力（示例）", preset.Name);
-        Assert.Equal("默认均衡权重，适合开荒/常规推层", preset.Description);
-        Assert.Null(preset.SourceMode);
-        Assert.Empty(preset.Profile.PinIds);
-        Assert.Empty(preset.Profile.BanIds);
-        Assert.Equal(35.0, preset.Profile.Effects.DamageUp);
+        foreach (var mode in new[] { AbyssMode.Nether1, AbyssMode.Nether2 })
+        {
+            var profile = doc.GetProfile(mode);
+            var selected = doc.Presets.Single(p => p.Id == doc.ActivePresetIds[mode.ToKey()]);
+            Assert.Equal(mode.ToKey(), selected.SourceMode);
+            Assert.Equal("优先研究点，随后战力优先", selected.Name);
+            Assert.Equal(100, profile.Meta.ResearchPoint);
+            Assert.Equal(0.1, profile.Erosion.Threshold);
+            Assert.Equal(50, profile.Effects.DamageUp);
+            Assert.Equal(30, profile.Effects.Attack);
+            Assert.All(new[] { profile.System.Passion, profile.System.Impact, profile.Position.Front, profile.Position.Back },
+                weight => Assert.Equal(AbyssCodeWeightModes.Adaptive, weight.Mode));
+            var template = selected.Profile.Clone();
+            template.Enabled = profile.Enabled;
+            Assert.Equal(JsonSerializer.Serialize(template), JsonSerializer.Serialize(profile));
+            Assert.Equal(JsonSerializer.Serialize(profile), JsonSerializer.Serialize(AbyssCodePolicyDocument.CreateDefaultProfile(mode)));
+        }
 
         AbyssCodePolicyValidationResult result = AbyssCodePolicyValidator.ValidateDocument(doc, CreateTestCatalog());
         Assert.True(result.IsValid, string.Join("; ", result.Errors));
         Assert.Empty(result.Warnings);
+        n1.PinIds.Clear();
+        Assert.Equal(new[] { 30024L }, AbyssCodePolicyDocument.CreateDefaultProfile(AbyssMode.Nether1).PinIds);
     }
 
     [Fact]
@@ -130,7 +129,7 @@ public sealed class AbyssCodePolicyTests : IDisposable
         Assert.True(n1El.GetProperty("enabled").GetBoolean());
         Assert.False(n2El.GetProperty("enabled").GetBoolean());
         Assert.Equal(40024L, n1El.GetProperty("banIds")[0].GetInt64());
-        Assert.Equal("manual", n1El.GetProperty("system").GetProperty("passion").GetProperty("mode").GetString());
+        Assert.Equal("adaptive", n1El.GetProperty("system").GetProperty("passion").GetProperty("mode").GetString());
         Assert.Equal("adaptive", n2El.GetProperty("system").GetProperty("passion").GetProperty("mode").GetString());
         Assert.Equal("adaptive", n2El.GetProperty("position").GetProperty("back").GetProperty("mode").GetString());
         Assert.True(n1El.GetProperty("pinOverridesColorGate").GetBoolean());
@@ -140,7 +139,7 @@ public sealed class AbyssCodePolicyTests : IDisposable
         Assert.Equal(4, n1El.GetProperty("advanced").GetProperty("levelMultipliers").GetArrayLength());
 
         JsonElement presets = root.GetProperty("presets");
-        Assert.Equal(1, presets.GetArrayLength());
+        Assert.Equal(5, presets.GetArrayLength());
         Assert.Equal(JsonValueKind.Null, presets[0].GetProperty("sourceMode").ValueKind);
         Assert.Contains("均衡战力（示例）", json); // UnsafeRelaxedJsonEscaping keeps CJK unescaped
 
@@ -167,7 +166,7 @@ public sealed class AbyssCodePolicyTests : IDisposable
         clone.Presets[0].Profile.Effects.MaxHp = 50.0;
 
         Assert.Equal(new[] { 40024L }, doc.GetProfile(AbyssMode.Nether1).BanIds);
-        Assert.Equal(22.0, doc.GetProfile(AbyssMode.Nether1).Effects.Attack);
+        Assert.Equal(30.0, doc.GetProfile(AbyssMode.Nether1).Effects.Attack);
         Assert.Equal(1.0, doc.GetProfile(AbyssMode.Nether1).Advanced.LevelMultipliers[0]);
         Assert.Equal("均衡战力（示例）", doc.Presets[0].Name);
         Assert.Equal(10.0, doc.Presets[0].Profile.Effects.MaxHp);
@@ -469,7 +468,7 @@ public sealed class AbyssCodePolicyTests : IDisposable
     {
         var store = new AbyssCodePolicyStore(TempFile());
         var doc = store.Load();
-        Assert.Empty(doc.ActivePresetIds);
+        Assert.Equal(2, doc.ActivePresetIds.Count);
         foreach (var mode in new[] { AbyssMode.Nether1, AbyssMode.Nether2 })
         {
             string key = mode.ToKey();
@@ -505,17 +504,20 @@ public sealed class AbyssCodePolicyTests : IDisposable
     {
         var store = new AbyssCodePolicyStore(TempFile());
         var doc = store.Load();
-        var preset = doc.Presets.Single();
-        preset.SourceMode = "nether1";
+        var preset = doc.Presets.Single(p => p.Id == doc.ActivePresetIds["nether1"]);
         doc.ActivePresetIds["nether2"] = preset.Id;
         Assert.False(store.SaveDocument(doc, null, out var errors, out _));
         Assert.Contains(errors, s => s.Contains("activePresetIds"));
+        doc.Presets.RemoveAll(p => p.SourceMode == "nether2");
         doc.ActivePresetIds["nether2"] = null;
+        doc.Profiles["nether2"].Meta.ResearchPoint = 0;
         doc.ActivePresetIds["nether1"] = preset.Id;
         Assert.True(store.SaveDocument(doc, null, out _, out _));
         Assert.False(store.SaveDocument(doc, null, out _, out _));
         var saved = new AbyssCodePolicyStore(TempFile()).Load();
         Assert.Null(saved.ActivePresetIds["nether2"]);
+        Assert.DoesNotContain(saved.Presets, p => p.SourceMode == "nether2");
+        Assert.Equal(100, saved.Profiles["nether2"].Meta.ResearchPoint);
         Assert.Equal(preset.Id, saved.ActivePresetIds["nether1"]);
     }
 
@@ -537,6 +539,8 @@ public sealed class AbyssCodePolicyTests : IDisposable
         Assert.False(File.Exists(path));
         Assert.Null(store.LastBackupPath);
         Assert.Null(store.LastLoadWarning);
+        Assert.Equal(2, loaded.ActivePresetIds.Count);
+        Assert.Equal(100, loaded.GetProfile(AbyssMode.Nether2).Meta.ResearchPoint);
         Assert.True(loaded.GetProfile(AbyssMode.Nether1).Enabled);
         Assert.Equal(new[] { 40024L }, loaded.GetProfile(AbyssMode.Nether1).BanIds);
         Assert.False(loaded.GetProfile(AbyssMode.Nether2).Enabled);
@@ -584,7 +588,7 @@ public sealed class AbyssCodePolicyTests : IDisposable
         Assert.False(ok);
         Assert.NotEmpty(errors);
         Assert.False(File.Exists(path));
-        Assert.Equal(35.0, store.GetSnapshot().GetProfile(AbyssMode.Nether1).Effects.DamageUp);
+        Assert.Equal(50.0, store.GetSnapshot().GetProfile(AbyssMode.Nether1).Effects.DamageUp);
     }
 
     [Fact]
@@ -705,7 +709,8 @@ public sealed class AbyssCodePolicyTests : IDisposable
         AbyssCodeCatalogSnapshot catalog = CreateTestCatalog();
 
         // Seeded default combat preset exists.
-        Assert.Single(store.ListPresets());
+        int initialCount = store.ListPresets().Count;
+        Assert.True(initialCount > 0);
 
         // Create nether1-specific preset.
         var n1PresetProfile = AbyssCodePolicyDocument.CreateDefaultProfile(AbyssMode.Nether1);
@@ -725,7 +730,7 @@ public sealed class AbyssCodePolicyTests : IDisposable
 
         Assert.True(store.CreatePreset(preset, catalog, out AbyssCodePolicyPreset? created, out List<string> errors, out _), string.Join("; ", errors));
         Assert.NotNull(created);
-        Assert.Equal(2, store.ListPresets().Count);
+        Assert.Equal(initialCount + 1, store.ListPresets().Count);
 
         // Duplicate ID rejected.
         Assert.False(store.CreatePreset(preset, catalog, out _, out errors, out _));
@@ -808,7 +813,7 @@ public sealed class AbyssCodePolicyTests : IDisposable
         // Delete preset.
         Assert.True(store.DeletePreset("n1-rush"));
         Assert.False(store.DeletePreset("n1-rush"));
-        Assert.Equal(2, store.ListPresets().Count);
+        Assert.Equal(initialCount + 1, store.ListPresets().Count);
     }
 
     [Fact]

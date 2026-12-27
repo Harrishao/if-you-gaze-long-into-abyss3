@@ -1,5 +1,28 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/v1/**", (route) => route.abort());
+});
+
+test("first launch opens Abyss and uses the saved reference values for each theme", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Abyss Copilot" })).toBeVisible();
+  await expect(page.locator(".ac-window")).toHaveAttribute("data-theme", "system");
+  await page.getByRole("button", { name: "设置" }).click();
+  const panel = page.getByRole("dialog", { name: "设置" });
+  const slider = (name: string) => panel.getByRole("slider", { name });
+  for (const theme of ["跟随系统", "亮色", "暗色"]) {
+    await panel.getByRole("button", { name: theme, exact: true }).click();
+    await expect(slider("窗口模糊")).toHaveValue("80");
+    await expect(slider("窗口不透明度")).toHaveValue("60");
+    await expect(slider("地图模糊")).toHaveValue("50");
+    await expect(slider("地图不透明度")).toHaveValue("0");
+  }
+  await panel.getByRole("button", { name: "游戏 UI" }).click();
+  await expect(slider("地图模糊")).toHaveValue("60");
+  await expect(slider("地图不透明度")).toHaveValue("10");
+});
+
 test("glass tint follows the theme even at low opacity", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("console.section", "abyss");

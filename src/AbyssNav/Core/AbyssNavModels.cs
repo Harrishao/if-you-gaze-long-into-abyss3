@@ -260,7 +260,7 @@ public sealed class AbyssNavStatusSnapshot
     public string StatusMessage { get; set; } = string.Empty;
     public AbyssMode? ActiveMode { get; set; }
     public int TripleTicketStartFloor { get; set; } = 90;
-    public bool EnableSmartTripleTicket { get; set; } = true;
+    public bool EnableSmartTripleTicket { get; set; }
     public int? TargetFloorLimit { get; set; }
     public int? FloorLevel { get; set; }
     public int? ErosionPoint { get; set; }
@@ -294,7 +294,7 @@ public sealed class AbyssNavSettings
 {
     public bool Enabled { get; set; }
     public int TripleTicketStartFloor { get; set; } = 90;
-    public bool EnableSmartTripleTicket { get; set; } = true;
+    public bool EnableSmartTripleTicket { get; set; }
     public int? TargetFloorLimit { get; set; }
     public bool CodePickerObserveOnly { get; set; }
 

@@ -259,6 +259,7 @@ public sealed class AbyssCodePolicyPreset
 public sealed class AbyssCodePolicyDocument
 {
     public const int CurrentSchemaVersion = 1;
+    // Kept for existing API consumers. The selected defaults are now mode-specific.
     public const string DefaultPresetId = "preset-default-combat";
     public const long DefaultNether1BanCodeId = 40024L;
 
@@ -326,72 +327,17 @@ public sealed class AbyssCodePolicyDocument
         return copy;
     }
 
-    public static AbyssCodePolicyProfile CreateDefaultProfile(AbyssMode mode)
-    {
-        bool isNether2 = mode == AbyssMode.Nether2;
-        string weightMode = isNether2 ? AbyssCodeWeightModes.Adaptive : AbyssCodeWeightModes.Manual;
+    // The console and plugin share the release snapshot. Always return an editable deep copy.
+    private static readonly Lazy<AbyssCodePolicyDocument> DefaultPolicy = new(() =>
+        BundledRules.BuiltIn.GetProperty("codePolicy").Deserialize<AbyssCodePolicyDocument>(AbyssCodeJsonOptions.Compact)!);
 
-        return new AbyssCodePolicyProfile
-        {
-            Enabled = !isNether2,
-            AllowedCategories = new List<int> { 1, 2, 3, 4 },
-            PinOverridesColorGate = true,
-            PinIds = new List<long>(),
-            BanIds = isNether2 ? new List<long>() : new List<long> { DefaultNether1BanCodeId },
-            System = new AbyssCodeSystemWeights
-            {
-                Passion = new AbyssCodeAdaptiveWeightSetting { Mode = weightMode, Value = 1.0 },
-                Impact = new AbyssCodeAdaptiveWeightSetting { Mode = weightMode, Value = 1.0 }
-            },
-            Position = new AbyssCodePositionWeights
-            {
-                Front = new AbyssCodeAdaptiveWeightSetting { Mode = weightMode, Value = 1.0 },
-                Back = new AbyssCodeAdaptiveWeightSetting { Mode = weightMode, Value = 1.0 }
-            },
-            Erosion = new AbyssCodeErosionWeights(),
-            Effects = new AbyssCodeEffectWeights(),
-            Meta = new AbyssCodeMetaWeights(),
-            Advanced = new AbyssCodeAdvancedSettings()
-        };
-    }
+    public static AbyssCodePolicyProfile CreateDefaultProfile(AbyssMode mode) =>
+        DefaultPolicy.Value.Profiles[mode.ToKey()].Clone();
 
     public static AbyssCodePolicyDocument CreateDefault()
     {
-        var doc = new AbyssCodePolicyDocument
-        {
-            SchemaVersion = CurrentSchemaVersion,
-            UpdatedAtUtc = DateTimeOffset.UtcNow,
-            Profiles = new Dictionary<string, AbyssCodePolicyProfile>(StringComparer.Ordinal)
-            {
-                [AbyssMode.Nether1.ToKey()] = CreateDefaultProfile(AbyssMode.Nether1),
-                [AbyssMode.Nether2.ToKey()] = CreateDefaultProfile(AbyssMode.Nether2)
-            },
-            Presets = new List<AbyssCodePolicyPreset>
-            {
-                new()
-                {
-                    Id = DefaultPresetId,
-                    Name = "均衡战力（示例）",
-                    Description = "默认均衡权重，适合开荒/常规推层",
-                    SourceMode = null,
-                    Profile = new AbyssCodePolicyProfile
-                    {
-                        Enabled = false,
-                        AllowedCategories = new List<int> { 1, 2, 3, 4 },
-                        PinOverridesColorGate = true,
-                        PinIds = new List<long>(),
-                        BanIds = new List<long>(),
-                        System = new AbyssCodeSystemWeights(),
-                        Position = new AbyssCodePositionWeights(),
-                        Erosion = new AbyssCodeErosionWeights(),
-                        Effects = new AbyssCodeEffectWeights(),
-                        Meta = new AbyssCodeMetaWeights(),
-                        Advanced = new AbyssCodeAdvancedSettings()
-                    }
-                }
-            }
-        };
-
+        var doc = DefaultPolicy.Value.Clone();
+        doc.UpdatedAtUtc = DateTimeOffset.UtcNow;
         return doc;
     }
 }

@@ -7,6 +7,21 @@ namespace IfYouGazeLongIntoAbyss3.Tests.AbyssNav;
 
 public sealed class AbyssNavCoordinatorTests
 {
+    [Fact]
+    public void MissingSettings_KeepAutomationAndTripleTicketsOffUnlessExplicitlyEnabled()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        Assert.False(coordinator.Settings.Enabled);
+        Assert.False(coordinator.Settings.EnableSmartTripleTicket);
+        Assert.False(coordinator.Settings.CodePickerObserveOnly);
+        Assert.Null(coordinator.Settings.TargetFloorLimit);
+        Assert.Equal(90, coordinator.Settings.TripleTicketStartFloor);
+        Assert.False(new AbyssNavStatusSnapshot().EnableSmartTripleTicket);
+        Assert.False(System.Text.Json.JsonSerializer.Deserialize<AbyssNavSettings>("{}")!.EnableSmartTripleTicket);
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { EnableSmartTripleTicket = true });
+        Assert.True(coordinator.Settings.EnableSmartTripleTicket);
+    }
+
     private static AbyssMapSnapshot MakeSimpleMap(
         int floor = 91,
         double hp = 100.0,
@@ -156,7 +171,7 @@ public sealed class AbyssNavCoordinatorTests
         var coordinator = new AbyssNavCoordinator();
         coordinator.ApplySettings(new AbyssNavSettingsPatch
         {
-            Enabled = true, HasTargetFloorLimit = true, TargetFloorLimit = target
+            Enabled = true, EnableSmartTripleTicket = true, HasTargetFloorLimit = true, TargetFloorLimit = target
         });
         var map = MakeSimpleMap(floor: 10, canBoost: canBoost, availablePlayCount: plays, mode: AbyssMode.Nether2);
         var frame = new AbyssNavFrameInput
@@ -174,7 +189,7 @@ public sealed class AbyssNavCoordinatorTests
     public void Tick_BoostPopup_DoesNotReuseTicketCountAcrossModesOrSwitchChanges()
     {
         var coordinator = new AbyssNavCoordinator();
-        coordinator.SetEnabled(true);
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { Enabled = true, EnableSmartTripleTicket = true });
         var frame = new AbyssNavFrameInput
         {
             UnscaledDeltaTime = 1, MapSnapshot = MakeSimpleMap(floor: 10),
@@ -224,7 +239,7 @@ public sealed class AbyssNavCoordinatorTests
     public void Tick_Nether2_ChangingNether1StartFloorDoesNotReleaseTicketPause()
     {
         var coordinator = new AbyssNavCoordinator();
-        coordinator.SetEnabled(true);
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { Enabled = true, EnableSmartTripleTicket = true });
         var frame = new AbyssNavFrameInput
         {
             UnscaledDeltaTime = 1, ActivePopup = AbyssNavPopupKind.ContinueConfirmPopup,
@@ -389,7 +404,7 @@ public sealed class AbyssNavCoordinatorTests
     public void Tick_ContinueAndBoostPopups_ApplyTripleTicketPolicy()
     {
         var coordinator = new AbyssNavCoordinator();
-        coordinator.SetEnabled(true);
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { Enabled = true, EnableSmartTripleTicket = true });
         AbyssMapSnapshot map = MakeSimpleMap(floor: 95, canBoost: true, availablePlayCount: 4);
 
         AbyssNavCommand cont = coordinator.Tick(new AbyssNavFrameInput
@@ -664,7 +679,7 @@ public sealed class AbyssNavCoordinatorTests
     public void Tick_ContinuePauseLatchesUntilSettingsChangeOrReenabled()
     {
         var coordinator = new AbyssNavCoordinator();
-        coordinator.SetEnabled(true);
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { Enabled = true, EnableSmartTripleTicket = true });
         AbyssMapSnapshot map = MakeSimpleMap(floor: 95, canBoost: false, availablePlayCount: 5);
 
         AbyssNavCommand first = coordinator.Tick(new AbyssNavFrameInput
@@ -705,7 +720,7 @@ public sealed class AbyssNavCoordinatorTests
     public void NotifyCommandExecutionFailed_RestoresPendingBoostTicketCountForRetry()
     {
         var coordinator = new AbyssNavCoordinator();
-        coordinator.SetEnabled(true);
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { Enabled = true, EnableSmartTripleTicket = true });
         AbyssMapSnapshot map = MakeSimpleMap(floor: 95, canBoost: true, availablePlayCount: 5);
 
         AbyssNavCommand cont = coordinator.Tick(new AbyssNavFrameInput

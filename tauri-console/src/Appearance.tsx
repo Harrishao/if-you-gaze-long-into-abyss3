@@ -40,9 +40,9 @@ const choices = { game: "游戏 UI", light: "亮色", dark: "暗色", system: "�
 const icons = { game: Gamepad2, dark: Moon, light: Sun, system: Monitor };
 type Theme = keyof typeof choices;
 const defaults = {
-  game: { blur: 0, opacity: 80, mapBlur: 80, mapOpacity: 36 },
-  light: { blur: 90, opacity: 76, mapBlur: 70, mapOpacity: 42 },
-  dark: { blur: 90, opacity: 82, mapBlur: 70, mapOpacity: 42 },
+  game: { blur: 0, opacity: 80, mapBlur: 60, mapOpacity: 10 },
+  light: { blur: 80, opacity: 60, mapBlur: 50, mapOpacity: 0 },
+  dark: { blur: 80, opacity: 60, mapBlur: 50, mapOpacity: 0 },
 };
 type Glass = typeof defaults.game;
 
@@ -64,7 +64,7 @@ function read(mode: keyof typeof defaults): Glass {
 export function useAppearance() {
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = localStorage.getItem("theme");
-    return saved && Object.hasOwn(choices, saved) ? (saved as Theme) : "game";
+    return saved && Object.hasOwn(choices, saved) ? (saved as Theme) : "system";
   });
   const [dark, setDark] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => {

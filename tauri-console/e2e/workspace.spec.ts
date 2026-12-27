@@ -2,7 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function connect(page: Page, width = 630) {
   await page.setViewportSize({ width, height: 850 });
-  await page.addInitScript(() => Object.defineProperty(screen, "availWidth", { value: 1920 }));
+  await page.addInitScript(() => {
+    Object.defineProperty(screen, "availWidth", { value: 1920 });
+    localStorage.setItem("console.section", "home");
+    localStorage.setItem("theme", "game");
+  });
   const dailyTasks = [
     ["homeGifts", "主页小人礼物"],
     ["idleRewards", "挂机箱"],

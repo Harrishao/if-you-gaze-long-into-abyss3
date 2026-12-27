@@ -862,13 +862,7 @@ public static class AbyssNavRuntimeHost
 
     private static AbyssNavSettings LoadSettings(string path)
     {
-        var defaults = new AbyssNavSettings
-        {
-            Enabled = false,
-            TripleTicketStartFloor = 90,
-            EnableSmartTripleTicket = true,
-            TargetFloorLimit = null
-        };
+        var defaults = new AbyssNavSettings();
 
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {

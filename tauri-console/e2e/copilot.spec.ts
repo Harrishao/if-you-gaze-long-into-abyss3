@@ -2,7 +2,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { makeRule, type Rule } from "../src/model";
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("console.section", "abyss"));
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("theme")) localStorage.setItem("theme", "game");
+  });
 });
 
 async function bounds(locator: Locator) {
@@ -312,6 +314,7 @@ test("settings panel consolidates branding, theme, width ratios, corner snaps an
   page,
 }) => {
   await page.setViewportSize({ width: 580, height: 560 });
+  await page.route("**/api/v1/**", (route) => route.abort());
   await page.goto("/");
   await expect(page.locator(".ac-brand")).toHaveText("当你凝视深渊时…");
   await expect(page.getByRole("button", { name: "查看示例地图" })).toHaveCount(0);
@@ -360,7 +363,8 @@ test("settings panel consolidates branding, theme, width ratios, corner snaps an
   await expect(page.locator(".ac-window")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.8)");
   await expect(page.locator(".ac-chart")).toHaveCSS("backdrop-filter", "blur(7.2px)");
   await panel.getByRole("button", { name: "恢复默认" }).click();
-  await expect(slider("地图模糊")).toHaveValue("80");
+  await expect(slider("地图模糊")).toHaveValue("60");
+  await expect(slider("地图不透明度")).toHaveValue("10");
   await panel.getByRole("button", { name: "暗色" }).click();
   await expect(slider("地图模糊")).toHaveValue("80");
   await expect(slider("地图不透明度")).toHaveValue("38");

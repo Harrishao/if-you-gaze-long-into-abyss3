@@ -212,19 +212,8 @@ public class AbyssCodeScoringEngineTests
 
     private static AbyssCodePolicyProfile CreateManualProfile(AbyssMode mode = AbyssMode.Nether1)
     {
-        AbyssCodePolicyProfile profile = AbyssCodePolicyDocument.CreateDefaultProfile(mode);
-        profile.Enabled = true;
-        profile.BanIds = new List<long>();
-        profile.PinIds = new List<long>();
-        profile.System.Passion.Mode = AbyssCodeWeightModes.Manual;
-        profile.System.Passion.Value = 1.0;
-        profile.System.Impact.Mode = AbyssCodeWeightModes.Manual;
-        profile.System.Impact.Value = 1.0;
-        profile.Position.Front.Mode = AbyssCodeWeightModes.Manual;
-        profile.Position.Front.Value = 1.0;
-        profile.Position.Back.Mode = AbyssCodeWeightModes.Manual;
-        profile.Position.Back.Value = 1.0;
-        return profile;
+        // Formula fixtures use manual weights and zero research score regardless of the release preset.
+        return new AbyssCodePolicyProfile { Enabled = true };
     }
 
     private static AbyssPartyMemberSnapshot MakeMember(
@@ -495,6 +484,7 @@ public class AbyssCodeScoringEngineTests
 
         AbyssCodeCatalogIndex catalog = BuildCatalog(passionCard, impactCard);
         AbyssCodePolicyProfile profile = AbyssCodePolicyDocument.CreateDefaultProfile(AbyssMode.Nether2);
+        profile.Effects.Attack = 22;
         profile.System.Passion.Mode = AbyssCodeWeightModes.Adaptive;
         profile.System.Impact.Mode = AbyssCodeWeightModes.Manual;
         profile.System.Impact.Value = 2.0;
@@ -562,6 +552,7 @@ public class AbyssCodeScoringEngineTests
             positions: new List<string> { "Front" });
         AbyssCodeCatalogIndex catalog = BuildCatalog(card);
         AbyssCodePolicyProfile profile = AbyssCodePolicyDocument.CreateDefaultProfile(AbyssMode.Nether2);
+        profile.Effects.Attack = 22;
 
         var snapshotNull = new AbyssCodeSelectPopupSnapshot
         {
@@ -1520,7 +1511,7 @@ public class AbyssCodeScoringEngineTests
             AbyssCodePickDecision decision = storePicker.PickCode(validCtx);
             Assert.Equal(AbyssCodeDecisionKind.Select, decision.DecisionKind);
             Assert.Equal(1, decision.SelectedCodeId);
-            Assert.Equal(22.0, decision.NetGain!.Value, 9);
+            Assert.Equal(30.0, decision.NetGain!.Value, 9);
         }
         finally
         {
@@ -1550,6 +1541,7 @@ public class AbyssCodeScoringEngineTests
 
         // 1. Real N2 120018 (Fire/Water/Earth Front) with 2 Impact Front + 2 Passion Back => BaseScore 0.0
         AbyssCodePolicyProfile n2Profile = AbyssCodePolicyDocument.CreateDefaultProfile(AbyssMode.Nether2);
+        n2Profile.Effects.Attack = 22;
         var party = new List<AbyssPartyMemberSnapshot>
         {
             MakeMember(1, partyPos: 1, elementType: 1),

@@ -1,0 +1,719 @@
+{
+  "abyssSl": {
+    "schemaVersion": 1,
+    "updatedAtUtc": "2026-12-26T19:35:06.3870405+00:00",
+    "nether1": [
+      {
+        "id": "cdc0e26855ec",
+        "name": "90层以上刷装备袋",
+        "enabled": true,
+        "scope": {
+          "floorMin": 91,
+          "floorMax": null,
+          "battleScope": "strong"
+        },
+        "condition": {
+          "type": "or",
+          "children": [
+            {
+              "type": "equipment_bag",
+              "children": null,
+              "child": null,
+              "rarity": 3,
+              "rarityOp": "atLeast",
+              "equipmentTypes": null,
+              "minBagRank": null,
+              "maxBagRank": null,
+              "contentIds": null,
+              "contentType": null,
+              "label": null,
+              "minCount": 1
+            }
+          ],
+          "child": null,
+          "rarity": 3,
+          "rarityOp": "atLeast",
+          "equipmentTypes": null,
+          "minBagRank": null,
+          "maxBagRank": null,
+          "contentIds": null,
+          "contentType": null,
+          "label": null,
+          "minCount": 1
+        }
+      },
+      {
+        "id": "f373de37952d",
+        "name": "90层以下刷透镜",
+        "enabled": false,
+        "scope": {
+          "floorMin": null,
+          "floorMax": 90,
+          "battleScope": "strong"
+        },
+        "condition": {
+          "type": "or",
+          "children": [
+            {
+              "type": "item",
+              "children": null,
+              "child": null,
+              "rarity": 3,
+              "rarityOp": "atLeast",
+              "equipmentTypes": null,
+              "minBagRank": null,
+              "maxBagRank": null,
+              "contentIds": [
+                110001
+              ],
+              "contentType": 31,
+              "label": "鉴定透镜",
+              "minCount": 1
+            }
+          ],
+          "child": null,
+          "rarity": 3,
+          "rarityOp": "atLeast",
+          "equipmentTypes": null,
+          "minBagRank": null,
+          "maxBagRank": null,
+          "contentIds": null,
+          "contentType": null,
+          "label": null,
+          "minCount": 1
+        }
+      }
+    ],
+    "nether2": [
+      {
+        "id": "c3e1650276c7",
+        "name": "装备袋",
+        "enabled": true,
+        "scope": {
+          "floorMin": null,
+          "floorMax": null,
+          "battleScope": "any"
+        },
+        "condition": {
+          "type": "or",
+          "children": [
+            {
+              "type": "equipment_bag",
+              "children": null,
+              "child": null,
+              "rarity": 3,
+              "rarityOp": "atLeast",
+              "equipmentTypes": null,
+              "minBagRank": null,
+              "maxBagRank": null,
+              "contentIds": null,
+              "contentType": null,
+              "label": null,
+              "minCount": 1
+            },
+            {
+              "type": "item",
+              "children": null,
+              "child": null,
+              "rarity": 3,
+              "rarityOp": "atLeast",
+              "equipmentTypes": null,
+              "minBagRank": null,
+              "maxBagRank": null,
+              "contentIds": [
+                110001
+              ],
+              "contentType": 31,
+              "label": "鉴定透镜",
+              "minCount": 1
+            }
+          ],
+          "child": null,
+          "rarity": 3,
+          "rarityOp": "atLeast",
+          "equipmentTypes": null,
+          "minBagRank": null,
+          "maxBagRank": null,
+          "contentIds": null,
+          "contentType": null,
+          "label": null,
+          "minCount": 1
+        }
+      }
+    ]
+  },
+  "codePolicy": {
+    "schemaVersion": 1,
+    "updatedAtUtc": "2026-12-27T08:03:58.0507387+00:00",
+    "profiles": {
+      "nether1": {
+        "enabled": true,
+        "allowedCategories": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "pinOverridesColorGate": true,
+        "pinIds": [
+          30024
+        ],
+        "banIds": [
+          40024
+        ],
+        "system": {
+          "passion": {
+            "mode": "adaptive",
+            "value": 1
+          },
+          "impact": {
+            "mode": "adaptive",
+            "value": 1
+          }
+        },
+        "position": {
+          "front": {
+            "mode": "adaptive",
+            "value": 1
+          },
+          "back": {
+            "mode": "adaptive",
+            "value": 1
+          }
+        },
+        "erosion": {
+          "linear": 1,
+          "threshold": 0.1
+        },
+        "effects": {
+          "maxHp": 50,
+          "takenDamageDown": 50,
+          "defence": 5,
+          "chargeMana": 30,
+          "skillChargeRate": 5,
+          "skillCharge": 5,
+          "damageUp": 50,
+          "skillDamageUp": 25,
+          "criticalDamage": 40,
+          "attack": 30,
+          "criticalRate": 40,
+          "comboRate": 10,
+          "grantCrest": 25
+        },
+        "meta": {
+          "researchPoint": 100
+        },
+        "advanced": {
+          "levelMultipliers": [
+            1,
+            1.8,
+            2.6,
+            3.2
+          ],
+          "allowReplaceOnFull": true,
+          "replaceMinGainThreshold": 0,
+          "rerollThreshold": 0,
+          "declineThreshold": 0
+        }
+      },
+      "nether2": {
+        "enabled": false,
+        "allowedCategories": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "pinOverridesColorGate": true,
+        "pinIds": [],
+        "banIds": [],
+        "system": {
+          "passion": {
+            "mode": "adaptive",
+            "value": 1
+          },
+          "impact": {
+            "mode": "adaptive",
+            "value": 1
+          }
+        },
+        "position": {
+          "front": {
+            "mode": "adaptive",
+            "value": 1
+          },
+          "back": {
+            "mode": "adaptive",
+            "value": 1
+          }
+        },
+        "erosion": {
+          "linear": 1,
+          "threshold": 0.1
+        },
+        "effects": {
+          "maxHp": 50,
+          "takenDamageDown": 50,
+          "defence": 5,
+          "chargeMana": 30,
+          "skillChargeRate": 5,
+          "skillCharge": 5,
+          "damageUp": 50,
+          "skillDamageUp": 25,
+          "criticalDamage": 40,
+          "attack": 30,
+          "criticalRate": 40,
+          "comboRate": 10,
+          "grantCrest": 25
+        },
+        "meta": {
+          "researchPoint": 100
+        },
+        "advanced": {
+          "levelMultipliers": [
+            1,
+            1.8,
+            2.6,
+            3.2
+          ],
+          "allowReplaceOnFull": true,
+          "replaceMinGainThreshold": 0,
+          "rerollThreshold": 0,
+          "declineThreshold": 0
+        }
+      }
+    },
+    "activePresetIds": {
+      "nether1": "4e168c05-5dc6-4042-9780-3f51914cddfc",
+      "nether2": "88e78969-08be-450e-961d-f4b6eb1b4ab8"
+    },
+    "presets": [
+      {
+        "id": "preset-default-combat",
+        "name": "均衡战力（示例）",
+        "description": "默认均衡权重，适合开荒/常规推层",
+        "sourceMode": null,
+        "profile": {
+          "enabled": false,
+          "allowedCategories": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "pinOverridesColorGate": true,
+          "pinIds": [],
+          "banIds": [],
+          "system": {
+            "passion": {
+              "mode": "manual",
+              "value": 1
+            },
+            "impact": {
+              "mode": "manual",
+              "value": 1
+            }
+          },
+          "position": {
+            "front": {
+              "mode": "manual",
+              "value": 1
+            },
+            "back": {
+              "mode": "manual",
+              "value": 1
+            }
+          },
+          "erosion": {
+            "linear": 1,
+            "threshold": 1
+          },
+          "effects": {
+            "maxHp": 10,
+            "takenDamageDown": 15,
+            "defence": 12,
+            "chargeMana": 30,
+            "skillChargeRate": 20,
+            "skillCharge": 20,
+            "damageUp": 35,
+            "skillDamageUp": 30,
+            "criticalDamage": 28,
+            "attack": 22,
+            "criticalRate": 18,
+            "comboRate": 18,
+            "grantCrest": 25
+          },
+          "meta": {
+            "researchPoint": 0
+          },
+          "advanced": {
+            "levelMultipliers": [
+              1,
+              1.8,
+              2.6,
+              3.2
+            ],
+            "allowReplaceOnFull": true,
+            "replaceMinGainThreshold": 0,
+            "rerollThreshold": 0,
+            "declineThreshold": 0
+          }
+        }
+      },
+      {
+        "id": "4e168c05-5dc6-4042-9780-3f51914cddfc",
+        "name": "优先研究点，随后战力优先",
+        "description": "",
+        "sourceMode": "nether1",
+        "profile": {
+          "enabled": true,
+          "allowedCategories": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "pinOverridesColorGate": true,
+          "pinIds": [
+            30024
+          ],
+          "banIds": [
+            40024
+          ],
+          "system": {
+            "passion": {
+              "mode": "adaptive",
+              "value": 1
+            },
+            "impact": {
+              "mode": "adaptive",
+              "value": 1
+            }
+          },
+          "position": {
+            "front": {
+              "mode": "adaptive",
+              "value": 1
+            },
+            "back": {
+              "mode": "adaptive",
+              "value": 1
+            }
+          },
+          "erosion": {
+            "linear": 1,
+            "threshold": 0.1
+          },
+          "effects": {
+            "maxHp": 50,
+            "takenDamageDown": 50,
+            "defence": 5,
+            "chargeMana": 30,
+            "skillChargeRate": 5,
+            "skillCharge": 5,
+            "damageUp": 50,
+            "skillDamageUp": 25,
+            "criticalDamage": 40,
+            "attack": 30,
+            "criticalRate": 40,
+            "comboRate": 10,
+            "grantCrest": 25
+          },
+          "meta": {
+            "researchPoint": 100
+          },
+          "advanced": {
+            "levelMultipliers": [
+              1,
+              1.8,
+              2.6,
+              3.2
+            ],
+            "allowReplaceOnFull": true,
+            "replaceMinGainThreshold": 0,
+            "rerollThreshold": 0,
+            "declineThreshold": 0
+          }
+        }
+      },
+      {
+        "id": "e6b6f2ec-cfb9-4902-861a-1ed98300816c",
+        "name": "不拿研究点，战力优先",
+        "description": "",
+        "sourceMode": "nether1",
+        "profile": {
+          "enabled": true,
+          "allowedCategories": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "pinOverridesColorGate": true,
+          "pinIds": [
+            30024
+          ],
+          "banIds": [
+            40024
+          ],
+          "system": {
+            "passion": {
+              "mode": "adaptive",
+              "value": 1
+            },
+            "impact": {
+              "mode": "adaptive",
+              "value": 1
+            }
+          },
+          "position": {
+            "front": {
+              "mode": "adaptive",
+              "value": 1
+            },
+            "back": {
+              "mode": "adaptive",
+              "value": 1
+            }
+          },
+          "erosion": {
+            "linear": 1,
+            "threshold": 0.1
+          },
+          "effects": {
+            "maxHp": 50,
+            "takenDamageDown": 50,
+            "defence": 5,
+            "chargeMana": 30,
+            "skillChargeRate": 5,
+            "skillCharge": 5,
+            "damageUp": 50,
+            "skillDamageUp": 25,
+            "criticalDamage": 40,
+            "attack": 30,
+            "criticalRate": 40,
+            "comboRate": 10,
+            "grantCrest": 25
+          },
+          "meta": {
+            "researchPoint": 0
+          },
+          "advanced": {
+            "levelMultipliers": [
+              1,
+              1.8,
+              2.6,
+              3.2
+            ],
+            "allowReplaceOnFull": true,
+            "replaceMinGainThreshold": 0,
+            "rerollThreshold": 0,
+            "declineThreshold": 0
+          }
+        }
+      },
+      {
+        "id": "88e78969-08be-450e-961d-f4b6eb1b4ab8",
+        "name": "优先研究点，随后战力优先",
+        "description": "",
+        "sourceMode": "nether2",
+        "profile": {
+          "enabled": true,
+          "allowedCategories": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "pinOverridesColorGate": true,
+          "pinIds": [],
+          "banIds": [],
+          "system": {
+            "passion": {
+              "mode": "adaptive",
+              "value": 1
+            },
+            "impact": {
+              "mode": "adaptive",
+              "value": 1
+            }
+          },
+          "position": {
+            "front": {
+              "mode": "adaptive",
+              "value": 1
+            },
+            "back": {
+              "mode": "adaptive",
+              "value": 1
+            }
+          },
+          "erosion": {
+            "linear": 1,
+            "threshold": 0.1
+          },
+          "effects": {
+            "maxHp": 50,
+            "takenDamageDown": 50,
+            "defence": 5,
+            "chargeMana": 30,
+            "skillChargeRate": 5,
+            "skillCharge": 5,
+            "damageUp": 50,
+            "skillDamageUp": 25,
+            "criticalDamage": 40,
+            "attack": 30,
+            "criticalRate": 40,
+            "comboRate": 10,
+            "grantCrest": 25
+          },
+          "meta": {
+            "researchPoint": 100
+          },
+          "advanced": {
+            "levelMultipliers": [
+              1,
+              1.8,
+              2.6,
+              3.2
+            ],
+            "allowReplaceOnFull": true,
+            "replaceMinGainThreshold": 0,
+            "rerollThreshold": 0,
+            "declineThreshold": 0
+          }
+        }
+      },
+      {
+        "id": "682a3831-b93e-4d50-ae14-97640f115aad",
+        "name": "不拿研究点，战力优先",
+        "description": "",
+        "sourceMode": "nether2",
+        "profile": {
+          "enabled": true,
+          "allowedCategories": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "pinOverridesColorGate": true,
+          "pinIds": [],
+          "banIds": [],
+          "system": {
+            "passion": {
+              "mode": "adaptive",
+              "value": 1
+            },
+            "impact": {
+              "mode": "adaptive",
+              "value": 1
+            }
+          },
+          "position": {
+            "front": {
+              "mode": "adaptive",
+              "value": 1
+            },
+            "back": {
+              "mode": "adaptive",
+              "value": 1
+            }
+          },
+          "erosion": {
+            "linear": 1,
+            "threshold": 0.1
+          },
+          "effects": {
+            "maxHp": 50,
+            "takenDamageDown": 50,
+            "defence": 5,
+            "chargeMana": 30,
+            "skillChargeRate": 5,
+            "skillCharge": 5,
+            "damageUp": 50,
+            "skillDamageUp": 25,
+            "criticalDamage": 40,
+            "attack": 30,
+            "criticalRate": 40,
+            "comboRate": 10,
+            "grantCrest": 25
+          },
+          "meta": {
+            "researchPoint": 0
+          },
+          "advanced": {
+            "levelMultipliers": [
+              1,
+              1.8,
+              2.6,
+              3.2
+            ],
+            "allowReplaceOnFull": true,
+            "replaceMinGainThreshold": 0,
+            "rerollThreshold": 0,
+            "declineThreshold": 0
+          }
+        }
+      }
+    ]
+  },
+  "generalSl": {
+    "schemaVersion": 2,
+    "updatedAtUtc": "2026-12-27T08:06:45.97406+00:00",
+    "rules": [
+      {
+        "id": "cf47511e23eb",
+        "name": "R4/R5绿衣",
+        "enabled": false,
+        "condition": {
+          "type": "or",
+          "children": [
+            {
+              "type": "item",
+              "children": null,
+              "child": null,
+              "rarity": 3,
+              "rarityOp": "atLeast",
+              "equipmentTypes": null,
+              "minBagRank": null,
+              "maxBagRank": null,
+              "contentIds": [
+                23010540
+              ],
+              "contentType": null,
+              "label": null,
+              "minCount": 1
+            },
+            {
+              "type": "item",
+              "children": null,
+              "child": null,
+              "rarity": 3,
+              "rarityOp": "atLeast",
+              "equipmentTypes": null,
+              "minBagRank": null,
+              "maxBagRank": null,
+              "contentIds": [
+                23010440
+              ],
+              "contentType": null,
+              "label": null,
+              "minCount": 1
+            }
+          ],
+          "child": null,
+          "rarity": 3,
+          "rarityOp": "atLeast",
+          "equipmentTypes": null,
+          "minBagRank": null,
+          "maxBagRank": null,
+          "contentIds": null,
+          "contentType": null,
+          "label": null,
+          "minCount": 1
+        }
+      }
+    ]
+  }
+}

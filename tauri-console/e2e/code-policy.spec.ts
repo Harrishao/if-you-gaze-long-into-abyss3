@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
+import rules from "../../packaging/default-rules.json" with { type: "json" };
 import { defaultCodeProfile } from "../src/codePresets";
 import type { CodePolicyDocument } from "../src/codeModel";
 
-async function setup(page: Page, width: number) {
-  await page.addInitScript(() => localStorage.setItem("console.section", "abyss"));
-  let doc: CodePolicyDocument = {
+async function setup(page: Page, width: number, initial?: CodePolicyDocument) {
+  await page.addInitScript(() => localStorage.setItem("theme", "game"));
+  let doc: CodePolicyDocument = initial ?? {
     schemaVersion: 1,
     updatedAtUtc: "2026-12-26T01:00:00Z",
     activePresetIds: {},
@@ -42,7 +43,7 @@ async function setup(page: Page, width: number) {
     },
     "abyss-nav/codes/catalog": {
       available: true,
-      codes: [40024, 20000, 20001, 20002, 20003, 120018].map((id, i) => ({
+      codes: [40024, 20000, 20001, 20002, 20003, 120018, 30024].map((id, i) => ({
         id,
         name: "代码" + id,
         modeKey: id > 100000 ? "nether2" : "nether1",
@@ -75,6 +76,16 @@ async function setup(page: Page, width: number) {
   return writes;
 }
 
+test("the packaged library opens with research first in both modes without writing changes", async ({ page }) => {
+  const writes = await setup(page, 659, rules.codePolicy as CodePolicyDocument);
+  for (const mode of ["第一深渊", "第二深渊"]) {
+    await page.getByRole("button", { name: mode, exact: true }).click();
+    await expect(page.getByRole("radio", { name: "选用优先研究点，随后战力优先" })).toBeChecked();
+    await expect(page.getByText("原有策略")).toHaveCount(0);
+  }
+  expect(writes).toHaveLength(0);
+});
+
 test("editing and selecting presets are independent across modes and reload", async ({ page }) => {
   const writes = await setup(page, 630);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -88,6 +99,7 @@ test("editing and selecting presets are independent across modes and reload", as
   await page.getByLabel("预设名称").fill("冲击队");
   await expect(page.locator(".color-choice")).toHaveText(["红", "黄", "蓝", "紫"]);
   await page.getByRole("checkbox", { name: "红", exact: true }).uncheck();
+  await page.getByRole("group", { name: "冲击模式" }).getByText("手动").click();
   await page.getByLabel("冲击权重").fill("1.8");
   await page.getByRole("group", { name: "情热模式" }).getByText("自适应").click();
   await expect(page.getByLabel("情热权重")).toHaveValue("0.50");
@@ -106,7 +118,7 @@ test("editing and selecting presets are independent across modes and reload", as
   await button("保存预设").click();
   await expect(button("编辑冲击队")).toBeVisible();
   expect(writes).toHaveLength(1);
-  expect(writes[0].profiles.nether1.pinIds).toEqual([]);
+  expect(writes[0].profiles.nether1.pinIds).toEqual([30024]);
   const preset = writes[0].presets.find((p) => p.name === "冲击队")!;
   expect(preset.profile.allowedCategories).toEqual([2, 3, 4]);
   expect(preset.profile.pinIds).toEqual([20001]);
@@ -140,6 +152,10 @@ test("editing and selecting presets are independent across modes and reload", as
 test("compact editor keeps both lists and protects unsaved changes through Escape", async ({ page }) => {
   const writes = await setup(page, 580);
   await page.getByText("新建预设", { exact: true }).click();
+  await expect(page.getByLabel("研究点获取提升底分")).toHaveValue("100");
+  await expect(page.getByLabel("造成伤害提升底分")).toHaveValue("50");
+  await expect(page.locator("#effects label")).toHaveCount(14);
+  await expect(page.locator("#effects small")).toHaveCount(0);
   await page.getByLabel("预设名称").fill("独立草稿");
   await page.getByLabel("添加 Pin").click();
   await page.keyboard.press("Escape");

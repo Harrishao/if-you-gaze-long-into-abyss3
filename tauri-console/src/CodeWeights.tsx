@@ -12,7 +12,6 @@ function Weight({
   max = 10,
   step = 0.1,
   suffix = "",
-  note,
   children,
   tone,
   mark,
@@ -26,7 +25,6 @@ function Weight({
   max?: number;
   step?: number;
   suffix?: string;
-  note?: string;
   children?: ReactNode;
   tone?: string;
   mark?: string;
@@ -38,7 +36,6 @@ function Weight({
     <div className="weight" title={hint}>
       <label htmlFor={id} className={tone} data-mark={mark}>
         {label}
-        {note && <small> {note}</small>}
       </label>
       {children}
       <input
@@ -184,7 +181,6 @@ export function CodeWeights({
           <Weight
             label="研究点获取提升"
             suffix="底分"
-            note="局外收益"
             value={profile.meta.researchPoint}
             step={1}
             max={1000}

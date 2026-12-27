@@ -15,7 +15,14 @@ use tauri::{Manager, Monitor, PhysicalPosition, PhysicalSize, WindowEvent};
 
 const PLUGIN: &str = "IfYouGazeLongIntoAbyss3";
 const WINDOW_STATE_FILE: &str = "console-window.json";
-const DEFAULT_WIDTH_RATIO: f64 = 0.33;
+// Initial physical bounds from the reference console-window.json, relative to the work area.
+const DEFAULT_WINDOW: WindowGeometry = WindowGeometry {
+    x: 436,
+    y: 0,
+    width: 659,
+    height: 1052,
+    maximized: false,
+};
 const MIN_LOGICAL_WIDTH: f64 = 580.0;
 const MIN_LOGICAL_HEIGHT: f64 = 560.0;
 const SAVE_DEBOUNCE_MS: u64 = 450;
@@ -36,7 +43,6 @@ struct MonitorWorkArea {
     y: i32,
     width: u32,
     height: u32,
-    screen_width: u32,
     scale_factor: f64,
 }
 
@@ -54,7 +60,6 @@ fn monitor_work_area(m: &Monitor) -> MonitorWorkArea {
         y: wa.position.y,
         width: wa.size.width,
         height: wa.size.height,
-        screen_width: m.size().width,
         scale_factor: m.scale_factor(),
     }
 }
@@ -69,21 +74,13 @@ fn window_state_path() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(WINDOW_STATE_FILE))
 }
 
-fn compute_default_right_geometry(work: MonitorWorkArea) -> WindowGeometry {
-    let scale = work.scale_factor.max(0.5);
-    let min_w = (MIN_LOGICAL_WIDTH * scale).round() as u32;
-    let target_w = (work.screen_width as f64 * DEFAULT_WIDTH_RATIO).round() as u32;
-    let width = target_w.max(min_w).min(work.width.max(1));
-    let height = work.height.max(1);
-    let x = work.x + work.width.saturating_sub(width) as i32;
-    let y = work.y;
-    WindowGeometry {
-        x,
-        y,
-        width,
-        height,
-        maximized: false,
-    }
+fn default_geometry(work: MonitorWorkArea) -> Option<WindowGeometry> {
+    let initial = WindowGeometry {
+        x: work.x + DEFAULT_WINDOW.x,
+        y: work.y + DEFAULT_WINDOW.y,
+        ..DEFAULT_WINDOW
+    };
+    clamp_saved_geometry(initial, &[work])
 }
 
 fn intersection_area(geo: WindowGeometry, work: MonitorWorkArea) -> i64 {
@@ -258,7 +255,7 @@ fn main() {
 
                 let initial = load_window_geometry(&setup_tracker.path)
                     .and_then(|saved| clamp_saved_geometry(saved, &monitors))
-                    .or_else(|| preferred.or_else(|| monitors.first().copied()).map(compute_default_right_geometry));
+                    .or_else(|| preferred.or_else(|| monitors.first().copied()).and_then(default_geometry));
 
                 if let Some(geo) = initial {
                     let _ = window.set_size(PhysicalSize::new(geo.width, geo.height));
@@ -337,33 +334,32 @@ mod tests {
     }
 
     #[test]
-    fn default_geometry_snaps_right_with_ratio_width_and_min_clamp() {
+    fn default_geometry_uses_reference_window_and_fits_smaller_displays() {
         let fhd = MonitorWorkArea {
             x: 0,
             y: 0,
             width: 1920,
-            height: 1040,
-            screen_width: 1920,
+            height: 1052,
             scale_factor: 1.0,
         };
-        let geo = compute_default_right_geometry(fhd);
-        assert_eq!(geo.width, 634);
-        assert_eq!(geo.height, 1040);
-        assert_eq!(geo.x, 1920 - 634);
+        let geo = default_geometry(fhd).unwrap();
+        assert_eq!(geo.width, 659);
+        assert_eq!(geo.height, 1052);
+        assert_eq!(geo.x, 436);
         assert_eq!(geo.y, 0);
         assert!(!geo.maximized);
 
         let laptop = MonitorWorkArea {
             x: 0,
             y: 0,
-            width: 1366,
+            width: 1024,
             height: 728,
-            screen_width: 1366,
-            scale_factor: 1.0,
+            scale_factor: 1.25,
         };
-        let lgeo = compute_default_right_geometry(laptop);
-        assert_eq!(lgeo.width, 580);
-        assert_eq!(lgeo.x, 1366 - 580);
+        let lgeo = default_geometry(laptop).unwrap();
+        assert_eq!(lgeo.width, 725);
+        assert_eq!(lgeo.height, 728);
+        assert_eq!(lgeo.x, 1024 - 725);
     }
 
     #[test]
@@ -373,7 +369,6 @@ mod tests {
             y: 0,
             width: 1920,
             height: 1040,
-            screen_width: 1920,
             scale_factor: 1.0,
         };
         let secondary = MonitorWorkArea {
@@ -381,7 +376,6 @@ mod tests {
             y: 0,
             width: 1280,
             height: 1000,
-            screen_width: 1280,
             scale_factor: 1.0,
         };
         let on_second = WindowGeometry {

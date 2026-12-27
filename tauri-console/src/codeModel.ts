@@ -406,7 +406,6 @@ export const CODE_CATEGORIES: readonly CodeCategoryMeta[] = [
 export interface CodeEffectMeta {
   key: CodeEffectKey;
   label: string;
-  note?: string;
   nether1Only?: boolean;
 }
 
@@ -423,7 +422,7 @@ export const CODE_EFFECT_META: readonly CodeEffectMeta[] = [
   { key: "attack", label: "攻击力" },
   { key: "criticalRate", label: "暴击率" },
   { key: "comboRate", label: "连击率" },
-  { key: "grantCrest", label: "赋予纹章", note: "情热/冲击合并" },
+  { key: "grantCrest", label: "赋予纹章" },
 ];
 
 export interface SpecialCodeNote {
@@ -451,7 +450,7 @@ export const SPECIAL_CODE_NOTES: Record<number, SpecialCodeNote> = {
   30024: {
     kind: "info",
     label: "侵蚀修正",
-    text: "侵蚀减缓修正卡，默认 0 分；如需主动抓取并防满槽误删请加入必抓白名单",
+    text: "侵蚀减缓修正卡，第一深渊默认优先抓取",
   },
   130024: {
     kind: "info",

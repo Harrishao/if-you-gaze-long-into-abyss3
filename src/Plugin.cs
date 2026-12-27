@@ -1,3 +1,4 @@
+using System.IO;
 using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
@@ -26,6 +27,10 @@ public class Plugin : BasePlugin
         PluginConfig.Init(Config);
 
         LootRuntimeHost.Initialize();
+        BundledRules.InstallMissing(
+            Path.Combine(Paths.PluginPath, MyPluginInfo.PLUGIN_NAME),
+            LootRuntimeHost.DataDirectory,
+            message => Log.LogWarning(message));
         AbyssSlRuntimeHost.Initialize();
         GeneralSlRuntimeHost.Initialize();
         AbyssNavRuntimeHost.Initialize();

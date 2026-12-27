@@ -1,10 +1,10 @@
 import { stringify } from "lossless-json";
+import rules from "../../packaging/default-rules.json" with { type: "json" };
 import {
   cloneCodePolicyProfile,
   type CodePolicyDocument,
   type CodePolicyPreset,
   type CodePolicyProfile,
-  type WeightMode,
 } from "./codeModel";
 import type { ApiMapSnapshot, Id, Mode } from "./model";
 
@@ -12,41 +12,7 @@ export type PresetLibrary = CodePolicyDocument & { activePresetIds: Record<Mode,
 export type CodeList = "pinIds" | "banIds";
 
 export function defaultCodeProfile(mode: Mode): CodePolicyProfile {
-  const second = mode === "nether2";
-  const weight = () => ({ mode: (second ? "adaptive" : "manual") as WeightMode, value: 1 });
-  return {
-    enabled: !second,
-    allowedCategories: [1, 2, 3, 4],
-    pinOverridesColorGate: true,
-    pinIds: [],
-    banIds: second ? [] : [40024],
-    system: { passion: weight(), impact: weight() },
-    position: { front: weight(), back: weight() },
-    erosion: { linear: 1, threshold: 1 },
-    effects: {
-      maxHp: 10,
-      takenDamageDown: 15,
-      defence: 12,
-      chargeMana: 30,
-      skillChargeRate: 20,
-      skillCharge: 20,
-      damageUp: 35,
-      skillDamageUp: 30,
-      criticalDamage: 28,
-      attack: 22,
-      criticalRate: 18,
-      comboRate: 18,
-      grantCrest: 25,
-    },
-    meta: { researchPoint: 0 },
-    advanced: {
-      levelMultipliers: [1, 1.8, 2.6, 3.2],
-      allowReplaceOnFull: true,
-      replaceMinGainThreshold: 0,
-      rerollThreshold: 0,
-      declineThreshold: 0,
-    },
-  };
+  return cloneCodePolicyProfile(rules.codePolicy.profiles[mode] as CodePolicyProfile);
 }
 
 function freshName(items: CodePolicyPreset[], mode: Mode, base: string) {

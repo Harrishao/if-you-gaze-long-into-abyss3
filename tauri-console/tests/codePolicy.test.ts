@@ -130,7 +130,7 @@ describe("metadata constants", () => {
     ]);
     expect(CODE_EFFECT_META.find((e) => e.key === "chargeMana")?.nether1Only).toBe(true);
     expect(CODE_EFFECT_META.find((e) => e.key === "damageUp")?.nether1Only).toBe(true);
-    expect(CODE_EFFECT_META.find((e) => e.key === "grantCrest")?.note).toBe("情热/冲击合并");
+    expect(CODE_EFFECT_META.find((e) => e.key === "grantCrest")?.label).toBe("赋予纹章");
     expect(SPECIAL_CODE_NOTES[120018].kind).toBe("warn");
     expect(SPECIAL_CODE_NOTES[120019].kind).toBe("warn");
     expect(SPECIAL_CODE_NOTES[140024].kind).toBe("warn");

@@ -205,7 +205,7 @@ public static class PluginConfig
         EnableAbyssDefeatProtection = config.Bind(
             "AbyssSL",
             "EnableAbyssDefeatProtection",
-            true,
+            false,
             "是否启用深渊战败/超时拦截保护（独立开关，仅对 Nether1/Nether2 生效，弹回主页 Home）"
         );
 

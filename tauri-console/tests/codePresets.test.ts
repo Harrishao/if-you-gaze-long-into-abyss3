@@ -10,6 +10,20 @@ import {
 import type { CodePolicyDocument } from "../src/codeModel";
 import type { ApiMapSnapshot } from "../src/model";
 
+test("new presets use the research-first template and keep each abyss's lists independent", () => {
+  for (const mode of ["nether1", "nether2"] as const) {
+    const { profile } = newCodePreset([], mode);
+    expect(profile.pinIds).toEqual(mode === "nether1" ? [30024] : []);
+    expect(profile.banIds).toEqual(mode === "nether1" ? [40024] : []);
+    expect(profile.meta.researchPoint).toBe(100);
+    expect(profile.erosion.threshold).toBe(0.1);
+    expect(profile.effects).toMatchObject({ attack: 30, damageUp: 50, defence: 5 });
+    expect(Object.values({ ...profile.system, ...profile.position }).every((w) => w.mode === "adaptive")).toBe(true);
+    profile.meta.researchPoint = 0;
+    expect(defaultCodeProfile(mode).meta.researchPoint).toBe(100);
+  }
+});
+
 function legacy(): CodePolicyDocument {
   const generic = { ...newCodePreset([], "nether1"), sourceMode: null };
   generic.name = "均衡战力";
