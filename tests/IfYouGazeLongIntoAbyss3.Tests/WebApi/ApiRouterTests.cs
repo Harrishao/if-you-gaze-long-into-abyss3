@@ -8,6 +8,7 @@ using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
+using IfYouGazeLongIntoAbyss3.Reappraisal.Core;
 using IfYouGazeLongIntoAbyss3.WebApi.Core;
 using Xunit;
 
@@ -46,6 +47,33 @@ public class ApiRouterTests : IDisposable
     }
 
     private static Dictionary<string, string> EmptyQuery() => new(StringComparer.OrdinalIgnoreCase);
+
+    [Theory]
+    [InlineData("http://tauri.localhost", 200)]
+    [InlineData("http://127.0.0.1:1430", 200)]
+    [InlineData("https://example.com", 403)]
+    [InlineData("null", 403)]
+    public void ReappraisalBrowserOrigin(string origin, int expected)
+    {
+        var bytes = Encoding.ASCII.GetBytes($"GET /api/v1/reappraisal/status HTTP/1.1\r\nOrigin: {origin}\r\n\r\n");
+        using var stream = new MemoryStream(bytes);
+        var request = HttpWireCodec.TryParseRequest(stream, out _);
+        Assert.Equal(expected, _router.Handle(request!).StatusCode);
+    }
+
+    [Fact]
+    public void ReappraisalRoutesRequireExplicitStartAndRejectStaleTarget()
+    {
+        ApiResponse Send(string action, string method = "POST", string body = "") =>
+            _router.Handle(new ApiRequest(method, "/api/v1/reappraisal/" + action, EmptyQuery(), body));
+        Assert.Equal(200, Send("status", "GET").StatusCode);
+        Assert.Equal(405, Send("start", "GET").StatusCode);
+        Assert.Equal(400, Send("start", body: "{}").StatusCode);
+        var plan = new WashPlan("stale", new[] {111}, 2, 3, 0);
+        Assert.Equal(409, Send("start", body: JsonSerializer.Serialize(plan, SlJsonOptions.Compact)).StatusCode);
+        Assert.Contains("\"active\":true", Send("start", body: JsonSerializer.Serialize(plan with {Key="ok"}, SlJsonOptions.Compact)).BodyJson);
+        Assert.Contains("\"active\":false", Send("stop").BodyJson);
+    }
 
     [Fact]
     public void OptionsHealthAndCatalog_WorkAsExpected()
@@ -1188,6 +1216,13 @@ public class ApiRouterTests : IDisposable
 
     private sealed class FakeBackend : IApiBackend
     {
+        public WashStatus GetWashStatus() => new(false, "", 10, 1, Array.Empty<WashItem>(), null, Array.Empty<WashEntry>(), 0, null, null);
+        public WashStatus StartWash(WashPlan plan, out string? error)
+        {
+            error = plan.Key == "ok" ? null : "目标已切换";
+            return GetWashStatus() with { Active = error == null };
+        }
+        public WashStatus StopWash() => GetWashStatus();
         private readonly AbyssSlRulesStore _store;
         private readonly GeneralSlRulesStore _generalRulesStore;
         private readonly AbyssCodePolicyStore _policyStore;

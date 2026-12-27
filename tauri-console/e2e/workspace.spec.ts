@@ -87,6 +87,17 @@ async function connect(page: Page, width = 630) {
     level: ["info", "warn", "error"][i],
   }));
   const writes: [string, unknown][] = [];
+  const wash = {
+    active: false, tickets: 12, cost: 1, plan: null, history: [], spent: 0, message: "",
+    items: ["候选", "当前"].map((side, i) => ({
+      key: "weapon-" + i, side, name: "深蚀步枪", rank: 5, stat: "攻击", value: 994, slot: 3,
+      current: ["深蚀之权能 · 枪", "攻击提升 15%", "防御提升 12%"],
+      choices: [
+        { no: 111, name: "攻击提升", description: "攻击提升【14～15%】", qualities: [1,2,3] },
+        { no: 161, name: "攻击提升", description: "暴击时，15秒内自身攻击提升【19～20%】", qualities: [1,2,3] },
+      ],
+    })),
+  };
   await page.route("**/api/v1/**", (route) => {
     const req = route.request(),
       url = new URL(req.url());
@@ -107,6 +118,15 @@ async function connect(page: Page, width = 630) {
         body: raw,
       });
     switch (key) {
+      case "reappraisal/status":
+        return reply(wash);
+      case "reappraisal/start":
+        wash.active = true;
+        wash.plan = body;
+        return reply(wash);
+      case "reappraisal/stop":
+        wash.active = false;
+        return reply(wash);
       case "health":
         return reply({ ok: true, apiVersion: 1, pluginName: "IfYouGazeLongIntoAbyss3" });
       case "status":
@@ -315,6 +335,46 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const nav = (page: Page) => page.getByRole("navigation", { name: "主导航" });
 const tab = (page: Page, name: string) => nav(page).getByRole("button", { name, exact: true });
 
+test("misc selects a specific equipment side and starts once with remembered limits", async ({ page }) => {
+  const { writes } = await connect(page, 960);
+  await tab(page, "杂项").click();
+  await expect(page.getByRole("heading", { name: "杂项" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "通用 SL", exact: true })).toBeVisible();
+  await expect(tab(page, "杂项").locator("img")).toHaveAttribute("src", /Common_Footer_Gacha_Selected/);
+  await expect(button(page, "开始洗练")).toHaveCount(0);
+  await button(page, "候选 · 深蚀步枪").click();
+  await expect(button(page, "开始洗练")).toBeDisabled();
+  await page.getByRole("button", { name: /#161/ }).click();
+  await button(page, "当前 · 深蚀步枪").click();
+  await expect(button(page, "开始洗练")).toBeDisabled();
+  await page.getByRole("button", { name: /#161/ }).click();
+  await page.getByRole("button", { name: /#111/ }).click();
+  await page.getByLabel("最低品质").selectOption("2");
+  await expect(page.getByLabel("命中后")).toHaveCount(0);
+  await page.getByLabel("最多次数").fill("17");
+  await page.getByLabel("保留镜片").fill("12");
+  await expect(button(page, "开始洗练")).toBeDisabled();
+  await page.getByLabel("保留镜片").fill("9");
+  await page.setViewportSize({ width: 580, height: 560 });
+  const card = page.getByRole("region", { name: "装备洗练" });
+  expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await button(page, "开始洗练").click();
+  await expect(button(page, "确认消耗并开始")).toHaveCount(0);
+  await button(page, "停止洗练").click();
+  await expect(button(page, "开始洗练")).toBeVisible();
+  expect(writes).toEqual([
+    ["reappraisal/start", { key: "weapon-1", targets: [111,161], minQuality: 2, maxAttempts: 3, reserve: 9 }],
+    ["reappraisal/stop", null],
+  ]);
+  await expect(page.getByLabel("最多次数")).toHaveValue("17");
+  await page.getByLabel("最多次数").fill("0");
+  await page.reload();
+  await button(page, "候选 · 深蚀步枪").click();
+  await expect(page.getByLabel("最多次数")).toHaveValue("17");
+  await expect(page.getByLabel("保留镜片")).toHaveValue("9");
+  await expect(button(page, "开始洗练")).toBeDisabled();
+});
+
 test("home keeps the transparent sprite and monitor to the left of both actions and switches", async ({
   page,
 }) => {
@@ -377,7 +437,7 @@ test("navigation follows half-screen, stacked and bottom layouts without displac
         .locator("img")
         .evaluateAll((imgs) => imgs.map((n) => (n as HTMLImageElement).naturalWidth)),
     )
-    .toEqual([58, 61, 59, 568]);
+    .toEqual([58, 61, 60, 568]);
   await expect(page.locator(".iy-sprite img")).toBeVisible();
   await page.setViewportSize({ width: 800, height: 850 });
   await expect(rail).toHaveAttribute("data-mode", "stack");
@@ -478,7 +538,7 @@ test("log cursor, level and search remain separate from captures and local SL co
   await expect(page.getByText("第二深渊 45 层")).toBeVisible();
   await page.getByLabel("搜索捕获记录").fill("110001");
   await expect(page.getByText("110001")).toBeVisible();
-  await tab(page, "通用 SL").click();
+  await tab(page, "杂项").click();
   await expect(page.getByRole("switch", { name: "通用 SL" })).toBeEnabled();
   await page.getByRole("switch", { name: "通用 SL" }).click();
   await expect(page.getByRole("switch", { name: "通用 SL" })).toBeChecked();
@@ -507,7 +567,7 @@ test("log cursor, level and search remain separate from captures and local SL co
   await expect(page.getByText("透镜 × 2")).toBeVisible();
   await page.reload();
   await expect(page.getByText("已连接", { exact: true })).toBeVisible();
-  await tab(page, "通用 SL").click();
+  await tab(page, "杂项").click();
   await expect(page.getByText("2 / 2 已启用")).toBeVisible();
   await expect(page.getByLabel("物品 ID").first()).toHaveValue("9223372036854775807");
   await page.getByRole("button", { name: "删除规则" }).first().click();

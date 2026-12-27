@@ -5,17 +5,25 @@ import { Minus, Square, X } from "lucide-react";
 import { SettingsPanel, type Appearance } from "./Appearance";
 import type { Plugin } from "./plugin";
 
+import audio074Achievement from "./assets/media/074-Achievement.mp3";
+import audio074Battle from "./assets/media/074-Battle.mp3";
+import audio074DockLightDmg from "./assets/media/074-DockLightDmg.mp3";
+import audio074FleetOrg from "./assets/media/074-FleetOrg.mp3";
+import audio074Return from "./assets/media/074-Return.mp3";
+import audio074Sec1 from "./assets/media/074-Sec1.mp3";
+import audio074aResupply from "./assets/media/074a-Resupply.mp3";
+
 const win = isTauri() ? getCurrentWindow() : null;
 
-const voices = Object.values(
-  import.meta.glob<string>(
-    [
-      "../../reference/074-{Achievement,Battle,DockLightDmg,FleetOrg,Return,Sec1}.mp3",
-      "../../reference/074a-Resupply.mp3",
-    ],
-    { eager: true, import: "default" },
-  ),
-);
+const voices = [
+  audio074Achievement,
+  audio074Battle,
+  audio074DockLightDmg,
+  audio074FleetOrg,
+  audio074Return,
+  audio074Sec1,
+  audio074aResupply,
+];
 const maxClickGapMs = 700;
 
 function WindowTitle() {
@@ -70,7 +78,6 @@ function WindowTitle() {
         streak.last = e.timeStamp;
         if (++streak.count < 7) return;
         streak.count = 0;
-        if (!voices.length) return;
         const audio = (player.current ??= new Audio());
         audio.src = voices[Math.floor(Math.random() * voices.length)];
         void audio.play().catch(() => {});

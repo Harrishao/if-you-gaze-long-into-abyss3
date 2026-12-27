@@ -13,6 +13,7 @@ import {
   Settings,
   Sun,
 } from "lucide-react";
+import optionIcon from "./assets/icons/Common_Icon_Option.png";
 import {
   detectActiveWidthPreset,
   formatWidthPercent,
@@ -21,13 +22,6 @@ import {
   WIDTH_PRESETS,
   type ScreenCorner,
 } from "./windowLayout";
-
-const optionIcon = Object.values(
-  import.meta.glob<string>(
-    "../../../if-you-gaze-long-into-abyss2/tools/all_sprites_dump/CommonUI_hd/Common_Icon_Option.png",
-    { eager: true, import: "default" },
-  ),
-)[0];
 
 const cornerItems: ReadonlyArray<{ corner: ScreenCorner; label: string; ariaLabel: string; Icon: typeof ArrowUpLeft }> = [
   { corner: "top-left", label: "左上", ariaLabel: "对齐屏幕左上角", Icon: ArrowUpLeft },

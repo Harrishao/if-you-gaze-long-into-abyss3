@@ -8,6 +8,9 @@
   - 双层拾取体系（UGUI `GraphicRaycaster` vs 世界空间 `Camera` + `Physics` / `Physics2D`）
   - `Project.AppButton` 交互特征与点击节流
   - `GlobalMenu` 常驻导航与 `PopupService` 模态弹窗栈
+- [装备再鉴定（洗词条）接口与交互](./equipment-reappraisal.md)
+  - 编队换装、装备详情与列表的实例定位，槽位判定和完整候选库
+  - 镜片消耗、待确认结果、二次确认及付费分支
 - [MVP1 日常业务链路与状态判据](./mvp1-workflows.md)
   - 挂机收益领取（`IdleExploration`）
   - 主页小人每日礼物（`HomeCharacterController` 与剧情小人避让）

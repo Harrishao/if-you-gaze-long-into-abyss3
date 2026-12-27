@@ -1,26 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronUp, Compass, House, Swords, UserRound } from "lucide-react";
+import alicia from "./assets/icons/Title_Illust_SoundOption.png";
+import footerHomeNormal from "./assets/icons/Common_Footer_Home_Normal.png";
+import footerHomeSelected from "./assets/icons/Common_Footer_Home_Selected.png";
+import footerQuestNormal from "./assets/icons/Common_Footer_Quest_Normal.png";
+import footerQuestSelected from "./assets/icons/Common_Footer_Quest_Selected.png";
+import footerGacha from "./assets/icons/Common_Footer_Gacha_Selected.png";
+import arrowListOpen from "./assets/icons/Common_Arrow_ListOpen.png";
+import novelTitleEffect03 from "./assets/icons/Common_Novel_Title_Effect03.png";
 import { watchNavigationInset } from "./windowLayout";
 
-// Vite bundles only these sprites. The original resource dump stays in IYGLIA 2.
-const icons = import.meta.glob<string>(
-  "../../../if-you-gaze-long-into-abyss2/tools/all_sprites_dump/CommonUI_hd/Common_{Footer_{Home,Quest,Exploration}_{Normal,Selected},Arrow_ListOpen,Novel_Title_Effect03}.png",
-  { eager: true, import: "default" },
-);
-const sprites = Object.fromEntries(
-  Object.entries(icons).map(([path, url]) => [path.split("/Common_").pop()!.slice(0, -4), url]),
-);
-const alicia = Object.values(
-  import.meta.glob<string>("../../reference/Title_Illust_SoundOption.png", {
-    eager: true,
-    import: "default",
-  }),
-)[0];
+const sprites: Record<string, string> = {
+  Footer_Home_Normal: footerHomeNormal,
+  Footer_Home_Selected: footerHomeSelected,
+  Footer_Quest_Normal: footerQuestNormal,
+  Footer_Quest_Selected: footerQuestSelected,
+  Footer_Gacha_Normal: footerGacha,
+  Footer_Gacha_Selected: footerGacha,
+  Arrow_ListOpen: arrowListOpen,
+  Novel_Title_Effect03: novelTitleEffect03,
+};
 
 const destinations = [
   { key: "home", label: "主页", sprite: "Home", fallback: House },
   { key: "abyss", label: "Abyss Copilot", sprite: "Quest", fallback: Swords },
-  { key: "general", label: "通用 SL", sprite: "Exploration", fallback: Compass },
+  { key: "general", label: "杂项", sprite: "Gacha", fallback: Compass },
   { key: "alicia", label: "Alicia", sprite: null, fallback: UserRound },
   { key: "logs", label: "日志", sprite: null, fallback: BookOpen },
 ] as const;

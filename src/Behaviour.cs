@@ -6,6 +6,7 @@ using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Automation.Unity;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
+using IfYouGazeLongIntoAbyss3.Reappraisal.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Unity;
 using IfYouGazeLongIntoAbyss3.UI;
@@ -81,6 +82,7 @@ public class Behaviour : MonoBehaviour
 
     private void OnDisable()
     {
+        WashHost.Stop();
         _panelDrag.Cancel();
         _uiBlocker.Dispose();
     }
@@ -141,11 +143,20 @@ public class Behaviour : MonoBehaviour
         _panelDisabledButtonStyle = null;
     }
 
+    [HideFromIl2Cpp]
+    private bool OtherAutomationRunning() =>
+        _coordinator.Status == AutomationRunStatus.Running || AbyssNavRuntimeHost.IsActiveForGlobalGuard ||
+        AbyssSlRuntimeHost.IsActiveForGlobalGuard || GeneralSlRuntimeHost.IsActiveForGlobalGuard;
+
     private void Update()
     {
         float unscaledDt = Time.unscaledDeltaTime;
 
+        WashHost.SetBusy(OtherAutomationRunning());
         LocalApiServer.PumpMainThread();
+        WashHost.SetBusy(OtherAutomationRunning());
+        bool washing = WashHost.Active;
+        WashHost.Tick(unscaledDt);
         LootRuntimeHost.PumpMainThread();
 
         var guardContext = new GlobalPopupGuardContext(
@@ -156,7 +167,7 @@ public class Behaviour : MonoBehaviour
             GeneralSlActive: GeneralSlRuntimeHost.IsActiveForGlobalGuard);
 
         bool isGlobalGuardHandling = false;
-        if (guardContext.AnyAutomationActive || guardContext.AutoDismissPopupsEnabled)
+        if (!washing && (guardContext.AnyAutomationActive || guardContext.AutoDismissPopupsEnabled))
         {
             GlobalPopupSnapshot guardSnap = GameStateObserver.ObserveGlobalPopupSnapshot();
             if (guardSnap.Kind == GlobalPopupKind.ErrorPopup)

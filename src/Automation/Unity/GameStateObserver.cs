@@ -1160,7 +1160,7 @@ public static class GameStateObserver
         return null;
     }
 
-    private static bool DetectInputBlocked()
+    internal static bool DetectInputBlocked()
     {
         var engineGo = GameObject.Find(EngineRootPath);
         var loading = engineGo != null ? engineGo.GetComponentInChildren<Absf.Loading>(includeInactive: true) : null;

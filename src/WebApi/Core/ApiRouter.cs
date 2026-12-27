@@ -6,6 +6,7 @@ using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
+using IfYouGazeLongIntoAbyss3.Reappraisal.Core;
 
 namespace IfYouGazeLongIntoAbyss3.WebApi.Core;
 
@@ -87,6 +88,28 @@ public sealed class ApiRouter
             if (segments.Length >= 4 && IsSeg(segments[2], "abyss-sl"))
             {
                 return HandleAbyssSl(method, path, segments, request.Body);
+            }
+
+            if (segments.Length == 4 && IsSeg(segments[2], "reappraisal"))
+            {
+                // Spending lenses must not be triggerable by unrelated browser origins.
+                if (request.Origin is not (null or "http://tauri.localhost" or "https://tauri.localhost"
+                    or "tauri://localhost" or "http://127.0.0.1:1430" or "http://localhost:1430"
+                    or "http://127.0.0.1:1431"))
+                    return Error(403, "仅允许本地控制台访问洗练接口");
+                if (IsSeg(segments[3], "status"))
+                    return method == "GET" ? Ok(_backend.GetWashStatus()) : MethodNotAllowed(method, path);
+                if (IsSeg(segments[3], "stop"))
+                    return method == "POST" ? Ok(_backend.StopWash()) : MethodNotAllowed(method, path);
+                if (IsSeg(segments[3], "start"))
+                {
+                    if (method != "POST") return MethodNotAllowed(method, path);
+                    var plan = Deserialize<WashPlan>(request.Body);
+                    if (plan == null || string.IsNullOrWhiteSpace(plan.Key) || plan.Targets is not { Length: > 0 })
+                        return Error(400, "请选择装备和目标词条");
+                    var status = _backend.StartWash(plan, out string? error);
+                    return error == null ? Ok(status) : Error(409, error);
+                }
             }
 
             if (segments.Length >= 4 && IsSeg(segments[2], "general-sl"))

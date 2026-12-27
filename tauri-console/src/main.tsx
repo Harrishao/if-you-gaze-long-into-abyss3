@@ -14,6 +14,7 @@ import { Navigation, useSection } from "./Navigation";
 import { Home, Alicia } from "./Automation";
 import { Logs } from "./Logs";
 import { GeneralSl } from "./GeneralSl";
+import { Reappraisal } from "./Reappraisal";
 import "./console.css";
 import "./desktop.css";
 import "./game-controls.css";
@@ -128,7 +129,11 @@ function App() {
               onBack={() => setPage(undefined)}
             />
           </main>
-          <GeneralSl plugin={plugin} visible={section === "general"} wide={wide} />
+          <main className="ac-content iy-page iy-misc" hidden={section !== "general"}>
+            <h2>杂项</h2>
+            {section === "general" && <Reappraisal plugin={plugin} key={plugin.port} />}
+            <GeneralSl plugin={plugin} visible={section === "general"} wide={wide} />
+          </main>
           {section === "alicia" && <Alicia plugin={plugin} />}
           <Logs plugin={plugin} visible={section === "logs"} />
         </div>

@@ -1,0 +1,651 @@
+﻿========== [UI DUMP 2026-12-27 20:40:41] ==========
+Mouse: (753, 279) | Screen: 1294x1018
+ActiveScenes: Party*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)
+RaycastHits (5):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S/ButtonReEnchant/Ray
+    [ACTIVE] Depth=156, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box
+    [ACTIVE] Depth=24, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=21, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV/Container/CellView(Clone)/Thumbnail_PartyEquipmentSelect/Thumbnail_Equipment_174/Thumbnail_Equipment/Waiting/Button/Ray
+    [ACTIVE] Depth=343, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #4 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV
+    [ACTIVE] Depth=156, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Party.EquipmentSelect.EquipmentSelectConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (15):
+    - Box/TextTitle: "装备更换"
+    - Box/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "取消"
+    - Box/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "确定"
+    - Box/Contents/Now/Contents/Default /Info/Head/Text: "深蚀步枪"
+    - Box/Contents/Select/Contents/Default /Info/Head/Text: "深蚀步枪"
+    - Box/Contents/Now/Contents/Default /Info/Status/Parameter/Value: "994"
+    - Box/Contents/Now/Contents/Default /Info/Status/Job/Text: "枪"
+    - Box/Contents/Select/Contents/Default /Info/Status/Parameter/Value: "994"
+    - Box/Contents/Select/Contents/Default /Info/Status/Job/Text: "枪"
+    - Box/Contents/Now/Contents/Default /Info/Status/Parameter/H5/TextTitle: "攻击力"
+    - Box/Contents/Now/Contents/Default /Info/Status/ManaType/SpriteManaType_M/TextLabel: "冲击"
+    - Box/Contents/Now/Contents/Default /Info/Status/Job/H5/TextTitle: "武器类型"
+    - Box/Contents/Now/Contents/Default /Enchant/List_Enchant_S/Rarity/Bg03/Text: "深蚀之权能：枪"
+    - Box/Contents/Now/Contents/Default /Enchant/List_Enchant_S/Rarity/Bg03/Text: "攻击提升"
+    - Box/Contents/Now/Contents/Default /Enchant/List_Enchant_S/Rarity/Bg02/Text: "攻击提升"
+  Buttons (16):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="取消"
+    - [ACTIVE] Box/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="确定"
+    - [inactive] Box/Contents/Now/Contents/Default /Enchant/List_Enchant_S/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [inactive] Box/Contents/Now/Contents/Default /Enchant/List_Enchant_S/ButtonEnchant | Button(interactable=True, raycast=True) | Text="鉴定"
+    - [inactive] Box/Contents/Now/Contents/Default /Enchant/List_Enchant_S/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [inactive] Box/Contents/Now/Contents/Default /Enchant/List_Enchant_S/ButtonEnchant | Button(interactable=True, raycast=True) | Text="鉴定"
+    - [ACTIVE] Box/Contents/Now/Contents/Default /Enchant/List_Enchant_S/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="重新鉴定"
+    - [inactive] Box/Contents/Now/Contents/Default /Enchant/List_Enchant_S/ButtonEnchant | Button(interactable=True, raycast=True) | Text="鉴定"
+    - [inactive] Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [inactive] Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S/ButtonEnchant | Button(interactable=True, raycast=True) | Text="鉴定"
+    - [inactive] Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [inactive] Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S/ButtonEnchant | Button(interactable=True, raycast=True) | Text="鉴定"
+    - [ACTIVE] Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="重新鉴定"
+    - [inactive] Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S/ButtonEnchant | Button(interactable=True, raycast=True) | Text="鉴定"
+    - [ACTIVE] Box/Contents/Now/Contents/Default /Thumbnail/Thumbnail_Equipment/Waiting/Button | Button(interactable=False, raycast=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S/ButtonReEnchant/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S/ButtonReEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S | [Project.Equipment.EquipmentDetailEnchantView, Project.Equipment.EquipmentEnchantView]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box/Contents/Select/Contents | [UnityEngine.UI.Image]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box/Contents/Select | [UnityEngine.CanvasGroup, Project.Outgame.EquipmentDetail.EquipmentDetailView, Project.Party.PartyEquipmentDetailView]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Party.EquipmentSelect.EquipmentSelectConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S/ButtonReEnchant]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text_Normal26 | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="重新鉴定"
+  [ACTIVE] RootUI/Parts/Text_Normal26/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+===================================================
+
+========== [UI DUMP 2026-12-27 20:40:48] ==========
+Mouse: (548, 356) | Screen: 1294x1018
+ActiveScenes: Party*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)
+RaycastHits (6):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel/Ray
+    [ACTIVE] Depth=198, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box
+    [ACTIVE] Depth=172, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=169, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box
+    [ACTIVE] Depth=22, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #4 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV/Container/CellView(Clone)/Thumbnail_PartyEquipmentSelect/Thumbnail_Equipment_174/Thumbnail_Equipment/Waiting/Button/Ray
+    [ACTIVE] Depth=177, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #5 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV
+    [ACTIVE] Depth=156, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Equipment.EquipmentReAppraisalConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (9):
+    - Box/TextTitle: "確認"
+    - Box/Contents/Text: "<color=#4cf37b>鑑定レンズ</color>を消費して<color=#4cf37b>再鑑定</color>を行いますか？"
+    - Box/Contents/TextWarning/TextWarning: "再鑑定を行うと効果が上書きされます。"
+    - Box/Contents/AmountTicket/Title/TextTitle: "所持"
+    - Box/Contents/AmountTicket/Comparison/ValueBefore: "485"
+    - Box/Contents/AmountTicket/Comparison/ValueAfter: "<color=#FF8232>484</color>"
+    - Box/Contents/Button_EnchantList/Tag/Text: "エンチャント一覧"
+    - Box/Contents/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "キャンセル"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "再鑑定"
+  Buttons (4):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Button_EnchantList | Button(interactable=True, raycast=True) | Text="エンチャント一覧"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="再鑑定"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Equipment.EquipmentReAppraisalConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Popup_ButtonSet2/Button_Cancel]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="キャンセル"
+===================================================
+
+========== [UI DUMP 2026-12-27 20:40:50] ==========
+Mouse: (735, 354) | Screen: 1294x1018
+ActiveScenes: Party*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)
+RaycastHits (6):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=201, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box
+    [ACTIVE] Depth=172, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=169, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box
+    [ACTIVE] Depth=22, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #4 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV/Container/CellView(Clone)/Thumbnail_PartyEquipmentSelect/Thumbnail_Equipment_174/Thumbnail_Equipment/Waiting/Button/Ray
+    [ACTIVE] Depth=215, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #5 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV
+    [ACTIVE] Depth=156, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Equipment.EquipmentReAppraisalConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (9):
+    - Box/TextTitle: "確認"
+    - Box/Contents/Text: "<color=#4cf37b>鑑定レンズ</color>を消費して<color=#4cf37b>再鑑定</color>を行いますか？"
+    - Box/Contents/TextWarning/TextWarning: "再鑑定を行うと効果が上書きされます。"
+    - Box/Contents/AmountTicket/Title/TextTitle: "所持"
+    - Box/Contents/AmountTicket/Comparison/ValueBefore: "485"
+    - Box/Contents/AmountTicket/Comparison/ValueAfter: "<color=#FF8232>484</color>"
+    - Box/Contents/Button_EnchantList/Tag/Text: "エンチャント一覧"
+    - Box/Contents/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "キャンセル"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "再鑑定"
+  Buttons (4):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Button_EnchantList | Button(interactable=True, raycast=True) | Text="エンチャント一覧"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="再鑑定"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Equipment.EquipmentReAppraisalConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="再鑑定"
+===================================================
+
+========== [UI DUMP 2026-12-27 20:40:52] ==========
+Mouse: (716, 420) | Screen: 1294x1018
+ActiveScenes: Party*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)
+RaycastHits (5):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Button_EnchantList/Ray
+    [ACTIVE] Depth=195, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box
+    [ACTIVE] Depth=172, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=169, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box
+    [ACTIVE] Depth=22, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #4 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV
+    [ACTIVE] Depth=156, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Equipment.EquipmentReAppraisalConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (9):
+    - Box/TextTitle: "確認"
+    - Box/Contents/Text: "<color=#4cf37b>鑑定レンズ</color>を消費して<color=#4cf37b>再鑑定</color>を行いますか？"
+    - Box/Contents/TextWarning/TextWarning: "再鑑定を行うと効果が上書きされます。"
+    - Box/Contents/AmountTicket/Title/TextTitle: "所持"
+    - Box/Contents/AmountTicket/Comparison/ValueBefore: "485"
+    - Box/Contents/AmountTicket/Comparison/ValueAfter: "<color=#FF8232>484</color>"
+    - Box/Contents/Button_EnchantList/Tag/Text: "エンチャント一覧"
+    - Box/Contents/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "キャンセル"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "再鑑定"
+  Buttons (4):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Button_EnchantList | Button(interactable=True, raycast=True) | Text="エンチャント一覧"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="再鑑定"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Button_EnchantList/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Button_EnchantList | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Equipment.EquipmentReAppraisalConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Button_EnchantList]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] Tag | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] Tag/Text | [TMPro.TextMeshProUGUI] | Text="エンチャント一覧"
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Pict | [UnityEngine.UI.Image]
+===================================================
+
+========== [UI DUMP 2026-12-27 20:40:59] ==========
+Mouse: (721, 348) | Screen: 1294x1018
+ActiveScenes: Party*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone), PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_EnchantList(Clone)
+RaycastHits (7):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EnchantList(Clone)/Box/Contents/ScrollerV
+    [ACTIVE] Depth=230, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EnchantList(Clone)/Box
+    [ACTIVE] Depth=203, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=200, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=199, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #4 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_ReEnchant_Ticket(Clone)/Box
+    [ACTIVE] Depth=170, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #5 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box
+    [ACTIVE] Depth=22, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #6 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV
+    [ACTIVE] Depth=156, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EnchantList(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Equipment.EnchantListPopup, Project.Outgame.EquipmentDetail.EquipmentLockButtonView, Project.Equipment.EnchantListView, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (15):
+    - Box/TextTitle: "エンチャント一覧"
+    - Box/Contents/Text: "<color=#4cf37b>鑑定・再鑑定</color>で抽選されるエンチャントの一覧です。"
+    - Box/Contents/Info/Head/Text: "深蚀步枪"
+    - Box/Contents/Info/Rank/ValueRank: "5"
+    - Box/Contents/Info/Status/Parameter/Value: "994"
+    - Box/Contents/Info/Rank/H5/TextTitle: "ランク"
+    - Box/Contents/Info/Status/Parameter/H5/TextTitle: "攻撃力"
+    - Box/Contents/Info/Status/ManaType/SpriteManaType_M/TextLabel: "衝撃"
+    - Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/Rarity/Bg01/Text: "攻击提升"
+    - Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/Rarity/Bg01/TextDescription: "暴击时，15秒内自身攻击提升【5～12%】"
+    - Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/Rarity/Bg02/Text: "攻击提升"
+    - Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/Rarity/Bg02/TextDescription: "暴击时，15秒内自身攻击提升【13～18%】"
+    - Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/Rarity/Bg03/Text: "攻击提升"
+    - Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/Rarity/Bg03/TextDescription: "暴击时，15秒内自身攻击提升【19～20%】"
+    - Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/Rarity/Bg01/Text: "暴击率提升"
+  Buttons (13):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock | Button(interactable=False, raycast=False)
+    - [ACTIVE] Box/Contents/Thumbnail/Thumbnail_Equipment/Waiting/Button | Button(interactable=True, raycast=True)
+    - [inactive] Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [inactive] Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/ButtonEnchant | Button(interactable=True, raycast=True) | Text="鑑定"
+    - [inactive] Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [inactive] Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/ButtonEnchant | Button(interactable=True, raycast=True) | Text="鑑定"
+    - [inactive] Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [inactive] Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/ButtonEnchant | Button(interactable=True, raycast=True) | Text="鑑定"
+    - [inactive] Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [inactive] Box/Contents/ScrollerV/Container/CellView(Clone)/Enchant_List/ButtonEnchant | Button(interactable=True, raycast=True) | Text="鑑定"
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock/RootUI/Parts/Key_S/Lock | Button(interactable=True, raycast=False)
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock/RootUI/Parts/Key_S/Unlock | Button(interactable=True, raycast=False)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EnchantList(Clone)/Box/Contents/ScrollerV | [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EnchantList(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EnchantList(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Equipment.EnchantListPopup, Project.Outgame.EquipmentDetail.EquipmentLockButtonView, Project.Equipment.EnchantListView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EnchantList(Clone)/Box/Contents/ScrollerV]:
+  [ACTIVE] . | [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+  [ACTIVE] Scrollbar | [UnityEngine.UI.Image, UnityEngine.UI.Scrollbar]
+  [inactive] DevContent | [UnityEngine.UI.VerticalLayoutGroup]
+  [ACTIVE] Container | [UnityEngine.UI.VerticalLayoutGroup]
+  [inactive] Recycled Cells | [no-components]
+  [ACTIVE] Scrollbar/Sliding Area | [no-components]
+  [inactive (self=true)] DevContent/CellView | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup]
+  [inactive (self=true)] DevContent/CellView (1) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup]
+  [inactive (self=true)] DevContent/CellView (2) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup]
+  [ACTIVE] Container/First Padder | [UnityEngine.UI.LayoutElement]
+  [ACTIVE] Container/CellView(Clone) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup, UnityEngine.UI.LayoutElement]
+  [ACTIVE] Container/CellView(Clone) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup, UnityEngine.UI.LayoutElement]
+  [ACTIVE] Container/CellView(Clone) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup, UnityEngine.UI.LayoutElement]
+  [ACTIVE] Container/CellView(Clone) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup, UnityEngine.UI.LayoutElement]
+  [ACTIVE] Container/Last Padder | [UnityEngine.UI.LayoutElement]
+  [ACTIVE] Scrollbar/Sliding Area/Handle | [UnityEngine.UI.Image]
+  [inactive (self=true)] DevContent/CellView/Enchant_List | [Project.Equipment.EquipmentDetailEnchantView, Project.Equipment.EquipmentEnchantView]
+  [inactive (self=true)] DevContent/CellView (1)/Enchant_List | [Project.Equipment.EquipmentDetailEnchantView, Project.Equipment.EquipmentEnchantView]
+  [inactive (self=true)] DevContent/CellView (2)/Enchant_List | [Project.Equipment.EquipmentDetailEnchantView, Project.Equipment.EquipmentEnchantView]
+  [ACTIVE] Container/CellView(Clone)/Enchant_List | [Project.Equipment.EquipmentDetailEnchantView, Project.Equipment.EquipmentEnchantView]
+  [ACTIVE] Container/CellView(Clone)/Enchant_List | [Project.Equipment.EquipmentDetailEnchantView, Project.Equipment.EquipmentEnchantView]
+  [ACTIVE] Container/CellView(Clone)/Enchant_List | [Project.Equipment.EquipmentDetailEnchantView, Project.Equipment.EquipmentEnchantView]
+  [ACTIVE] Container/CellView(Clone)/Enchant_List | [Project.Equipment.EquipmentDetailEnchantView, Project.Equipment.EquipmentEnchantView]
+  [inactive (self=true)] DevContent/CellView/Enchant_List/Rarity | [Project.Outgame.UIParts.GameObjectRarityViewSwitcher]
+  [inactive (self=true)] DevContent/CellView/Enchant_List/SpriteEnchant | [UnityEngine.UI.Image]
+  [inactive] DevContent/CellView/Enchant_List/ButtonReEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [inactive] DevContent/CellView/Enchant_List/ButtonEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [inactive (self=true)] DevContent/CellView (1)/Enchant_List/Rarity | [Project.Outgame.UIParts.GameObjectRarityViewSwitcher]
+  [inactive (self=true)] DevContent/CellView (1)/Enchant_List/SpriteEnchant | [UnityEngine.UI.Image]
+  [inactive] DevContent/CellView (1)/Enchant_List/ButtonReEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [inactive] DevContent/CellView (1)/Enchant_List/ButtonEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [inactive (self=true)] DevContent/CellView (2)/Enchant_List/Rarity | [Project.Outgame.UIParts.GameObjectRarityViewSwitcher]
+  [inactive (self=true)] DevContent/CellView (2)/Enchant_List/SpriteEnchant | [UnityEngine.UI.Image]
+  [inactive] DevContent/CellView (2)/Enchant_List/ButtonReEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [inactive] DevContent/CellView (2)/Enchant_List/ButtonEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] Container/CellView(Clone)/Enchant_List/Rarity | [Project.Outgame.UIParts.GameObjectRarityViewSwitcher]
+  [ACTIVE] Container/CellView(Clone)/Enchant_List/SpriteEnchant | [UnityEngine.UI.Image]
+  [inactive] Container/CellView(Clone)/Enchant_List/ButtonReEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [inactive] Container/CellView(Clone)/Enchant_List/ButtonEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] Container/CellView(Clone)/Enchant_List/Rarity | [Project.Outgame.UIParts.GameObjectRarityViewSwitcher]
+  [ACTIVE] Container/CellView(Clone)/Enchant_List/SpriteEnchant | [UnityEngine.UI.Image]
+  [inactive] Container/CellView(Clone)/Enchant_List/ButtonReEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [inactive] Container/CellView(Clone)/Enchant_List/ButtonEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] Container/CellView(Clone)/Enchant_List/Rarity | [Project.Outgame.UIParts.GameObjectRarityViewSwitcher]
+  [ACTIVE] Container/CellView(Clone)/Enchant_List/SpriteEnchant | [UnityEngine.UI.Image]
+  [inactive] Container/CellView(Clone)/Enchant_List/ButtonReEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [inactive] Container/CellView(Clone)/Enchant_List/ButtonEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] Container/CellView(Clone)/Enchant_List/Rarity | [Project.Outgame.UIParts.GameObjectRarityViewSwitcher]
+  [ACTIVE] Container/CellView(Clone)/Enchant_List/SpriteEnchant | [UnityEngine.UI.Image]
+  [inactive] Container/CellView(Clone)/Enchant_List/ButtonReEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [inactive] Container/CellView(Clone)/Enchant_List/ButtonEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [inactive (self=true)] DevContent/CellView/Enchant_List/Rarity/Bg01 | [UnityEngine.UI.Image]
+  [inactive (self=true)] DevContent/CellView/Enchant_List/Rarity/Bg02 | [UnityEngine.UI.Image]
+  [inactive (self=true)] DevContent/CellView/Enchant_List/Rarity/Bg03 | [UnityEngine.UI.Image]
+  [inactive (self=true)] DevContent/CellView/Enchant_List/Rarity/UnEnchant | [UnityEngine.UI.Image]
+  [inactive] DevContent/CellView/Enchant_List/Rarity/EnchantStamp | [UnityEngine.Animator]
+  [inactive (self=true)] DevContent/CellView/Enchant_List/ButtonReEnchant/RootUI | [no-components]
+  [inactive (self=true)] DevContent/CellView/Enchant_List/ButtonReEnchant/Ray | [Absl.UI.RaycastReceiver]
+  [inactive (self=true)] DevContent/CellView/Enchant_List/ButtonEnchant/RootUI | [no-components]
+  [inactive (self=true)] DevContent/CellView/Enchant_List/ButtonEnchant/Ray | [Absl.UI.RaycastReceiver]
+===================================================
+
+========== [UI DUMP 2026-12-27 20:41:17] ==========
+Mouse: (407, 533) | Screen: 1294x1018
+ActiveScenes: Party*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)
+RaycastHits (5):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box
+    [ACTIVE] Depth=172, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=169, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box/Contents/Now/Contents/Default /Enchant/List_Enchant_S/SimpleScroller/ScrollView
+    [ACTIVE] Depth=61, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, UnityEngine.UI.ScrollRect]
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box
+    [ACTIVE] Depth=22, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #4 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Left/Contents/Set/SubTabH_Three/SubTab3/Button_Tab/Ray
+    [ACTIVE] Depth=49, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.EquipmentDetail.EquipmentLockButtonView, Project.Equipment.EquipmentAppraisalPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (13):
+    - Box/TextTitle: "装備鑑定"
+    - Box/Contents/Info/Head/Text: "深蚀步枪"
+    - Box/Contents/Info/Rank/ValueRank: "5"
+    - Box/Contents/Footer/ReTry/Text: "この鑑定結果で確定させますか？再鑑定することで結果を変更することができます。"
+    - Box/Contents/Button_EnchantList/Tag/Text: "エンチャント一覧"
+    - Box/Contents/Info/Status/Parameter/Value: "994"
+    - Box/Contents/Info/Rank/H5/TextTitle: "ランク"
+    - Box/Contents/Info/Status/Parameter/H5/TextTitle: "攻撃力"
+    - Box/Contents/Info/Status/ManaType/SpriteManaType_M/TextLabel: "衝撃"
+    - Box/Contents/Enchant/Enchant_List/Rarity/Bg02/Text: "防御提升"
+    - Box/Contents/Enchant/Enchant_List/Rarity/Bg02/TextDescription: "防御提升【12%】"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "確定"
+    - Box/Contents/Popup_ButtonSet2/Button_ReAppraisal/RootUI/Parts/Text: "再鑑定"
+  Buttons (10):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Button_EnchantList | Button(interactable=True, raycast=True) | Text="エンチャント一覧"
+    - [inactive] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="確定"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_ReAppraisal | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock | Button(interactable=True, raycast=False)
+    - [inactive] Box/Contents/Enchant/Enchant_List/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [ACTIVE] Box/Contents/Thumbnail/Thumbnail_Equipment/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock/RootUI/Parts/Key_S/Lock | Button(interactable=True, raycast=False)
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock/RootUI/Parts/Key_S/Unlock | Button(interactable=True, raycast=False)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.EquipmentDetail.EquipmentLockButtonView, Project.Equipment.EquipmentAppraisalPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)]:
+  [ACTIVE] . | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.EquipmentDetail.EquipmentLockButtonView, Project.Equipment.EquipmentAppraisalPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  [ACTIVE] Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  [ACTIVE] Box/Popup_Close | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] Box/TextTitle | [TMPro.TextMeshProUGUI] | Text="装備鑑定"
+  [ACTIVE] Box/Contents | [no-components]
+  [ACTIVE] Box/Popup_Close/RootUI | [no-components]
+  [ACTIVE] Box/Popup_Close/Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] Box/Contents/Rarity | [Project.Outgame.UIParts.GameObjectRarityViewSwitcher]
+  [ACTIVE] Box/Contents/Thumbnail | [no-components]
+  [ACTIVE] Box/Contents/Info | [Project.Outgame.EquipmentDetail.EquipmentDetailInfoView]
+  [ACTIVE] Box/Contents/Footer | [no-components]
+  [ACTIVE] Box/Contents/Enchant | [Project.Outgame.UIParts.GameObjectRarityViewSwitcher]
+  [ACTIVE] Box/Contents/Button_EnchantList | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] Box/Contents/Popup_ButtonSet2 | [no-components]
+  [ACTIVE] Box/Popup_Close/RootUI/Base | [no-components]
+  [inactive] Box/Contents/Rarity/Equipment01 | [no-components]
+  [inactive] Box/Contents/Rarity/Equipment02 | [no-components]
+  [inactive] Box/Contents/Rarity/Equipment03 | [no-components]
+  [ACTIVE] Box/Contents/Rarity/Equipment04 | [no-components]
+  [ACTIVE] Box/Contents/Thumbnail/Thumbnail_Equipment | [Project.Outgame.UI.SimpleEquipmentThumbnail]
+  [ACTIVE] Box/Contents/Info/Head | [no-components]
+  [ACTIVE] Box/Contents/Info/Status | [no-components]
+  [ACTIVE] Box/Contents/Info/Rank | [no-components]
+  [ACTIVE] Box/Contents/Info/Line | [UnityEngine.UI.Image]
+  [inactive] Box/Contents/Footer/AmountTicket | [Project.Outgame.QuestCostConsumeView]
+  [inactive] Box/Contents/Footer/TextFixed | [TMPro.TextMeshProUGUI] | Text="鑑定結果を確定しました。"
+  [ACTIVE] Box/Contents/Footer/ReTry | [no-components]
+  [inactive] Box/Contents/Footer/TextFree | [TMPro.TextMeshProUGUI] | Text="エンチャントを鑑定して隠された力を明らかにします。\n鑑定レンズかアビスジェムを消費することで<color=#4cf37b>鑑定の結果を変更</color>する..."
+  [ACTIVE] Box/Contents/Enchant/Enchant_List | [Project.Equipment.EquipmentDetailEnchantView, Project.Equipment.EquipmentEnchantView]
+  [ACTIVE] Box/Contents/Enchant/EnchantEffect | [UnityEngine.Animator, Project.Equipment.EquipmentAppraisalEffectView]
+  [ACTIVE] Box/Contents/Button_EnchantList/Tag | [UnityEngine.UI.Image]
+  [ACTIVE] Box/Contents/Button_EnchantList/RootUI | [no-components]
+  [ACTIVE] Box/Contents/Button_EnchantList/Ray | [Absl.UI.RaycastReceiver]
+  [inactive] Box/Contents/Popup_ButtonSet2/Button_Cancel | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_ReAppraisal | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] Box/Popup_Close/RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] Box/Popup_Close/RootUI/Base/Active2 | [UnityEngine.UI.Image]
+  [inactive (self=true)] Box/Contents/Rarity/Equipment01/Bg | [UnityEngine.UI.Image]
+  [inactive (self=true)] Box/Contents/Rarity/Equipment01/Tag | [UnityEngine.UI.Image]
+  [inactive (self=true)] Box/Contents/Rarity/Equipment02/Bg | [UnityEngine.UI.Image]
+  [inactive (self=true)] Box/Contents/Rarity/Equipment02/Tag | [UnityEngine.UI.Image]
+  [inactive (self=true)] Box/Contents/Rarity/Equipment03/Bg | [UnityEngine.UI.Image]
+  [inactive (self=true)] Box/Contents/Rarity/Equipment03/Tag | [UnityEngine.UI.Image]
+  [ACTIVE] Box/Contents/Rarity/Equipment04/Bg | [UnityEngine.UI.Image]
+  [ACTIVE] Box/Contents/Rarity/Equipment04/Tag | [UnityEngine.UI.Image]
+  [ACTIVE] Box/Contents/Thumbnail/Thumbnail_Equipment/Waiting | [Project.Outgame.UI.ThumbnailReadinessView]
+  [ACTIVE] Box/Contents/Info/Head/Button_Lock | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator, Project.Outgame.UIParts.ToggleGroupView] | Button(interactable=True, raycast=False)
+  [ACTIVE] Box/Contents/Info/Head/Text | [TMPro.TextMeshProUGUI] | Text="深蚀步枪"
+  [ACTIVE] Box/Contents/Info/Head/Icon_Job_S | [UnityEngine.UI.Image, Project.Outgame.UIParts.EquipmentViewSwitcher, Project.AnimationColorKeyImage]
+  [ACTIVE] Box/Contents/Info/Status/Parameter | [Project.Outgame.EquipmentDetail.EquipmentParameterSplitLabel, Project.EasyHorizontalLayoutGroup, Project.Outgame.EquipmentDetail.EquipmentParameterSplitLabel]
+  [ACTIVE] Box/Contents/Info/Status/ManaType | [no-components]
+  [ACTIVE] Box/Contents/Info/Rank/H5 | [no-components]
+  [ACTIVE] Box/Contents/Info/Rank/ValueRank | [TMPro.TextMeshProUGUI] | Text="5"
+  [inactive (self=true)] Box/Contents/Footer/AmountTicket/Title | [UnityEngine.UI.Image]
+  [inactive (self=true)] Box/Contents/Footer/AmountTicket/Comparison | [UnityEngine.UI.Image]
+  [ACTIVE] Box/Contents/Footer/ReTry/Text | [TMPro.TextMeshProUGUI] | Text="この鑑定結果で確定させますか？再鑑定することで結果を変更することができます。"
+  [ACTIVE] Box/Contents/Enchant/Enchant_List/Rarity | [Project.Outgame.UIParts.GameObjectRarityViewSwitcher]
+  [ACTIVE] Box/Contents/Enchant/Enchant_List/SpriteEnchant | [UnityEngine.UI.Image]
+  [inactive] Box/Contents/Enchant/Enchant_List/ButtonReEnchant | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+===================================================
+
+========== [UI DUMP 2026-12-27 20:41:20] ==========
+Mouse: (750, 288) | Screen: 1294x1018
+ActiveScenes: Party*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)
+RaycastHits (7):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=215, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box
+    [ACTIVE] Depth=172, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=169, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box/Contents/Select/Contents/Default /Enchant/List_Enchant_S/ButtonReEnchant/Ray
+    [ACTIVE] Depth=154, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #4 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box
+    [ACTIVE] Depth=22, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #5 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV/Container/CellView(Clone)/Thumbnail_PartyEquipmentSelect/Thumbnail_Equipment_174/Thumbnail_Equipment/Waiting/Button/Ray
+    [ACTIVE] Depth=343, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #6 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV
+    [ACTIVE] Depth=156, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.EquipmentDetail.EquipmentLockButtonView, Project.Equipment.EquipmentAppraisalPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (13):
+    - Box/TextTitle: "装備鑑定"
+    - Box/Contents/Info/Head/Text: "深蚀步枪"
+    - Box/Contents/Info/Rank/ValueRank: "5"
+    - Box/Contents/Footer/ReTry/Text: "この鑑定結果で確定させますか？再鑑定することで結果を変更することができます。"
+    - Box/Contents/Button_EnchantList/Tag/Text: "エンチャント一覧"
+    - Box/Contents/Info/Status/Parameter/Value: "994"
+    - Box/Contents/Info/Rank/H5/TextTitle: "ランク"
+    - Box/Contents/Info/Status/Parameter/H5/TextTitle: "攻撃力"
+    - Box/Contents/Info/Status/ManaType/SpriteManaType_M/TextLabel: "衝撃"
+    - Box/Contents/Enchant/Enchant_List/Rarity/Bg02/Text: "防御提升"
+    - Box/Contents/Enchant/Enchant_List/Rarity/Bg02/TextDescription: "防御提升【12%】"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "確定"
+    - Box/Contents/Popup_ButtonSet2/Button_ReAppraisal/RootUI/Parts/Text: "再鑑定"
+  Buttons (10):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Button_EnchantList | Button(interactable=True, raycast=True) | Text="エンチャント一覧"
+    - [inactive] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="確定"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_ReAppraisal | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock | Button(interactable=True, raycast=False)
+    - [inactive] Box/Contents/Enchant/Enchant_List/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [ACTIVE] Box/Contents/Thumbnail/Thumbnail_Equipment/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock/RootUI/Parts/Key_S/Lock | Button(interactable=True, raycast=False)
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock/RootUI/Parts/Key_S/Unlock | Button(interactable=True, raycast=False)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.EquipmentDetail.EquipmentLockButtonView, Project.Equipment.EquipmentAppraisalPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="確定"
+  [inactive] RootUI/Parts/Badge_Shortage | [UnityEngine.UI.Image, Project.EasyHorizontalLayoutGroup]
+  [inactive (self=true)] RootUI/Parts/Badge_Shortage/Text | [TMPro.TextMeshProUGUI] | Text="鑑定レンズ不足"
+===================================================
+
+========== [UI DUMP 2026-12-27 20:41:26] ==========
+Mouse: (557, 289) | Screen: 1294x1018
+ActiveScenes: Party*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)
+RaycastHits (7):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box/Contents/Popup_ButtonSet2/Button_ReAppraisal/Ray
+    [ACTIVE] Depth=218, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box
+    [ACTIVE] Depth=172, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=169, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box/Contents/Now/Contents/Default /Enchant/List_Enchant_S/SimpleScroller/ScrollView
+    [ACTIVE] Depth=89, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, UnityEngine.UI.ScrollRect]
+  #4 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box
+    [ACTIVE] Depth=22, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #5 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV/Container/CellView(Clone)/Thumbnail_PartyEquipmentSelect/Thumbnail_Equipment_174/Thumbnail_Equipment/Waiting/Button/Ray
+    [ACTIVE] Depth=301, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #6 Party/UICanvas/RootUI/UIGroup/PartyEquipmentSelect/Right/Frame_EquipmentList/Default/List/ScrollerV
+    [ACTIVE] Depth=156, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.EquipmentDetail.EquipmentLockButtonView, Project.Equipment.EquipmentAppraisalPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (13):
+    - Box/TextTitle: "装備鑑定"
+    - Box/Contents/Info/Head/Text: "深蚀步枪"
+    - Box/Contents/Info/Rank/ValueRank: "5"
+    - Box/Contents/Footer/ReTry/Text: "この鑑定結果で確定させますか？再鑑定することで結果を変更することができます。"
+    - Box/Contents/Button_EnchantList/Tag/Text: "エンチャント一覧"
+    - Box/Contents/Info/Status/Parameter/Value: "994"
+    - Box/Contents/Info/Rank/H5/TextTitle: "ランク"
+    - Box/Contents/Info/Status/Parameter/H5/TextTitle: "攻撃力"
+    - Box/Contents/Info/Status/ManaType/SpriteManaType_M/TextLabel: "衝撃"
+    - Box/Contents/Enchant/Enchant_List/Rarity/Bg02/Text: "防御提升"
+    - Box/Contents/Enchant/Enchant_List/Rarity/Bg02/TextDescription: "防御提升【12%】"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "確定"
+    - Box/Contents/Popup_ButtonSet2/Button_ReAppraisal/RootUI/Parts/Text: "再鑑定"
+  Buttons (10):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Button_EnchantList | Button(interactable=True, raycast=True) | Text="エンチャント一覧"
+    - [inactive] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="確定"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_ReAppraisal | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock | Button(interactable=True, raycast=False)
+    - [inactive] Box/Contents/Enchant/Enchant_List/ButtonReEnchant | Button(interactable=True, raycast=True) | Text="再鑑定"
+    - [ACTIVE] Box/Contents/Thumbnail/Thumbnail_Equipment/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock/RootUI/Parts/Key_S/Lock | Button(interactable=True, raycast=False)
+    - [ACTIVE] Box/Contents/Info/Head/Button_Lock/RootUI/Parts/Key_S/Unlock | Button(interactable=True, raycast=False)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box/Contents/Popup_ButtonSet2/Button_ReAppraisal/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box/Contents/Popup_ButtonSet2/Button_ReAppraisal | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.EquipmentDetail.EquipmentLockButtonView, Project.Equipment.EquipmentAppraisalPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_EquipmentAppraisal(Clone)/Box/Contents/Popup_ButtonSet2/Button_ReAppraisal]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="再鑑定"
+===================================================
+

@@ -5,6 +5,7 @@ using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
+using IfYouGazeLongIntoAbyss3.Reappraisal.Core;
 
 namespace IfYouGazeLongIntoAbyss3.WebApi.Core;
 
@@ -12,7 +13,8 @@ public sealed record ApiRequest(
     string Method,
     string Path,
     IReadOnlyDictionary<string, string> Query,
-    string Body);
+    string Body,
+    string? Origin = null);
 
 public sealed record ApiResponse(
     int StatusCode,
@@ -416,6 +418,9 @@ public sealed class ClearLootStatsRequest
 
 public interface IApiBackend
 {
+    WashStatus GetWashStatus();
+    WashStatus StartWash(WashPlan plan, out string? error);
+    WashStatus StopWash();
     HealthResponse GetHealth();
     PluginStatusResponse GetStatus();
     ResolvedItemDto ResolveItem(long contentId, int? contentType);

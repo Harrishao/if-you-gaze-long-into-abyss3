@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { parse, stringify } from "lossless-json";
+import type { WashPlan, WashStatus } from "./Reappraisal";
 import type {
   CodeCatalogSnapshot,
   CodeEvaluatePreviewRequest,
@@ -121,6 +122,9 @@ export function api(port: number) {
   const get = <T>(path: string, signal?: AbortSignal) => request<T>(port, path, "GET", undefined, signal);
   return {
     status: (signal?: AbortSignal) => get<Status>("status", signal),
+    washStatus: (signal?: AbortSignal) => get<WashStatus>("reappraisal/status", signal),
+    washStart: (plan: WashPlan) => request<WashStatus>(port, "reappraisal/start", "POST", plan),
+    washStop: () => request<WashStatus>(port, "reappraisal/stop", "POST"),
     automation: (action: AutomationCommand) => {
       if (action === "stop") return request<Automation>(port, "automation/stop", "POST");
       if (action === "resume") return request<Automation>(port, "automation/resume", "POST");

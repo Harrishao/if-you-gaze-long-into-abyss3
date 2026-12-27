@@ -51,6 +51,7 @@ public static class HttpWireCodec
         ParseTarget(rawTarget, out string path, out Dictionary<string, string> query);
 
         int contentLength = 0;
+        string? origin = null;
         for (int i = 1; i < lines.Length; i++)
         {
             string line = lines[i];
@@ -67,6 +68,8 @@ public static class HttpWireCodec
 
             string name = line.Substring(0, colon).Trim();
             string value = line.Substring(colon + 1).Trim();
+            if (string.Equals(name, "Origin", StringComparison.OrdinalIgnoreCase))
+                origin = origin == null ? value : "multiple";
             if (string.Equals(name, "Content-Length", StringComparison.OrdinalIgnoreCase))
             {
                 if (!int.TryParse(value, out contentLength) || contentLength < 0 || contentLength > MaxBodyBytes)
@@ -103,7 +106,7 @@ public static class HttpWireCodec
             body = LootJsonOptions.Utf8NoBom.GetString(bodyBytes);
         }
 
-        return new ApiRequest(method, path, query, body);
+        return new ApiRequest(method, path, query, body, origin);
     }
 
     public static byte[] FormatResponse(ApiResponse response)
@@ -267,6 +270,7 @@ public static class HttpWireCodec
         201 => "Created",
         204 => "No Content",
         400 => "Bad Request",
+        403 => "Forbidden",
         404 => "Not Found",
         405 => "Method Not Allowed",
         409 => "Conflict",

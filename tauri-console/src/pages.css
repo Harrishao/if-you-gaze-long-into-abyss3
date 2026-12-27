@@ -1,6 +1,81 @@
 #abyss-scope .ac-window {
   & .iy-page { overflow: auto }
   & .iy-page > * { flex-shrink: 0 }
+  & .iy-misc-sl { overflow: clip }
+  & .iy-misc h2, & .iy-misc h3 { margin: 0 }
+  & .iy-wash {
+    overflow: clip;
+    font-variant-numeric: tabular-nums;
+    & .wash-body, & .wash-editor {
+      display: grid;
+      gap: 12px;
+      min-width: 0;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .wash-body { padding: 14px; overflow-wrap: anywhere }
+    & .wash-editor { padding: 0; margin: 0; border: 0 }
+    & .wash-editor:disabled { opacity: .7 }
+    & .wash-stock { color: var(--gold); font-size: 12px }
+    & .wash-stock b { font-size: 16px }
+    & .wash-hint { color: var(--soft); padding: 3px 0 }
+    & .wash-item { background: var(--block); border-radius: var(--small); padding: 12px }
+    & .wash-item > .ac-line { margin-bottom: 8px }
+    & .wash-slot {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      padding: 3px 0;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--soft);
+      & b {
+        display: grid;
+        place-items: center;
+        width: 19px;
+        height: 19px;
+        background: var(--field);
+        border: 1px solid var(--edge2);
+        border-radius: 4px;
+      }
+      &[data-target=true], &[data-target=true] small { color: var(--gold) }
+      &[data-target=true] b { border-color: currentColor }
+    }
+    & label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px }
+    & .wash-budget { gap: 8px 14px }
+    & input { width: 78px }
+    & .wash-choices {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(218px, 100%), 1fr));
+      gap: 7px;
+    }
+    & button.wash-choice {
+      text-align: left;
+      border: 1px solid var(--edge);
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: start;
+      padding: 9px 11px;
+      line-height: 1.4;
+      & span { display: flex; gap: 8px; align-items: center }
+      & svg { margin-left: auto }
+      & small { white-space: normal }
+    }
+    & button.wash-choice[aria-pressed=true] {
+      color: var(--key);
+      background: var(--wash);
+      border-color: var(--key);
+    }
+    & .wash-history {
+      border-top: 1px solid var(--edge);
+      padding-top: 12px;
+      font-size: 12px;
+      & summary { color: var(--key); cursor: pointer }
+      & > div { max-height: 180px; overflow: auto }
+      & .ac-line { padding-top: 8px }
+      & small { white-space: nowrap }
+      & span { flex: 1 }
+    }
+  }
   & .iy-status { color: var(--soft); font-size: 12px }
   & [data-running="true"] { color: var(--mint) }
   & .iy-home-columns {

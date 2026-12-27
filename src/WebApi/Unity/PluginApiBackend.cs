@@ -7,6 +7,8 @@ using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
+using IfYouGazeLongIntoAbyss3.Reappraisal.Core;
+using IfYouGazeLongIntoAbyss3.Reappraisal.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Unity;
 using IfYouGazeLongIntoAbyss3.WebApi.Core;
 
@@ -14,6 +16,14 @@ namespace IfYouGazeLongIntoAbyss3.WebApi.Unity;
 
 public sealed class PluginApiBackend : IApiBackend
 {
+    public WashStatus GetWashStatus() => WashHost.Status();
+    public WashStatus StartWash(WashPlan plan, out string? error) => WashHost.Snapshot(plan, out error);
+    public WashStatus StopWash()
+    {
+        WashHost.Stop();
+        return WashHost.Status();
+    }
+
     public HealthResponse GetHealth() => new()
     {
         Ok = true,

@@ -456,3 +456,10 @@
   - 仅支持 `POST`（其他方法返回 `405`）。
   - 支持针对最近捕获记录试算（`captureId`）或虚拟掉落试算（`source` / `questType` / `questId` / `drops`），可选传 `rules: GeneralSlRule[]` 或 `condition: SlConditionNode` 进行仅本次生效的覆盖试算（校验失败返回 `400` + `details`）。
   - 返回 `GeneralSlEvaluationResult`（含 `decision`、`captureId`、`source`、`questType`、`questId`、`reason`、`applicableRuleIds`、`matchedRuleIds`、`matchedRuleNames`、`matchedDropIndices`、`warnings`）。
+
+### 4.11 装备洗练（杂项）
+
+- `GET /api/v1/reappraisal/status` 返回 `active`、`message`、`blocked`、`tickets`、`cost`、`items`、`plan`、`lastItem`、`history` 和累计消耗 `spent`。换装两侧分别提供 `key`、`side`、`current`、可洗槽位 `slot`（从 1 开始，0 表示不可洗）和 `choices`（词条号 `no`、名称、最高品质描述与可选品质）。`key` 是当前视图的临时标识，须原样回传。
+- `POST /api/v1/reappraisal/start` 请求示例为 `{"key":"从状态中取得的装备标识","targets":[111,161],"minQuality":3,"maxAttempts":10,"reserve":0}`。按任一词条号和最低品质 1–3 匹配。最多 1–999 次，保留镜片数非负。启动会消耗游戏内镜片，命中后始终停下，由玩家在游戏内手动确定。无效目标、已有待确认结果、余额不足或任务冲突时拒绝启动。
+- `POST /api/v1/reappraisal/stop` 停止后续点击，不取消已发出的抽取。开始、停止成功均返回同一状态结构。记录仅保存在内存中，下一次成功启动时重置。
+- 本组端点限制浏览器来源为 Tauri 本地窗口和控制台本地开发地址。可从本地工具直接访问。游戏调用和校验见[再鉴定接口](../knowledge/equipment-reappraisal.md)。

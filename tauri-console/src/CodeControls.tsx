@@ -3,6 +3,10 @@ import { RefreshCw } from "lucide-react";
 import { modes, type Mode } from "./model";
 import type { Plugin } from "./plugin";
 import type { readCodeParty } from "./codePresets";
+import bottle5 from "./assets/icons/Icon_SS_510904005.png?inline";
+import bottle6 from "./assets/icons/Icon_SS_510904006.png?inline";
+import bottle7 from "./assets/icons/Icon_SS_510904007.png?inline";
+import bottle8 from "./assets/icons/Icon_SS_510904008.png?inline";
 
 export function Dialog({
   title,
@@ -29,14 +33,7 @@ export function Dialog({
   );
 }
 
-// Local reference assets stay outside the repository. Vite embeds the available PNGs at build time.
-const bottles = import.meta.glob<string>(
-  "../../reference/extracted_icons/bottles_48/Icon_SS_51090400[5-8].png",
-  { eager: true, import: "default", query: "?inline" },
-);
-const bottleIcons = [5, 6, 7, 8].map(
-  id => bottles["../../reference/extracted_icons/bottles_48/Icon_SS_51090400" + id + ".png"],
-);
+const bottleIcons = [bottle5, bottle6, bottle7, bottle8];
 
 export function CodeBottle({ category, omitted }: { category: number; omitted?: boolean }) {
   const src = bottleIcons[category - 1];

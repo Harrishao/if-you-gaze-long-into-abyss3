@@ -13,7 +13,7 @@ import { message, type Plugin } from "./plugin";
 import { Switches, Toggle } from "./ui";
 
 const frames = import.meta.glob<string>(
-  "../../../if-you-gaze-long-into-abyss2/tauri-console/web/src/assets/sprites/*/{Frame_,LoadIconChara_Gacha_}*.png",
+  "./assets/sprites/*/{Frame_,LoadIconChara_Gacha_}*.png",
   { eager: true, import: "default" },
 );
 const cast = new Map<string, string[]>();

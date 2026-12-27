@@ -496,9 +496,9 @@ export function GeneralSl({ plugin, visible, wide }: { plugin: Plugin; visible: 
   }
 
   return (
-    <main className="ac-content iy-page">
-      <div className="ac-line">
-        <h2>通用 SL</h2>
+    <section className="ac-sheet iy-misc-sl" aria-label="通用 SL">
+      <div className="ac-line ac-ruletop">
+        <h3>通用 SL</h3>
         <span className="ac-space" />
         <small>{toggleInfo}</small>
         <Toggle
@@ -542,7 +542,7 @@ export function GeneralSl({ plugin, visible, wide }: { plugin: Plugin; visible: 
                   : "适用于除深渊与教学/试玩关卡外的战斗。当前未启用任何规则，所有战斗默认放行。"}
         </div>
       )}
-      <section className="ac-sheet ac-rulepanel" aria-label="通用 SL 规则">
+      <section className="ac-rulepanel" aria-label="通用 SL 规则">
         <div className="ac-line ac-ruletop">
           <h3>放行规则</h3>
           {generalSlRules.data && (
@@ -595,6 +595,6 @@ export function GeneralSl({ plugin, visible, wide }: { plugin: Plugin; visible: 
         )}
         <div className="ac-botinfo">命中任一启用规则即保留，无启用规则时放行</div>
       </section>
-    </main>
+    </section>
   );
 }
