@@ -1,0 +1,99 @@
+﻿========== [UI DUMP 2026-12-26 20:20:21] ==========
+Mouse: (1245, 828) | Screen: 1294x1018
+ActiveScenes: Home*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Recommend(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Recommend(Clone)/Anim/ButtonSet/Button_Close/Ray
+    [ACTIVE] Depth=212, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Recommend(Clone)/Anim/Bg
+    [ACTIVE] Depth=152, Layer=0, Order=0
+    [UnityEngine.UI.Image]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=148, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/GlobalMenu/RootUI/HeaderRoot/Header/Default/Button_Menu/Ray
+    [ACTIVE] Depth=135, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Recommend(Clone)]:
+  Components: [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Shop.Recommend.NormalRecommendPopup, UniRx.Triggers.ObservableDestroyTrigger, Cysharp.Threading.Tasks.Triggers.AsyncDestroyTrigger]
+  VisibleTexts (6):
+    - Anim/Set/SubTitle/Text: "第8个幸运宝箱解锁纪念！"
+    - Anim/ButtonSet/ShopTimer/Text: "剩余18小时54分钟23秒"
+    - Anim/ButtonSet/Button_Buy/RootUI/Parts/DMM/Text: "DMM<size=24>点数</size>"
+    - Anim/ButtonSet/Button_Buy/RootUI/Parts/DMM/ValuePoint: "1,500"
+    - Anim/Set/ThumbnailPlace/Thumbnail_Item_Value/Waiting/Button/RootUI/Fade/Info/Value: "×1200"
+    - Anim/Set/ThumbnailPlace/Thumbnail_Item_Value/Waiting/Button/RootUI/Fade/Info/Value: "×5"
+  Buttons (5):
+    - [ACTIVE] Anim/ButtonSet/Button_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Anim/ButtonSet/Button_Buy | Button(interactable=True, raycast=True) | Text="DMM<size=24>点数</size> | 1,500"
+    - [ACTIVE] Anim/Set/ThumbnailPlace/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1200"
+    - [ACTIVE] Anim/Set/ThumbnailPlace/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1200"
+    - [ACTIVE] Anim/Set/ThumbnailPlace/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×5"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Recommend(Clone)/Anim/ButtonSet/Button_Close/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Recommend(Clone)/Anim/ButtonSet/Button_Close | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Recommend(Clone)/Anim/ButtonSet | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Recommend(Clone)/Anim | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Recommend(Clone) | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Shop.Recommend.NormalRecommendPopup, UniRx.Triggers.ObservableDestroyTrigger, Cysharp.Threading.Tasks.Triggers.AsyncDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Recommend(Clone)/Anim/ButtonSet/Button_Close]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Icon | [UnityEngine.UI.Image]
+===================================================
+
+========== [UI DUMP 2026-12-26 22:03:03] ==========
+Mouse: (647, 215) | Screen: 1294x1018
+ActiveScenes: Party*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/System UI/ErrorPopupRoot/Popup_SystemMessage(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=20, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/System UI/ErrorPopupRoot/Popup_SystemMessage(Clone)/Box
+    [ACTIVE] Depth=15, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/System UI/ErrorPopupRoot/TouchArea
+    [ACTIVE] Depth=12, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Party_EquipmentSelect(Clone)/Box
+    [ACTIVE] Depth=22, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+TopPopup [Engine/View/Canvas/System UI/ErrorPopupRoot/Popup_SystemMessage(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.ErrorPopup, UniRx.Triggers.ObservableDestroyTrigger, UniRx.Triggers.ObservableUpdateTrigger]
+  VisibleTexts (3):
+    - Box/TextTitle: "System Message"
+    - Box/Contents/Text: "通信がタイムアウトしました。\n通信環境の良いところで再度お試しください。"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "リトライ"
+  Buttons (3):
+    - [inactive] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [inactive] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="リトライ"
+AncestorChain:
+  - Engine/View/Canvas/System UI/ErrorPopupRoot/Popup_SystemMessage(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/System UI/ErrorPopupRoot/Popup_SystemMessage(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/System UI/ErrorPopupRoot/Popup_SystemMessage(Clone)/Box/Contents/Popup_ButtonSet2 | [UnityEngine.UI.HorizontalLayoutGroup]
+  - Engine/View/Canvas/System UI/ErrorPopupRoot/Popup_SystemMessage(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/System UI/ErrorPopupRoot/Popup_SystemMessage(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.ErrorPopup, UniRx.Triggers.ObservableDestroyTrigger, UniRx.Triggers.ObservableUpdateTrigger]
+  - Engine/View/Canvas/System UI | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/System UI/ErrorPopupRoot/Popup_SystemMessage(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="リトライ"
+===================================================
+

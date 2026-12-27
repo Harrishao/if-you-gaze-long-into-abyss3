@@ -65,22 +65,102 @@ public sealed class AbyssRoutePlannerTests
         };
     }
 
-    [Fact]
-    public void Plan_Nether2_ReturnsUnsupportedInfeasible()
+    [Theory]
+    [InlineData(95, 100)]
+    [InlineData(99, 104)]
+    [InlineData(100, 105)]
+    [InlineData(150, 155)]
+    public void Plan_Nether2_AllowsBattlesAtAndAbove100(int erosion, int expectedEnd)
     {
         var snapshot = new AbyssMapSnapshot
         {
             Available = true,
             Mode = AbyssMode.Nether2,
             CurrentNodeKey = "1:1",
-            Telemetry = MakeTelemetry(),
-            Nodes = { MakeNode(1, 1, AbyssNodeType.Default, isCurrent: true) }
+            Telemetry = MakeTelemetry(erosion: erosion, maxErosion: null, usedTicket: 3),
+            Nodes =
+            {
+                MakeNode(1, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "2:2"),
+                MakeNode(2, 2, AbyssNodeType.BattleMiniBoss, isUnlocked: true)
+            }
         };
+        snapshot.Telemetry.PeakErosionPoint = erosion;
 
         AbyssRoutePlan plan = AbyssRoutePlanner.Plan(snapshot);
-        Assert.False(plan.IsFeasible);
+        Assert.True(plan.IsFeasible, plan.FailureReason);
         Assert.Equal(AbyssMode.Nether2, plan.Mode);
-        Assert.Contains("第二深渊", plan.FailureReason);
+        Assert.Equal(3, plan.StrongScore);
+        Assert.Equal(expectedEnd, plan.EndErosion);
+        Assert.Equal(expectedEnd, Assert.Single(plan.NodeChoices).ProjectedErosion);
+        Assert.True(double.IsFinite(plan.PathRisk));
+        Assert.Equal(Math.Pow(35.0 / 100, 2), plan.PathRisk, 9);
+    }
+
+    [Fact]
+    public void Plan_Nether2_AppliesModifiersAndPreservesSurvivalChecksAcrossEventTreasureAndRecovery()
+    {
+        var telemetry = MakeTelemetry(hp: 50, erosion: 120, maxErosion: 100);
+        telemetry.HasResolvedErosionModifiers = true;
+        telemetry.ErosionRiseDelta = 2;
+        telemetry.ErosionFallDelta = -2;
+        var eventNode = MakeNode(92, 2, AbyssNodeType.Event, isUnlocked: true, nextKeys: "93:3");
+        eventNode.EventOptions.Add(new() { PartId = 1, TargetType1 = AbyssRoutePlanner.TargetTypeBattle });
+        var snapshot = new AbyssMapSnapshot
+        {
+            Available = true, Mode = AbyssMode.Nether2, CurrentNodeKey = "91:1", Telemetry = telemetry,
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:2"),
+                eventNode,
+                MakeNode(93, 3, AbyssNodeType.Treasure, nextKeys: "94:4"),
+                MakeNode(94, 4, AbyssNodeType.Recovery)
+            }
+        };
+
+        var plan = AbyssRoutePlanner.Plan(snapshot);
+        Assert.True(plan.IsFeasible, plan.FailureReason);
+        Assert.Equal(1, plan.StrongEnemyCount);
+        Assert.Equal(new[] { 127, 209, 209 }, plan.NodeChoices.Select(c => c.ProjectedErosion));
+        Assert.Equal("treasure_erosion", plan.NodeChoices[1].ChosenKind);
+        Assert.Equal("rest", plan.NodeChoices[2].ChosenKind);
+        Assert.Equal(80, plan.EndMinAliveHp);
+        Assert.All(plan.NodeChoices, c => Assert.True(double.IsFinite(c.ProjectedRisk)));
+
+        // Even with no erosion cap, a forced lethal event must stop navigation.
+        eventNode.EventOptions[0].TargetType2 = AbyssRoutePlanner.TargetTypeDamage;
+        eventNode.EventOptions[0].Param2 = 500;
+        var unsafePlan = AbyssRoutePlanner.Plan(snapshot);
+        Assert.False(unsafePlan.IsFeasible);
+        Assert.DoesNotContain("侵蚀度满", unsafePlan.FailureReason);
+    }
+
+    [Fact]
+    public void Plan_Nether2_UsesOwnShopRulesWhenComparingAltarAndShop()
+    {
+        var altar = MakeNode(92, 2, AbyssNodeType.Event, isUnlocked: true, nextKeys: "93:3");
+        altar.EventOptions.AddRange(MakeGreedAltarOptions());
+        var snapshot = new AbyssMapSnapshot
+        {
+            Available = true, Mode = AbyssMode.Nether2, CurrentNodeKey = "91:1",
+            Telemetry = MakeTelemetry(erosion: 130, maxErosion: null, usedTicket: 3, gold: 150),
+            Nodes =
+            {
+                MakeNode(91, 1, AbyssNodeType.Default, isCurrent: true, nextKeys: "92:2"),
+                altar,
+                MakeShopWithSsrBag(93, 3, 150)
+            }
+        };
+
+        var rules = MakeSsrBagRules();
+        var unmatched = AbyssRoutePlanner.Plan(snapshot, rules);
+        Assert.Equal(1, unmatched.AltarFullSpendCount);
+        Assert.Equal(0, unmatched.ShopMatchedBuyCount);
+
+        rules.Nether2.Add(rules.Nether1[0].Clone());
+        var matched = AbyssRoutePlanner.Plan(snapshot, rules);
+        Assert.Equal(0, matched.AltarFullSpendCount);
+        Assert.Equal(1, matched.ShopMatchedBuyCount);
+        Assert.Equal(80013, matched.NodeChoices[0].OptionPartId);
     }
 
     [Fact]

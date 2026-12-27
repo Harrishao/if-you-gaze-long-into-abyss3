@@ -50,7 +50,9 @@ public enum AbyssNavPopupKind
     CodeReplacePopup,
     CodeReplaceCompletePopup,
     CodeLevelUpPopup,
-    UnknownBlockingPopup
+    UnknownBlockingPopup,
+    ErosionNotificationPopup,
+    ErosionCautionPopup
 }
 
 public enum AbyssNavCommandKind
@@ -75,7 +77,9 @@ public enum AbyssNavCommandKind
     SwitchReplaceTab,
     SelectReplaceThumbnail,
     ClickReplaceOnList,
-    ConfirmCodeReplace
+    ConfirmCodeReplace,
+    DismissErosionNotification,
+    ConfirmErosionCaution
 }
 
 public enum AbyssCodeDecisionKind

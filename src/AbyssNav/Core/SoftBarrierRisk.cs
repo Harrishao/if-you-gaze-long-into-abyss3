@@ -18,9 +18,9 @@ public static class SoftBarrierRisk
         IReadOnlyList<double> hps,
         int erosion,
         int requiredAliveCount,
-        int maxErosion = 100)
+        int? maxErosion = AbyssNavHelpers.Nether1MaxErosionPoint)
     {
-        if (hps == null || requiredAliveCount <= 0 || erosion >= maxErosion)
+        if (hps == null || requiredAliveCount <= 0 || (maxErosion.HasValue && erosion >= maxErosion.Value))
         {
             return true;
         }
@@ -65,7 +65,7 @@ public static class SoftBarrierRisk
         IReadOnlyList<double> hps,
         int erosion,
         int requiredAliveCount,
-        int maxErosion = 100)
+        int? maxErosion = AbyssNavHelpers.Nether1MaxErosionPoint)
     {
         if (IsStatePruned(hps, erosion, requiredAliveCount, maxErosion))
         {
@@ -94,7 +94,13 @@ public static class SoftBarrierRisk
         }
 
         double hpTerm = hpSum / requiredAliveCount;
-        double erosionMargin = maxErosion - erosion;
+        // Nether2 has no erosion barrier. Keep HP risk and track erosion separately.
+        if (!maxErosion.HasValue)
+        {
+            return hpTerm;
+        }
+
+        double erosionMargin = maxErosion.Value - erosion;
         double erosionTerm = Math.Pow(ErosionMarginAnchor / erosionMargin, Power);
         return hpTerm + erosionTerm;
     }

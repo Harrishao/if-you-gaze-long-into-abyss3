@@ -107,6 +107,7 @@
 ### 4.2 深渊 SL 控制
 - `PUT /api/v1/abyss-sl/settings`
   - 请求体：`{ "enabled"?: bool, "defeatProtectionEnabled"?: bool }`
+  - 自动 SL 与战败保护分别由 `enabled` 和 `defeatProtectionEnabled` 控制。两个开关都对第一、第二深渊生效，SL 规则按当前深渊读取。
   - 关闭 `enabled` 时立即中止挂起的返图流程并确保恢复 `Time.timeScale = 1`。
   - 返回更新后的 `AbyssSlStatusDto`。
 - `POST /api/v1/abyss-sl/abort`
@@ -174,13 +175,16 @@
     }
     ```
   - 校验与语义：
-    - `tripleTicketStartFloor` 若提供且非 `null`，必须为 `1..500` 的整数，否则返回 `400`。
+    - `tripleTicketStartFloor` 仅影响第一深渊。若提供且非 `null`，必须为 `1..500` 的整数，否则返回 `400`。
+    - 两个深渊共用 `enableSmartTripleTicket`。关闭时均使用 1 张票。开启时第一深渊从起始层（含）起使用 3 张票，此前使用 1 张。第二深渊从首次用票起就使用 3 张。需要三倍票时，次数不足或多倍票不可用会暂停，保留当前弹窗。
+    - `targetFloorLimit` 对两个深渊都生效。达到目标楼层后暂停续关。
     - `targetFloorLimit` **严格区分省略与显式 `null`**：
       - 省略该字段（如 `{ "enabled": true }`）：保留原有 `targetFloorLimit`；
       - 显式传入 `null`（`{ "targetFloorLimit": null }`）：清空 `targetFloorLimit`；
       - 传入整数：必须为 `1..500`，否则返回 `400`。
     - `enabled` / `enableSmartTripleTicket` / `codePickerObserveOnly` 若提供且非 `null`，必须为布尔值，否则返回 `400`。
-    - 两个深渊的代码弹窗处理都跟随自动寻路开关。关闭或手动暂停会取消未完成的抓码事务。第二深渊地图行进仍需手动操作。
+    - `enabled` 同时控制两个深渊的地图行进、节点弹窗处理和自动抓码。关闭或手动暂停会取消未完成的抓码事务。切换深渊后会重新规划路线和用票。
+    - 在第二深渊地图中会关闭侵蚀度通知。只有插件刚在同一节点自动选择事件或宝箱选项时，才会确认其后的侵蚀度警告。
     - `codePickerObserveOnly` 仅保留作接口诊断。传入 `enabled: true` 时默认退出观察模式，同一请求显式指定观察模式时按指定值处理。启动时若保存的配置为观察模式，自动寻路保持关闭，避免自动转为实际点击。
   - 返回更新后的 `AbyssNavStatusSnapshot`。
 - `POST /api/v1/abyss-nav/pause`
@@ -191,6 +195,7 @@
   - 仅支持 `GET`（其他方法返回 `405`）。
   - 查询参数 `mode` 可选；若提供则按 `nether1` / `nether2` 校验（也兼容 `1` / `2`），非法值返回 `400`。
   - 返回 `AbyssMapSnapshot`（含 `available`、`mode`、`floorLevel`、`currentNodeKey`、`startFloorLevel`、`maxTotalFloorSize`、`visitedNodeKeys`、`telemetry`、`nodes`、`plan`、`error`）。
+  - 第一深渊在当前或预测侵蚀度达到 100 时剪枝。第二深渊允许达到或超过 100，风险分仅计算血量，仍检查存活人数和资源。路线得分和风险相同时优先选择终点侵蚀度较低的路线。
 
 ### 4.7 深渊代码目录、抓码策略与试算（AbyssNav Codes）
 

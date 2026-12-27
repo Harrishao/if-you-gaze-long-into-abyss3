@@ -3,6 +3,7 @@ using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
 using Project;
 using Project.Master;
 using Project.Master.NoaMessagePack;
+using Project.Nether;
 using Project.Nether.AbyssCodeLevelUpPopup;
 using Project.Nether.AbyssCodeReceivedPopup;
 using Project.Nether.AbyssCodeReplaceCompletePopup;
@@ -66,9 +67,15 @@ public static class AbyssActionExecutor
                 AbyssNavCommandKind.ConfirmShopPurchase => ConfirmShopPurchase(),
                 AbyssNavCommandKind.CloseShop => CloseShopPopup(),
                 AbyssNavCommandKind.CancelSkipPopup => CancelSkipPopup(),
-                AbyssNavCommandKind.ConfirmContinue => ClickContinueConfirm(),
+                AbyssNavCommandKind.ConfirmContinue => ClickContinueConfirm(activeNetherType),
                 AbyssNavCommandKind.CancelContinue => ClickContinueCancel(),
-                AbyssNavCommandKind.ConfirmBoost => SetBoostAndConfirm(command),
+                AbyssNavCommandKind.ConfirmBoost => SetBoostAndConfirm(command, activeNetherType),
+                AbyssNavCommandKind.DismissErosionNotification => activeNetherType == NetherType.Nether2 &&
+                    AbyssStateAndMapReader.TryGetFrontMostPopup()?.TryCast<ErosionPointNotificationPopup>() is { } notice &&
+                    TryDismissPopup(notice, nameof(ErosionPointNotificationPopup)),
+                AbyssNavCommandKind.ConfirmErosionCaution => activeNetherType == NetherType.Nether2 &&
+                    AbyssStateAndMapReader.TryGetFrontMostPopup()?.TryCast<NetherErosionCautionPopup>() is { } caution &&
+                    TryInvokeAppButton(ResolveConfirmButton(caution), "NetherErosionCautionPopup.Confirm"),
                 AbyssNavCommandKind.DismissPopup => DismissInfoPopup(),
                 _ => false
             };
@@ -723,9 +730,10 @@ public static class AbyssActionExecutor
         return TryInvokeAppButton(ResolveCancelOrCloseButton(popup), "SkipPopup.Cancel");
     }
 
-    private static bool ClickContinueConfirm()
+    private static bool ClickContinueConfirm(NetherType activeNetherType)
     {
-        if (!AbyssNavHooks.TryGetActiveContinueConfirm(out _, out NetherContinueConfirmPopup popup))
+        if (!AbyssNavHooks.TryGetActiveContinueConfirm(out var controller, out NetherContinueConfirmPopup popup) ||
+            controller._netherModel?.NetherType != activeNetherType)
         {
             return false;
         }
@@ -744,9 +752,10 @@ public static class AbyssActionExecutor
         return TryInvokeAppButton(btn, "ContinueConfirmPopup.Return");
     }
 
-    private static bool SetBoostAndConfirm(AbyssNavCommand command)
+    private static bool SetBoostAndConfirm(AbyssNavCommand command, NetherType activeNetherType)
     {
-        if (!AbyssNavHooks.TryGetActiveBoostConfirm(out NetherBoostConfirmPopupController controller, out NetherBoostConfirmPopup popup))
+        if (!AbyssNavHooks.TryGetActiveBoostConfirm(out NetherBoostConfirmPopupController controller, out NetherBoostConfirmPopup popup) ||
+            controller._netherType != activeNetherType)
         {
             return false;
         }

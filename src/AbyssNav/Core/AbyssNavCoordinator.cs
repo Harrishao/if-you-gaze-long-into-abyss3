@@ -14,6 +14,8 @@ public sealed class AbyssNavCoordinator
     private float _cooldownRemaining;
     private float _popupElapsed;
     private AbyssNavPopupKind _lastPopup = AbyssNavPopupKind.None;
+    private AbyssMode? _lastMapMode;
+    private string? _pendingErosionNodeKey;
     private AbyssNavState? _latchedPauseState;
     private string _latchedPauseMessage = string.Empty;
 
@@ -56,6 +58,8 @@ public sealed class AbyssNavCoordinator
         {
             _codeTransaction.Reset();
             PendingTargetTicketCount = null;
+            _pendingErosionNodeKey = null;
+            LastPlan = null;
             _rememberedChoices.Clear();
             State = AbyssNavState.Idle;
             StatusMessage = "已关闭";
@@ -90,7 +94,7 @@ public sealed class AbyssNavCoordinator
             if (_settings.TripleTicketStartFloor != nextFloor)
             {
                 _settings.TripleTicketStartFloor = nextFloor;
-                policyChanged = true;
+                policyChanged = _lastMapMode != AbyssMode.Nether2;
             }
         }
 
@@ -112,6 +116,7 @@ public sealed class AbyssNavCoordinator
 
         if (policyChanged)
         {
+            PendingTargetTicketCount = null;
             ClearPauseLatch();
         }
 
@@ -160,6 +165,9 @@ public sealed class AbyssNavCoordinator
             PendingTargetTicketCount = command.TargetTicketCount.Value;
         }
 
+        _pendingErosionNodeKey = command.Kind == AbyssNavCommandKind.ConfirmErosionCaution
+            ? command.TargetNodeKey
+            : null;
         StatusMessage = $"命令执行失败，等待重试：{command.Kind}";
     }
 
@@ -189,8 +197,16 @@ public sealed class AbyssNavCoordinator
             return AbyssNavCommand.None(StatusMessage);
         }
 
+        AbyssMapSnapshot? map = input.MapSnapshot;
+        bool onNether2Map = input.IsInNetherMapScene && map?.Mode == AbyssMode.Nether2;
+        if (!onNether2Map || _pendingErosionNodeKey != map?.CurrentNodeKey)
+        {
+            _pendingErosionNodeKey = null;
+        }
+
         if (input.IsBattleActive || input.IsAbyssSlBusy || input.IsInExplorationScene)
         {
+            _pendingErosionNodeKey = null;
             State = AbyssNavState.YieldingToSl;
             StatusMessage = "战斗/SL 进行中，让渡控制权";
             return AbyssNavCommand.None(StatusMessage);
@@ -198,11 +214,31 @@ public sealed class AbyssNavCoordinator
 
         if (input.ActivePopup == AbyssNavPopupKind.UnknownBlockingPopup)
         {
+            _pendingErosionNodeKey = null;
             StatusMessage = "存在未识别顶层阻断弹窗，暂停自动操作";
             return AbyssNavCommand.None(StatusMessage);
         }
 
-        AbyssMapSnapshot? map = input.MapSnapshot;
+        if ((input.ActivePopup == AbyssNavPopupKind.ErosionNotificationPopup && !onNether2Map) ||
+            (input.ActivePopup == AbyssNavPopupKind.ErosionCautionPopup && string.IsNullOrEmpty(_pendingErosionNodeKey)))
+        {
+            StatusMessage = "等待手动处理侵蚀度提示";
+            return AbyssNavCommand.None(StatusMessage);
+        }
+
+        if (map != null && map.Mode != _lastMapMode)
+        {
+            // Node keys and pending ticket decisions are local to one abyss.
+            _lastMapMode = map.Mode;
+            LastPlan = null;
+            _rememberedChoices.Clear();
+            PendingTargetTicketCount = null;
+            if (_latchedPauseState != AbyssNavState.PausedNeedCodePicker)
+            {
+                ClearPauseLatch();
+            }
+        }
+
         bool isCodePopup = AbyssCodeTransactionStateMachine.IsCodePopup(input.ActivePopup);
         if (input.ActivePopup == AbyssNavPopupKind.CodeSelectPopup && _codePicker is PauseForManualCodePicker)
         {
@@ -259,12 +295,6 @@ public sealed class AbyssNavCoordinator
 
                 return AbyssNavCommand.None(StatusMessage);
             }
-        }
-
-        if (map != null && map.Mode == AbyssMode.Nether2)
-        {
-            SetPaused(AbyssNavState.PausedUnsupportedMode, "第二深渊自动寻路暂未开放（地图透视可用）");
-            return AbyssNavCommand.None(StatusMessage);
         }
 
         if (_latchedPauseState.HasValue)
@@ -374,6 +404,21 @@ public sealed class AbyssNavCoordinator
 
         switch (input.ActivePopup)
         {
+            case AbyssNavPopupKind.ErosionNotificationPopup:
+                return IssueAction(new AbyssNavCommand
+                {
+                    Kind = AbyssNavCommandKind.DismissErosionNotification,
+                    Reason = "关闭第二深渊侵蚀度提示"
+                });
+
+            case AbyssNavPopupKind.ErosionCautionPopup:
+                return IssueAction(new AbyssNavCommand
+                {
+                    Kind = AbyssNavCommandKind.ConfirmErosionCaution,
+                    TargetNodeKey = _pendingErosionNodeKey,
+                    Reason = "确认第二深渊当前节点的侵蚀度变化"
+                });
+
             case AbyssNavPopupKind.SkipPopup:
                 return IssueAction(new AbyssNavCommand
                 {
@@ -393,44 +438,33 @@ public sealed class AbyssNavCoordinator
                 });
 
             case AbyssNavPopupKind.ContinueConfirmPopup:
+            case AbyssNavPopupKind.BoostConfirmPopup:
             {
-                int? currentFloor = telemetry?.FloorLevel ?? map?.FloorLevel;
-                AbyssContinueTicketDecision decision = AbyssRoutePlanner.EvaluateContinueTicketPolicy(
-                    currentFloor,
-                    _settings.TripleTicketStartFloor,
-                    _settings.EnableSmartTripleTicket,
-                    _settings.TargetFloorLimit,
-                    telemetry?.CanNetherBoost,
-                    telemetry?.AvailablePlayCount);
-
+                bool confirmingBoost = input.ActivePopup == AbyssNavPopupKind.BoostConfirmPopup;
+                // A boost popup can already be open when navigation starts.
+                AbyssContinueTicketDecision decision = confirmingBoost && PendingTargetTicketCount is int pending
+                    ? AbyssContinueTicketDecision.Proceed(pending, $"确认使用 {pending} 张票推进")
+                    : AbyssRoutePlanner.EvaluateContinueTicketPolicy(
+                        telemetry?.FloorLevel ?? map?.FloorLevel,
+                        _settings.TripleTicketStartFloor,
+                        _settings.EnableSmartTripleTicket,
+                        _settings.TargetFloorLimit,
+                        telemetry?.CanNetherBoost,
+                        telemetry?.AvailablePlayCount,
+                        map?.Mode ?? AbyssMode.Nether1);
                 if (!decision.CanProceed)
                 {
+                    PendingTargetTicketCount = null;
                     LatchPause(decision.PauseState ?? AbyssNavState.PausedError, decision.Reason);
                     return AbyssNavCommand.None(StatusMessage);
                 }
 
-                PendingTargetTicketCount = decision.TargetTickets;
-                State = AbyssNavState.Running;
-                StatusMessage = decision.Reason;
+                PendingTargetTicketCount = confirmingBoost ? null : decision.TargetTickets;
                 return IssueAction(new AbyssNavCommand
                 {
-                    Kind = AbyssNavCommandKind.ConfirmContinue,
+                    Kind = confirmingBoost ? AbyssNavCommandKind.ConfirmBoost : AbyssNavCommandKind.ConfirmContinue,
                     TargetTicketCount = decision.TargetTickets,
                     Reason = decision.Reason
-                });
-            }
-
-            case AbyssNavPopupKind.BoostConfirmPopup:
-            {
-                int tickets = PendingTargetTicketCount ?? 1;
-                PendingTargetTicketCount = null;
-                State = AbyssNavState.Running;
-                StatusMessage = $"确认使用 {tickets} 张票推进";
-                return IssueAction(new AbyssNavCommand
-                {
-                    Kind = AbyssNavCommandKind.ConfirmBoost,
-                    TargetTicketCount = tickets,
-                    Reason = StatusMessage
                 });
             }
 
@@ -564,7 +598,7 @@ public sealed class AbyssNavCoordinator
         }
         else
         {
-            choiceKind = AbyssRoutePlanner.PickFallbackRecoveryChoice(telemetry);
+            choiceKind = AbyssRoutePlanner.PickFallbackRecoveryChoice(telemetry, map?.Mode ?? AbyssMode.Nether1);
             reason = choiceKind == "cleanse" ? "局部风险兜底：净化侵蚀" : "局部风险兜底：回复生命";
         }
 
@@ -601,9 +635,10 @@ public sealed class AbyssNavCoordinator
 
         if (chosen == null)
         {
+            AbyssMode mode = map?.Mode ?? AbyssMode.Nether1;
             chosen = isTreasure
-                ? AbyssRoutePlanner.PickFallbackTreasureOption(options, telemetry)
-                : AbyssRoutePlanner.PickFallbackEventOption(options, telemetry);
+                ? AbyssRoutePlanner.PickFallbackTreasureOption(options, telemetry, mode)
+                : AbyssRoutePlanner.PickFallbackEventOption(options, telemetry, mode);
             reason = isTreasure ? "局部风险兜底：选择宝箱开启方式" : "局部风险兜底：选择事件选项";
         }
 
@@ -613,13 +648,16 @@ public sealed class AbyssNavCoordinator
             return AbyssNavCommand.None(StatusMessage);
         }
 
+        bool mayRaiseErosion = map?.Mode == AbyssMode.Nether2 &&
+            (AbyssRoutePlanner.HasTargetType(chosen, AbyssRoutePlanner.TargetTypeErosion) ||
+             AbyssRoutePlanner.HasTargetType(chosen, AbyssRoutePlanner.TargetTypeBattle));
         return IssueAction(new AbyssNavCommand
         {
             Kind = isTreasure ? AbyssNavCommandKind.SelectTreasureOption : AbyssNavCommandKind.SelectEventOption,
             OptionPartId = chosen.PartId,
             OptionSlotIndex = chosen.SlotIndex,
             Reason = reason
-        });
+        }, pendingErosionNodeKey: mayRaiseErosion ? currentNodeKey : null);
     }
 
     private AbyssEventOptionSnapshot? MatchPlannedOption(
@@ -772,8 +810,10 @@ public sealed class AbyssNavCoordinator
     private bool IsPopupReady() =>
         _popupElapsed >= Math.Max(0f, PopupSettleSeconds) && _cooldownRemaining <= 0f;
 
-    private AbyssNavCommand IssueAction(AbyssNavCommand command)
+    private AbyssNavCommand IssueAction(AbyssNavCommand command, string? pendingErosionNodeKey = null)
     {
+        // Only a selection made by this navigator can authorize the following caution.
+        _pendingErosionNodeKey = pendingErosionNodeKey;
         _cooldownRemaining = Math.Max(0f, ActionCooldownSeconds);
         State = AbyssNavState.Running;
         if (!string.IsNullOrWhiteSpace(command.Reason))

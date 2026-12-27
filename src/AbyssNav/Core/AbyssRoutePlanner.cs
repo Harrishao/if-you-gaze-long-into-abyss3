@@ -64,7 +64,7 @@ public static class AbyssRoutePlanner
         public Dictionary<string, AbyssMapNodeSnapshot> NodeByKey { get; init; } = new(StringComparer.Ordinal);
         public Dictionary<int, List<SlConditionNode>> ShopLeavesByFloor { get; } = new();
         public int RequiredAliveCount { get; init; }
-        public int MaxErosion { get; init; }
+        public int? MaxErosion { get; init; }
         public int Multiplier { get; init; }
         public int RiseDelta { get; init; }
         public int FallDelta { get; init; }
@@ -127,19 +127,12 @@ public static class AbyssRoutePlanner
                 snapshot?.Error ?? "地图数据不可用");
         }
 
-        if (snapshot.Mode == AbyssMode.Nether2)
-        {
-            return Infeasible(
-                AbyssMode.Nether2,
-                available: true,
-                "第二深渊自动寻路暂未开放（地图透视可用）");
-        }
-
         if (!TryValidateTelemetry(
                 snapshot.Telemetry,
+                snapshot.Mode,
                 out double[] initialHps,
                 out int initialErosion,
-                out int maxErosion,
+                out int? maxErosion,
                 out int requiredAlive,
                 out string? validationError))
         {
@@ -238,7 +231,7 @@ public static class AbyssRoutePlanner
 
         if (ctx.Best == null)
         {
-            var infeasible = Infeasible(snapshot.Mode, available: true, "所有可行分支均会导致团灭或侵蚀度满", multiplier);
+            var infeasible = Infeasible(snapshot.Mode, available: true, "未找到满足生存和资源条件的完整路线", multiplier);
             if (ctx.HitStepLimit)
             {
                 infeasible.Diagnostics.Add("搜索步骤达到上限，未找到完整安全路径");
@@ -276,9 +269,11 @@ public static class AbyssRoutePlanner
         return plan;
     }
 
-    public static string? PickFallbackRecoveryChoice(AbyssTelemetrySnapshot? telemetry)
+    public static string? PickFallbackRecoveryChoice(
+        AbyssTelemetrySnapshot? telemetry,
+        AbyssMode mode = AbyssMode.Nether1)
     {
-        if (!TryValidateTelemetry(telemetry, out double[] hps, out int erosion, out int maxErosion, out int requiredAlive, out _))
+        if (!TryValidateTelemetry(telemetry, mode, out double[] hps, out int erosion, out int? maxErosion, out int requiredAlive, out _))
         {
             return null;
         }
@@ -303,14 +298,15 @@ public static class AbyssRoutePlanner
 
     public static AbyssEventOptionSnapshot? PickFallbackEventOption(
         IReadOnlyList<AbyssEventOptionSnapshot>? options,
-        AbyssTelemetrySnapshot? telemetry)
+        AbyssTelemetrySnapshot? telemetry,
+        AbyssMode mode = AbyssMode.Nether1)
     {
         if (options == null || options.Count == 0)
         {
             return null;
         }
 
-        if (!TryValidateTelemetry(telemetry, out double[] hps, out int erosion, out int maxErosion, out int requiredAlive, out _))
+        if (!TryValidateTelemetry(telemetry, mode, out double[] hps, out int erosion, out int? maxErosion, out int requiredAlive, out _))
         {
             return null;
         }
@@ -407,14 +403,15 @@ public static class AbyssRoutePlanner
 
     public static AbyssEventOptionSnapshot? PickFallbackTreasureOption(
         IReadOnlyList<AbyssEventOptionSnapshot>? options,
-        AbyssTelemetrySnapshot? telemetry)
+        AbyssTelemetrySnapshot? telemetry,
+        AbyssMode mode = AbyssMode.Nether1)
     {
         if (options == null || options.Count == 0)
         {
             return null;
         }
 
-        if (!TryValidateTelemetry(telemetry, out double[] hps, out int erosion, out int maxErosion, out int requiredAlive, out _))
+        if (!TryValidateTelemetry(telemetry, mode, out double[] hps, out int erosion, out int? maxErosion, out int requiredAlive, out _))
         {
             return null;
         }
@@ -484,7 +481,8 @@ public static class AbyssRoutePlanner
         bool enableSmartTripleTicket,
         int? targetFloorLimit,
         bool? canNetherBoost,
-        int? availablePlayCount)
+        int? availablePlayCount,
+        AbyssMode mode = AbyssMode.Nether1)
     {
         if (targetFloorLimit.HasValue && targetFloorLimit.Value > 0 &&
             currentFloor.HasValue && currentFloor.Value >= targetFloorLimit.Value)
@@ -494,7 +492,9 @@ public static class AbyssRoutePlanner
                 $"已达到目标楼层 {targetFloorLimit.Value}（当前第 {currentFloor.Value} 层）");
         }
 
-        if (!currentFloor.HasValue)
+        // A first-entry boost popup can precede the map and its floor telemetry.
+        bool checkStartFloor = enableSmartTripleTicket && mode == AbyssMode.Nether1;
+        if (!currentFloor.HasValue && (checkStartFloor || targetFloorLimit is > 0))
         {
             return AbyssContinueTicketDecision.Pause(
                 AbyssNavState.PausedError,
@@ -503,17 +503,13 @@ public static class AbyssRoutePlanner
 
         int playCount = availablePlayCount ?? 0;
 
-        if (currentFloor.Value < tripleTicketStartFloor)
+        if (!enableSmartTripleTicket || (checkStartFloor && currentFloor < tripleTicketStartFloor))
         {
+            string reason = enableSmartTripleTicket
+                ? $"第 {currentFloor} 层低于多倍起始层 {tripleTicketStartFloor}，使用 1 张票推进"
+                : "智能三倍票已关闭，使用 1 张票推进";
             return playCount >= 1
-                ? AbyssContinueTicketDecision.Proceed(1, $"第 {currentFloor.Value} 层低于多倍起始层 {tripleTicketStartFloor}，使用 1 张票推进")
-                : AbyssContinueTicketDecision.Pause(AbyssNavState.PausedOutOfTickets, "门票/免费次数不足 1 张，已待机");
-        }
-
-        if (!enableSmartTripleTicket)
-        {
-            return playCount >= 1
-                ? AbyssContinueTicketDecision.Proceed(1, $"智能三倍票已关闭，使用 1 张票推进")
+                ? AbyssContinueTicketDecision.Proceed(1, reason)
                 : AbyssContinueTicketDecision.Pause(AbyssNavState.PausedOutOfTickets, "门票/免费次数不足 1 张，已待机");
         }
 
@@ -538,7 +534,8 @@ public static class AbyssRoutePlanner
                 "门票/免费次数不足 3 张，已待机");
         }
 
-        return AbyssContinueTicketDecision.Proceed(3, $"第 {currentFloor.Value} 层满足智能三倍票条件，使用 3 张票推进");
+        string location = currentFloor.HasValue ? $"第 {currentFloor} 层" : "第二深渊";
+        return AbyssContinueTicketDecision.Proceed(3, $"{location}满足智能三倍票条件，使用 3 张票推进");
     }
 
     public static bool HasTargetType(AbyssEventOptionSnapshot opt, int targetType) =>
@@ -1148,7 +1145,7 @@ public static class AbyssRoutePlanner
         int baseErosion,
         int? baseGold,
         int baseKeys,
-        int maxErosion,
+        int? maxErosion,
         int requiredAlive,
         int riseDelta,
         int fallDelta,
@@ -1193,7 +1190,7 @@ public static class AbyssRoutePlanner
     private static bool ApplySingleTarget(
         int targetType,
         long param,
-        int maxErosion,
+        int? maxErosion,
         int requiredAlive,
         int riseDelta,
         int fallDelta,
@@ -1287,15 +1284,16 @@ public static class AbyssRoutePlanner
 
     private static bool TryValidateTelemetry(
         AbyssTelemetrySnapshot? telemetry,
+        AbyssMode mode,
         out double[] hps,
         out int erosion,
-        out int maxErosion,
+        out int? maxErosion,
         out int requiredAlive,
         out string? error)
     {
         hps = Array.Empty<double>();
         erosion = 0;
-        maxErosion = DefaultMaxErosion;
+        maxErosion = AbyssNavHelpers.ResolveMaxErosionPoint(mode);
         requiredAlive = 0;
         error = null;
 
@@ -1305,7 +1303,7 @@ public static class AbyssRoutePlanner
             return false;
         }
 
-        if (telemetry.IsErosionAnomalous)
+        if (telemetry.IsErosionAnomalous || telemetry.ErosionPoint < 0)
         {
             error = "侵蚀度读数异常，已暂停自动规划";
             return false;
@@ -1346,7 +1344,6 @@ public static class AbyssRoutePlanner
         }
 
         erosion = telemetry.ErosionPoint.Value;
-        maxErosion = DefaultMaxErosion;
         requiredAlive = SoftBarrierRisk.ComputeRequiredAliveCount(alive);
 
         if (SoftBarrierRisk.IsStatePruned(hps, erosion, requiredAlive, maxErosion))

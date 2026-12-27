@@ -145,6 +145,17 @@ public static class AbyssStateAndMapReader
 
         try
         {
+            // The first boost popup can open before a map exists or the last synced mode changes.
+            NetherType? ticketType = AbyssNavHooks.TryGetActiveBoostConfirm(out var boost, out _)
+                ? boost._netherType
+                : AbyssNavHooks.TryGetActiveContinueConfirm(out var continuation, out _)
+                    ? continuation._netherModel?.NetherType
+                    : null;
+            if (ticketType is NetherType.Nether1 or NetherType.Nether2)
+            {
+                return ticketType.Value;
+            }
+
             UserData? userData = Engine.Get<UserData>();
             NetherDataStore? store = userData?.NetherDataStore;
             if (store != null)
@@ -874,6 +885,8 @@ public static class AbyssStateAndMapReader
             if (frontMost.TryCast<NetherRecoverPopup>() != null) return AbyssNavPopupKind.RecoverPopup;
             if (frontMost.TryCast<NetherEventPopup>() != null) return AbyssNavPopupKind.EventPopup;
             if (frontMost.TryCast<NetherTreasurePopup>() != null) return AbyssNavPopupKind.TreasurePopup;
+            if (frontMost.TryCast<ErosionPointNotificationPopup>() != null) return AbyssNavPopupKind.ErosionNotificationPopup;
+            if (frontMost.TryCast<NetherErosionCautionPopup>() != null) return AbyssNavPopupKind.ErosionCautionPopup;
             if (frontMost.TryCast<NetherSkipPopup>() != null) return AbyssNavPopupKind.SkipPopup;
             if (frontMost.TryCast<NetherFloorEventHintBoxPopup>() != null) return AbyssNavPopupKind.HintBoxPopup;
             if (frontMost.TryCast<HintBoxPopup>() != null) return AbyssNavPopupKind.HintBoxPopup;
@@ -911,7 +924,7 @@ public static class AbyssStateAndMapReader
         return AbyssNavPopupKind.None;
     }
 
-    private static PopupBase? TryGetFrontMostPopup()
+    internal static PopupBase? TryGetFrontMostPopup()
     {
         try
         {

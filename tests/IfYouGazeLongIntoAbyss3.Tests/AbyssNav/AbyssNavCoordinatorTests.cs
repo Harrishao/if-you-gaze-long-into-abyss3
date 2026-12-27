@@ -7,25 +7,26 @@ namespace IfYouGazeLongIntoAbyss3.Tests.AbyssNav;
 
 public sealed class AbyssNavCoordinatorTests
 {
-    private static AbyssMapSnapshot MakeSimpleNether1Map(
+    private static AbyssMapSnapshot MakeSimpleMap(
         int floor = 91,
         double hp = 100.0,
         int erosion = 10,
         int usedTicket = 3,
         bool? canBoost = true,
-        int? availablePlayCount = 5)
+        int? availablePlayCount = 5,
+        AbyssMode mode = AbyssMode.Nether1)
     {
         return new AbyssMapSnapshot
         {
             Available = true,
-            Mode = AbyssMode.Nether1,
+            Mode = mode,
             FloorLevel = floor,
             CurrentNodeKey = $"{floor}:1",
             Telemetry = new AbyssTelemetrySnapshot
             {
                 FloorLevel = floor,
                 ErosionPoint = erosion,
-                MaxErosionPoint = 100,
+                MaxErosionPoint = AbyssNavHelpers.ResolveMaxErosionPoint(mode),
                 UsedTicket = usedTicket,
                 EffectiveMultiplier = Math.Max(1, usedTicket),
                 CanNetherBoost = canBoost,
@@ -80,31 +81,262 @@ public sealed class AbyssNavCoordinatorTests
             UnscaledDeltaTime = 0.016f,
             IsInNetherMapScene = true,
             IsAbyssSlBusy = true,
-            MapSnapshot = MakeSimpleNether1Map()
+            MapSnapshot = MakeSimpleMap()
         });
 
         Assert.Equal(AbyssNavCommandKind.None, cmd.Kind);
         Assert.Equal(AbyssNavState.YieldingToSl, coordinator.State);
     }
 
-    [Fact]
-    public void Tick_PausesOnNether2()
+    [Theory]
+    [InlineData(AbyssMode.Nether1, 10)]
+    [InlineData(AbyssMode.Nether2, 120)]
+    public void Tick_SharedNavigationSwitch_YieldsToSlAndResumesInBothModes(AbyssMode mode, int erosion)
     {
         var coordinator = new AbyssNavCoordinator();
-        coordinator.SetEnabled(true);
-
-        AbyssMapSnapshot map = MakeSimpleNether1Map();
-        map.Mode = AbyssMode.Nether2;
-
-        AbyssNavCommand cmd = coordinator.Tick(new AbyssNavFrameInput
+        var map = MakeSimpleMap(erosion: erosion, mode: mode);
+        var frame = new AbyssNavFrameInput
         {
             UnscaledDeltaTime = 1.0f,
             IsInNetherMapScene = true,
             MapSnapshot = map
-        });
+        };
 
-        Assert.Equal(AbyssNavCommandKind.None, cmd.Kind);
-        Assert.Equal(AbyssNavState.PausedUnsupportedMode, coordinator.State);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        coordinator.SetEnabled(true);
+        frame.IsAbyssSlBusy = true;
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        Assert.Equal(AbyssNavState.YieldingToSl, coordinator.State);
+        frame.IsAbyssSlBusy = false;
+        var move = coordinator.Tick(frame);
+        Assert.Equal(AbyssNavCommandKind.ClickMapNode, move.Kind);
+        Assert.Equal("92:2", move.TargetNodeKey);
+        Assert.Equal(mode, coordinator.LastPlan!.Mode);
+        Assert.Equal(AbyssNavState.Running, coordinator.State);
+        coordinator.SetEnabled(false);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+    }
+
+    [Theory]
+    [InlineData(AbyssMode.Nether1, 90, true, 1)]
+    [InlineData(AbyssMode.Nether1, 100, true, 3)]
+    [InlineData(AbyssMode.Nether1, 100, false, 1)]
+    [InlineData(AbyssMode.Nether2, 1, true, 3)]
+    [InlineData(AbyssMode.Nether2, 10, false, 1)]
+    [InlineData(AbyssMode.Nether2, 100, true, 3)]
+    public void Tick_OnlyNether1UsesTripleStartFloor(AbyssMode mode, int floor, bool smart, int count)
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.ApplySettings(new AbyssNavSettingsPatch
+        {
+            Enabled = true, TripleTicketStartFloor = 100, EnableSmartTripleTicket = smart
+        });
+        var map = MakeSimpleMap(floor: floor, availablePlayCount: count, mode: mode);
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1, MapSnapshot = map, ActivePopup = AbyssNavPopupKind.ContinueConfirmPopup
+        };
+        var cont = coordinator.Tick(frame);
+        Assert.Equal(AbyssNavCommandKind.ConfirmContinue, cont.Kind);
+        Assert.Equal(count, cont.TargetTicketCount);
+        frame.ActivePopup = AbyssNavPopupKind.BoostConfirmPopup;
+        var boost = coordinator.Tick(frame);
+        Assert.Equal(AbyssNavCommandKind.ConfirmBoost, boost.Kind);
+        Assert.Equal(count, boost.TargetTicketCount);
+    }
+
+    [Theory]
+    [InlineData(true, 2, null, AbyssNavState.PausedOutOfTickets)]
+    [InlineData(false, 3, null, AbyssNavState.PausedWaitingBoost)]
+    [InlineData(null, 3, null, AbyssNavState.PausedError)]
+    [InlineData(true, 3, 10, AbyssNavState.PausedTargetFloorReached)]
+    public void Tick_Nether2_PreservesTicketGuardsAndDoesNotBlockNether1(
+        bool? canBoost, int plays, int? target, AbyssNavState pause)
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.ApplySettings(new AbyssNavSettingsPatch
+        {
+            Enabled = true, HasTargetFloorLimit = true, TargetFloorLimit = target
+        });
+        var map = MakeSimpleMap(floor: 10, canBoost: canBoost, availablePlayCount: plays, mode: AbyssMode.Nether2);
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1, MapSnapshot = map, ActivePopup = AbyssNavPopupKind.ContinueConfirmPopup
+        };
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        Assert.Equal(pause, coordinator.State);
+        Assert.Null(coordinator.PendingTargetTicketCount);
+        frame.MapSnapshot = MakeSimpleMap(floor: 1);
+        Assert.Equal(1, coordinator.Tick(frame).TargetTicketCount);
+    }
+
+    [Fact]
+    public void Tick_BoostPopup_DoesNotReuseTicketCountAcrossModesOrSwitchChanges()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1, MapSnapshot = MakeSimpleMap(floor: 10),
+            ActivePopup = AbyssNavPopupKind.ContinueConfirmPopup
+        };
+        Assert.Equal(1, coordinator.Tick(frame).TargetTicketCount);
+        frame.MapSnapshot = MakeSimpleMap(floor: 10, mode: AbyssMode.Nether2);
+        frame.ActivePopup = AbyssNavPopupKind.BoostConfirmPopup;
+        Assert.Equal(3, coordinator.Tick(frame).TargetTicketCount);
+        frame.ActivePopup = AbyssNavPopupKind.ContinueConfirmPopup;
+        Assert.Equal(3, coordinator.Tick(frame).TargetTicketCount);
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { EnableSmartTripleTicket = false });
+        frame.ActivePopup = AbyssNavPopupKind.BoostConfirmPopup;
+        Assert.Equal(1, coordinator.Tick(frame).TargetTicketCount);
+    }
+
+    [Theory]
+    [InlineData(AbyssMode.Nether1, false, null, 1)]
+    [InlineData(AbyssMode.Nether1, true, null, null)]
+    [InlineData(AbyssMode.Nether2, true, null, 3)]
+    [InlineData(AbyssMode.Nether2, false, null, 1)]
+    [InlineData(AbyssMode.Nether2, true, 30, null)]
+    [InlineData(AbyssMode.Nether2, false, 30, null)]
+    public void Tick_InitialBoostBeforeMap_RequiresFloorOnlyForApplicableLimits(
+        AbyssMode mode, bool smart, int? limit, int? tickets)
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.ApplySettings(new AbyssNavSettingsPatch
+        {
+            Enabled = true, EnableSmartTripleTicket = smart, HasTargetFloorLimit = true, TargetFloorLimit = limit
+        });
+        var command = coordinator.Tick(new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1, ActivePopup = AbyssNavPopupKind.BoostConfirmPopup,
+            MapSnapshot = new AbyssMapSnapshot
+            {
+                Mode = mode, Available = false,
+                Telemetry = new AbyssTelemetrySnapshot { AvailablePlayCount = 3, CanNetherBoost = true }
+            }
+        });
+        Assert.Equal(tickets.HasValue ? AbyssNavCommandKind.ConfirmBoost : AbyssNavCommandKind.None, command.Kind);
+        Assert.Equal(tickets, command.TargetTicketCount);
+        Assert.Equal(tickets.HasValue ? AbyssNavState.Running : AbyssNavState.PausedError, coordinator.State);
+    }
+
+    [Fact]
+    public void Tick_Nether2_ChangingNether1StartFloorDoesNotReleaseTicketPause()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1, ActivePopup = AbyssNavPopupKind.ContinueConfirmPopup,
+            MapSnapshot = MakeSimpleMap(floor: 5, availablePlayCount: 2, mode: AbyssMode.Nether2)
+        };
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        Assert.Equal(AbyssNavState.PausedOutOfTickets, coordinator.State);
+        frame.MapSnapshot.Telemetry!.AvailablePlayCount = 3;
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { TripleTicketStartFloor = 100 });
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        Assert.Equal(AbyssNavState.PausedOutOfTickets, coordinator.State);
+        coordinator.ApplySettings(new AbyssNavSettingsPatch { EnableSmartTripleTicket = false });
+        Assert.Equal(1, coordinator.Tick(frame).TargetTicketCount);
+    }
+
+    [Fact]
+    public void Tick_Nether2_HandlesHighErosionPopupFallbacksWithoutReusingNether1Choices()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        var first = MakeSimpleMap(erosion: 90);
+        first.Nodes[1].NodeType = AbyssNodeType.Recovery;
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1, MapSnapshot = first, IsInNetherMapScene = true
+        };
+        Assert.Equal(AbyssNavCommandKind.ClickMapNode, coordinator.Tick(frame).Kind);
+        Assert.Equal("cleanse", Assert.Single(coordinator.LastPlan!.NodeChoices).ChosenKind);
+
+        var second = MakeSimpleMap(hp: 45, erosion: 120, mode: AbyssMode.Nether2);
+        second.CurrentNodeKey = first.Nodes[1].NodeKey;
+        frame.MapSnapshot = second;
+        frame.ActivePopup = AbyssNavPopupKind.RecoverPopup;
+        Assert.Equal("rest", coordinator.Tick(frame).ChoiceKind);
+        Assert.Null(coordinator.LastPlan);
+
+        frame.ActivePopup = AbyssNavPopupKind.EventPopup;
+        frame.ActivePopupEventOptions = new List<AbyssEventOptionSnapshot>
+        {
+            new() { PartId = 80001, TargetType1 = AbyssRoutePlanner.TargetTypeToRoulette },
+            new() { PartId = 80002, SlotIndex = 1 }
+        };
+        Assert.Equal(80002, coordinator.Tick(frame).OptionPartId);
+
+        frame.ActivePopup = AbyssNavPopupKind.TreasurePopup;
+        frame.ActivePopupEventOptions = new List<AbyssEventOptionSnapshot>
+        {
+            new() { PartId = 11, TargetType1 = AbyssRoutePlanner.TargetTypeDamage, Param1 = 800 },
+            new() { PartId = 12, SlotIndex = 1, TargetType1 = AbyssRoutePlanner.TargetTypeErosion, Param1 = 80 }
+        };
+        Assert.Equal(12, coordinator.Tick(frame).OptionPartId);
+    }
+
+    [Theory]
+    [InlineData(AbyssMode.Nether1, AbyssNavCommandKind.None)]
+    [InlineData(AbyssMode.Nether2, AbyssNavCommandKind.DismissErosionNotification)]
+    public void Tick_ErosionNotification_OnlyDismissesOnNether2Map(AbyssMode mode, AbyssNavCommandKind expected)
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1, ActivePopup = AbyssNavPopupKind.ErosionNotificationPopup,
+            MapSnapshot = MakeSimpleMap(mode: mode)
+        };
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.IsInNetherMapScene = true;
+        Assert.Equal(expected, coordinator.Tick(frame).Kind);
+    }
+
+    [Theory]
+    [InlineData(AbyssNavPopupKind.EventPopup)]
+    [InlineData(AbyssNavPopupKind.TreasurePopup)]
+    public void Tick_Nether2_ErosionCautionRequiresSuccessfulAutoChoiceAtSameNode(AbyssNavPopupKind choice)
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        var map = MakeSimpleMap(erosion: 98, mode: AbyssMode.Nether2);
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1, IsInNetherMapScene = true, MapSnapshot = map,
+            ActivePopup = AbyssNavPopupKind.ErosionCautionPopup,
+            ActivePopupEventOptions = new List<AbyssEventOptionSnapshot>
+            {
+                new() { PartId = 12, TargetType1 = AbyssRoutePlanner.TargetTypeErosion, Param1 = 10 }
+            }
+        };
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.ActivePopup = choice;
+        var failed = coordinator.Tick(frame);
+        Assert.Equal(12, failed.OptionPartId);
+        coordinator.NotifyCommandExecutionFailed(failed);
+        frame.ActivePopup = AbyssNavPopupKind.ErosionCautionPopup;
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+
+        frame.ActivePopup = choice;
+        Assert.Equal(12, coordinator.Tick(frame).OptionPartId);
+        frame.ActivePopup = AbyssNavPopupKind.ErosionCautionPopup;
+        map.CurrentNodeKey = map.Nodes[1].NodeKey;
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+
+        frame.ActivePopup = choice;
+        Assert.Equal(12, coordinator.Tick(frame).OptionPartId);
+        frame.ActivePopup = AbyssNavPopupKind.ErosionCautionPopup;
+        Assert.Equal(AbyssNavCommandKind.ConfirmErosionCaution, coordinator.Tick(frame).Kind);
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+
+        frame.ActivePopupEventOptions[0].TargetType1 = AbyssRoutePlanner.TargetTypeHeal;
+        frame.ActivePopup = choice;
+        Assert.Equal(12, coordinator.Tick(frame).OptionPartId);
+        frame.ActivePopup = AbyssNavPopupKind.ErosionCautionPopup;
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
     }
 
     [Fact]
@@ -119,7 +351,7 @@ public sealed class AbyssNavCoordinatorTests
             IsInNetherMapScene = true,
             ActivePopup = AbyssNavPopupKind.CodeSelectPopup,
             CodeCandidateCount = 3,
-            MapSnapshot = MakeSimpleNether1Map()
+            MapSnapshot = MakeSimpleMap()
         });
 
         Assert.Equal(AbyssNavCommandKind.None, cmd.Kind);
@@ -138,7 +370,7 @@ public sealed class AbyssNavCoordinatorTests
             UnscaledDeltaTime = 0.30f,
             IsInNetherMapScene = true,
             ActivePopup = AbyssNavPopupKind.SkipPopup,
-            MapSnapshot = MakeSimpleNether1Map()
+            MapSnapshot = MakeSimpleMap()
         });
         Assert.Equal(AbyssNavCommandKind.None, early.Kind);
 
@@ -148,7 +380,7 @@ public sealed class AbyssNavCoordinatorTests
             UnscaledDeltaTime = 0.20f,
             IsInNetherMapScene = true,
             ActivePopup = AbyssNavPopupKind.SkipPopup,
-            MapSnapshot = MakeSimpleNether1Map()
+            MapSnapshot = MakeSimpleMap()
         });
         Assert.Equal(AbyssNavCommandKind.CancelSkipPopup, ready.Kind);
     }
@@ -158,7 +390,7 @@ public sealed class AbyssNavCoordinatorTests
     {
         var coordinator = new AbyssNavCoordinator();
         coordinator.SetEnabled(true);
-        AbyssMapSnapshot map = MakeSimpleNether1Map(floor: 95, canBoost: true, availablePlayCount: 4);
+        AbyssMapSnapshot map = MakeSimpleMap(floor: 95, canBoost: true, availablePlayCount: 4);
 
         AbyssNavCommand cont = coordinator.Tick(new AbyssNavFrameInput
         {
@@ -201,7 +433,7 @@ public sealed class AbyssNavCoordinatorTests
         {
             UnscaledDeltaTime = 1.0f,
             IsInNetherMapScene = true,
-            MapSnapshot = MakeSimpleNether1Map(erosion: 98)
+            MapSnapshot = MakeSimpleMap(erosion: 98)
         });
 
         Assert.Equal(AbyssNavCommandKind.None, cmd.Kind);
@@ -213,7 +445,7 @@ public sealed class AbyssNavCoordinatorTests
     {
         var coordinator = new AbyssNavCoordinator();
         coordinator.SetEnabled(true);
-        AbyssMapSnapshot map = MakeSimpleNether1Map();
+        AbyssMapSnapshot map = MakeSimpleMap();
 
         AbyssNavCommand first = coordinator.Tick(new AbyssNavFrameInput
         {
@@ -268,7 +500,7 @@ public sealed class AbyssNavCoordinatorTests
 
         var coordinator = new AbyssNavCoordinator();
         coordinator.SetEnabled(true);
-        AbyssMapSnapshot map = MakeSimpleNether1Map(usedTicket: 3);
+        AbyssMapSnapshot map = MakeSimpleMap(usedTicket: 3);
         map.Nodes[0].NodeType = AbyssNodeType.Shop;
         map.Nodes[0].ShopItems.Add(new AbyssShopItemSnapshot
         {
@@ -336,7 +568,7 @@ public sealed class AbyssNavCoordinatorTests
             HasTargetFloorLimit = true
         });
 
-        AbyssMapSnapshot map = MakeSimpleNether1Map(floor: 95, hp: 70.0, erosion: 40, usedTicket: 3);
+        AbyssMapSnapshot map = MakeSimpleMap(floor: 95, hp: 70.0, erosion: 40, usedTicket: 3);
         coordinator.Tick(new AbyssNavFrameInput
         {
             UnscaledDeltaTime = 0.1f,
@@ -433,7 +665,7 @@ public sealed class AbyssNavCoordinatorTests
     {
         var coordinator = new AbyssNavCoordinator();
         coordinator.SetEnabled(true);
-        AbyssMapSnapshot map = MakeSimpleNether1Map(floor: 95, canBoost: false, availablePlayCount: 5);
+        AbyssMapSnapshot map = MakeSimpleMap(floor: 95, canBoost: false, availablePlayCount: 5);
 
         AbyssNavCommand first = coordinator.Tick(new AbyssNavFrameInput
         {
@@ -474,7 +706,7 @@ public sealed class AbyssNavCoordinatorTests
     {
         var coordinator = new AbyssNavCoordinator();
         coordinator.SetEnabled(true);
-        AbyssMapSnapshot map = MakeSimpleNether1Map(floor: 95, canBoost: true, availablePlayCount: 5);
+        AbyssMapSnapshot map = MakeSimpleMap(floor: 95, canBoost: true, availablePlayCount: 5);
 
         AbyssNavCommand cont = coordinator.Tick(new AbyssNavFrameInput
         {

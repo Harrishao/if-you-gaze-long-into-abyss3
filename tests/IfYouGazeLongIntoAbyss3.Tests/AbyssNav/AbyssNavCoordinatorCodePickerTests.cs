@@ -102,11 +102,9 @@ public sealed class AbyssNavCoordinatorCodePickerTests
         Assert.False(coordinator.BuildStatusSnapshot(map.Telemetry, mode).CodePickerEnabled);
 
         coordinator.SetEnabled(true);
-        if (mode == AbyssMode.Nether2)
-        {
-            coordinator.Tick(new AbyssNavFrameInput { MapSnapshot = map, IsInNetherMapScene = true });
-            Assert.Equal(AbyssNavState.PausedUnsupportedMode, coordinator.State);
-        }
+        var move = coordinator.Tick(new AbyssNavFrameInput { MapSnapshot = map, IsInNetherMapScene = true });
+        Assert.Equal(AbyssNavCommandKind.ClickMapNode, move.Kind);
+        Assert.Equal(AbyssNavState.Running, coordinator.State);
         Assert.True(coordinator.BuildStatusSnapshot(map.Telemetry, mode).CodePickerEnabled);
         Assert.Equal(AbyssNavCommandKind.SelectCodeOption, coordinator.Tick(input).Kind);
         Assert.Equal(1, picker.PickCodeCalls);
