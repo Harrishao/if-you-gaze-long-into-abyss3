@@ -356,12 +356,21 @@ test("navigation follows half-screen, stacked and bottom layouts without displac
   const chart = page.getByRole("region", { name: "地图透视" });
   const before = await chart.boundingBox();
   const trigger = button(page, "展开底部导航");
+  const arrow = trigger.locator(":scope > :first-child");
+  const original = await arrow.boundingBox();
+  // Simulate 8px below the work area plus 12px of clearance.
+  await rail.evaluate((el) => el.style.setProperty("--nav-inset", "20px"));
+  expect((await arrow.boundingBox())!.y).toBe(original!.y - 20);
   await page.mouse.move(315, 849);
   await expect(nav(page)).toBeVisible();
   await nav(page).hover();
+  const menu = (await nav(page).boundingBox())!;
+  expect(menu.y + menu.height).toBeLessThanOrEqual(830);
   expect(await chart.boundingBox()).toEqual(before);
   await page.mouse.move(100, 100);
   await expect(nav(page)).toBeHidden();
+  await rail.evaluate((el) => el.style.removeProperty("--nav-inset"));
+  expect(await arrow.boundingBox()).toEqual(original);
   await trigger.focus();
   await page.keyboard.press("Enter");
   await expect(tab(page, "Abyss Copilot")).toBeFocused();

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronUp, Compass, House, Swords, UserRound } from "lucide-react";
+import { watchNavigationInset } from "./windowLayout";
 
 // Vite bundles only these sprites. The original resource dump stays in IYGLIA 2.
 const icons = import.meta.glob<string>(
@@ -47,6 +48,10 @@ export function Navigation({ section, select }: { section: Section; select: (key
   const handle = useRef<HTMLButtonElement>(null);
   const timer = useRef<number>();
   const floating = mode === "bottom";
+  useEffect(() => {
+    if (!floating) return;
+    return watchNavigationInset((px) => root.current?.style.setProperty("--nav-inset", px + "px"));
+  }, [floating]);
   const cancel = () => window.clearTimeout(timer.current);
   const close = () => {
     cancel();

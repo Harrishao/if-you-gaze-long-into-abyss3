@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  navigationInset,
   computeCornerSnapPosition,
   computeWidthRatioResize,
   detectActiveWidthPreset,
@@ -7,6 +8,14 @@ import {
 } from "../src/windowLayout";
 
 describe("windowLayout", () => {
+  it("keeps the bottom navigation clear of the work area edge in logical pixels", () => {
+    expect(navigationInset(1035, 1050, 1)).toBe(0);
+    expect(navigationInset(1050, 1050, 1)).toBe(12);
+    expect(navigationInset(1058, 1050, 1)).toBe(20);
+    expect(navigationInset(-30, -45, 1.5)).toBe(22);
+    expect(navigationInset(2000, 1050, 1)).toBe(60);
+  });
+
   it("computes ratio-based widths across 1920@100%, 2560@125%, and clamps narrow 1366@100%", () => {
     const fhd = {
       screenWidth: 1920,
