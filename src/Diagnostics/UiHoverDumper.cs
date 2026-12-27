@@ -625,27 +625,42 @@ public static class UiHoverDumper
         var popupService = GameObject.Find("Engine/View/Canvas/Front/PopupService");
         if (popupService != null && popupService.activeInHierarchy)
         {
-            Transform serviceTransform = popupService.transform;
-            for (int r = 0; r < serviceTransform.childCount; r++)
+            var serviceComp = popupService.GetComponent<PopupService>();
+            if (serviceComp != null)
             {
-                Transform rootChild = serviceTransform.GetChild(r);
-                if (rootChild == null || rootChild.gameObject == null || !rootChild.gameObject.activeInHierarchy)
+                CollectActiveChildPages(serviceComp._exitPopupRoot, "ExitPopupRoot", pages);
+                CollectActiveChildPages(serviceComp._errorPopupRoot, "System UI/ErrorPopupRoot", pages);
+                CollectActiveChildPages(serviceComp._normalPopupRoot, "PopupService/NormalRoot", pages);
+            }
+            else
+            {
+                Transform serviceTransform = popupService.transform;
+                for (int r = 0; r < serviceTransform.childCount; r++)
                 {
-                    continue;
-                }
-
-                for (int p = 0; p < rootChild.childCount; p++)
-                {
-                    Transform popupChild = rootChild.GetChild(p);
-                    if (popupChild != null && popupChild.gameObject != null && popupChild.gameObject.activeInHierarchy)
-                    {
-                        pages.Add($"PopupService/{rootChild.name}/{popupChild.gameObject.name}");
-                    }
+                    Transform rootChild = serviceTransform.GetChild(r);
+                    CollectActiveChildPages(rootChild, rootChild != null ? $"PopupService/{rootChild.name}" : "PopupService", pages);
                 }
             }
         }
 
         return pages;
+    }
+
+    private static void CollectActiveChildPages(Transform? rootChild, string prefix, List<string> pages)
+    {
+        if (rootChild == null || rootChild.gameObject == null || !rootChild.gameObject.activeInHierarchy)
+        {
+            return;
+        }
+
+        for (int p = 0; p < rootChild.childCount; p++)
+        {
+            Transform popupChild = rootChild.GetChild(p);
+            if (popupChild != null && popupChild.gameObject != null && popupChild.gameObject.activeInHierarchy)
+            {
+                pages.Add($"{prefix}/{popupChild.gameObject.name}");
+            }
+        }
     }
 
     private static void CollectSubtree(

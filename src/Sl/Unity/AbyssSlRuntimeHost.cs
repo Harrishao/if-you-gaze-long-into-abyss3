@@ -23,6 +23,7 @@ public static class AbyssSlRuntimeHost
     private static bool _initialized;
     private static AbyssSlRulesStore? _rulesStore;
     private static bool _isCombatTimeFrozen;
+    private static float _recentReturnWindowRemaining;
 
     private static long _totalEvaluatedCount;
     private static long _totalKeepCount;
@@ -36,6 +37,14 @@ public static class AbyssSlRuntimeHost
     public static bool IsCombatTimeFrozen => _isCombatTimeFrozen;
     public static AbyssSlState State => Coordinator.State;
     public static string StatusMessage => Coordinator.StatusMessage;
+
+    public static bool IsActiveForGlobalGuard =>
+        _initialized &&
+        PluginConfig.EnableAbyssSl.Value &&
+        (Coordinator.State != AbyssSlState.Idle ||
+         Gate.IsActive ||
+         _recentReturnWindowRemaining > 0f ||
+         IsNetherRelatedScene(SafeActiveSceneName()));
 
     public static void Initialize()
     {
@@ -121,11 +130,16 @@ public static class AbyssSlRuntimeHost
         RestoreCombatTime();
     }
 
-    public static void TickMainThread(float unscaledDt)
+    public static void TickMainThread(float unscaledDt, bool isGlobalGuardHandling = false)
     {
         if (!_initialized)
         {
             return;
+        }
+
+        if (!isGlobalGuardHandling && _recentReturnWindowRemaining > 0f)
+        {
+            _recentReturnWindowRemaining = Math.Max(0f, _recentReturnWindowRemaining - Math.Max(0f, unscaledDt));
         }
 
         Coordinator.ReadySettleSeconds = Mathf.Clamp(PluginConfig.ReturnReadyBufferSeconds.Value, 0f, 10f);
@@ -151,7 +165,8 @@ public static class AbyssSlRuntimeHost
             ActiveSceneName: activeScene,
             IsBattleAreaReady: isBattleReady,
             IsSlEnabled: PluginConfig.EnableAbyssSl.Value,
-            IsTokenAuthorized: isAuthorized));
+            IsTokenAuthorized: isAuthorized,
+            IsGlobalGuardHandling: isGlobalGuardHandling));
 
         if (output.ShouldFreezeCombatTime)
         {
@@ -170,6 +185,7 @@ public static class AbyssSlRuntimeHost
             {
                 RestoreCombatTime();
                 Gate.CancelReturn();
+                _recentReturnWindowRemaining = 20f;
                 NetherUtility.TransitionNetherFloorSelectionScene(netherType, false, null);
                 Plugin.Log.LogInfo($"[AbyssSL] Returning to {targetMode.ToKey()} map via TransitionNetherFloorSelectionScene.");
             }
@@ -434,6 +450,14 @@ public static class AbyssSlRuntimeHost
             return string.Empty;
         }
     }
+
+    private static bool IsNetherRelatedScene(string sceneName) =>
+        string.Equals(sceneName, "Nether", StringComparison.Ordinal) ||
+        string.Equals(sceneName, "NetherTop", StringComparison.Ordinal) ||
+        string.Equals(sceneName, AbyssSlCoordinator.BattleSceneName, StringComparison.Ordinal) ||
+        string.Equals(sceneName, "Exploration", StringComparison.Ordinal) ||
+        string.Equals(sceneName, AbyssSlCoordinator.ResultSceneName, StringComparison.Ordinal) ||
+        string.Equals(sceneName, AbyssSlCoordinator.ResultSceneTypoName, StringComparison.Ordinal);
 
     private static void LogWarning(string message) => Plugin.Log.LogWarning(message);
 }

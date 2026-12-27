@@ -21,7 +21,7 @@ public class Behaviour : MonoBehaviour
     private static Behaviour? _instance;
 
     private readonly DailyRoutineCoordinator _coordinator = new();
-    private readonly PopupAutoDismissController _popupAutoDismiss = new();
+    private readonly GlobalPopupGuardController _globalPopupGuard = new();
     private readonly AutomationStatusTracker _activityTracker = new();
     private long _automationRunSeq;
 
@@ -147,9 +147,85 @@ public class Behaviour : MonoBehaviour
 
         LocalApiServer.PumpMainThread();
         LootRuntimeHost.PumpMainThread();
-        AbyssSlRuntimeHost.TickMainThread(unscaledDt);
-        GeneralSlRuntimeHost.TickMainThread(unscaledDt);
-        AbyssNavRuntimeHost.TickMainThread(unscaledDt);
+
+        var guardContext = new GlobalPopupGuardContext(
+            AutoDismissPopupsEnabled: PluginConfig.EnableAutoDismissPopups.Value,
+            DailyRoutineRunning: _coordinator.Status == AutomationRunStatus.Running,
+            AbyssNavActive: AbyssNavRuntimeHost.IsActiveForGlobalGuard,
+            AbyssSlActive: AbyssSlRuntimeHost.IsActiveForGlobalGuard,
+            GeneralSlActive: GeneralSlRuntimeHost.IsActiveForGlobalGuard);
+
+        bool isGlobalGuardHandling = false;
+        if (guardContext.AnyAutomationActive || guardContext.AutoDismissPopupsEnabled)
+        {
+            GlobalPopupSnapshot guardSnap = GameStateObserver.ObserveGlobalPopupSnapshot();
+            if (guardSnap.Kind == GlobalPopupKind.ErrorPopup)
+            {
+                AbyssSlRuntimeHost.RestoreCombatTime();
+                GeneralSlRuntimeHost.RestoreCombatTime();
+            }
+
+            GlobalPopupDecision decision = _globalPopupGuard.Tick(
+                guardSnap,
+                guardContext,
+                unscaledDt,
+                Mathf.Max(0.55f, PluginConfig.ActionCooldownSeconds.Value));
+
+            isGlobalGuardHandling = decision.InterceptFrame;
+
+            if (decision.TriggerHardPause)
+            {
+                string pauseReason = decision.PauseReason ?? decision.Description;
+                AbyssSlRuntimeHost.RestoreCombatTime();
+                GeneralSlRuntimeHost.RestoreCombatTime();
+
+                if (_coordinator.Status == AutomationRunStatus.Running)
+                {
+                    _coordinator.HaltExternal(pauseReason);
+                    OnRoutineFinished(_coordinator.Status);
+                    _activityTracker.Observe(_coordinator);
+                }
+
+                if (AbyssNavRuntimeHost.IsActiveForGlobalGuard)
+                {
+                    AbyssNavRuntimeHost.LatchErrorPause(pauseReason);
+                }
+
+                if (AbyssSlRuntimeHost.State != AbyssSlState.Idle)
+                {
+                    AbyssSlRuntimeHost.Abort(pauseReason);
+                }
+
+                if (GeneralSlRuntimeHost.State != GeneralSlState.Idle)
+                {
+                    GeneralSlRuntimeHost.Abort(pauseReason);
+                }
+
+                Plugin.Log.LogWarning($"[GlobalPopupGuard] Hard pause triggered: {pauseReason}");
+                _activityTracker.RecordPopupDismissed($"异常拦截: {pauseReason}");
+                ShowToast(pauseReason, false);
+            }
+            else if (decision.Action != GlobalPopupActionKind.None)
+            {
+                bool guardOk = GameActionExecutor.ExecuteGlobalGuardAction(decision.Action);
+                if (!guardOk)
+                {
+                    Plugin.Log.LogWarning($"[GlobalPopupGuard] Action {decision.Action} returned false ({decision.Description}).");
+                }
+                else
+                {
+                    _activityTracker.RecordPopupDismissed(decision.Description);
+                }
+            }
+        }
+        else
+        {
+            _globalPopupGuard.Reset();
+        }
+
+        AbyssSlRuntimeHost.TickMainThread(unscaledDt, isGlobalGuardHandling);
+        GeneralSlRuntimeHost.TickMainThread(unscaledDt, isGlobalGuardHandling);
+        AbyssNavRuntimeHost.TickMainThread(unscaledDt, isGlobalGuardHandling);
 
         if (_toastTimer > 0f)
         {
@@ -186,49 +262,9 @@ public class Behaviour : MonoBehaviour
             }
         }
 
-        bool autoDismissEnabled = PluginConfig.EnableAutoDismissPopups.Value;
-        bool routineRunning = _coordinator.Status == AutomationRunStatus.Running;
-        if (!autoDismissEnabled && !routineRunning)
+        if (_coordinator.Status == AutomationRunStatus.Running && !isGlobalGuardHandling)
         {
-            _popupAutoDismiss.Reset();
-            return;
-        }
-
-        GameScreenState screenState = GameStateObserver.Observe();
-
-        if (autoDismissEnabled)
-        {
-            bool isStartupPopup = PopupAutoDismissController.IsManagedStartupPopup(screenState);
-            AutomationAction dismissAction = _popupAutoDismiss.Tick(
-                screenState,
-                unscaledDt,
-                Mathf.Max(0.55f, PluginConfig.ActionCooldownSeconds.Value));
-
-            if (dismissAction.Kind != AutomationActionKind.None)
-            {
-                bool dismissOk = GameActionExecutor.Execute(dismissAction);
-                if (!dismissOk)
-                {
-                    Plugin.Log.LogWarning($"[AutoDismiss] Action {dismissAction.Kind} returned false ({dismissAction.Description}).");
-                }
-                else
-                {
-                    _activityTracker.RecordPopupDismissed(dismissAction.Description);
-                }
-            }
-
-            if (isStartupPopup && !_popupAutoDismiss.IsBackingOff)
-            {
-                return;
-            }
-        }
-        else
-        {
-            _popupAutoDismiss.Reset();
-        }
-
-        if (_coordinator.Status == AutomationRunStatus.Running)
-        {
+            GameScreenState screenState = GameStateObserver.Observe();
             AutomationRunStatus prevStatus = _coordinator.Status;
             AutomationAction action = _coordinator.Tick(screenState, unscaledDt);
 
@@ -459,8 +495,12 @@ public class Behaviour : MonoBehaviour
             ? DailyRoutineCoordinator.FormatTaskName(_coordinator.CurrentTask.Value)
             : "-";
 
-        string autoDismissLine = PluginConfig.EnableAutoDismissPopups.Value
-            ? $"弹窗助手: {_popupAutoDismiss.StatusMessage} (已关 {_popupAutoDismiss.DismissedCount})"
+        string autoDismissLine = PluginConfig.EnableAutoDismissPopups.Value ||
+                                 _coordinator.Status == AutomationRunStatus.Running ||
+                                 AbyssNavRuntimeHost.IsActiveForGlobalGuard ||
+                                 AbyssSlRuntimeHost.IsActiveForGlobalGuard ||
+                                 GeneralSlRuntimeHost.IsActiveForGlobalGuard
+            ? $"弹窗助手: {_globalPopupGuard.StatusMessage} (处理 {_globalPopupGuard.TotalHandledCount})"
             : "弹窗助手: 已关闭";
 
         string statusBlock =
@@ -1025,8 +1065,8 @@ public class Behaviour : MonoBehaviour
             StatusMessage = inst._coordinator.StatusMessage,
             RunSeq = inst._automationRunSeq,
             AutoDismissPopupsEnabled = PluginConfig.EnableAutoDismissPopups.Value,
-            AutoDismissStatusMessage = inst._popupAutoDismiss.StatusMessage,
-            AutoDismissCount = inst._popupAutoDismiss.DismissedCount,
+            AutoDismissStatusMessage = inst._globalPopupGuard.StatusMessage,
+            AutoDismissCount = inst._globalPopupGuard.TotalHandledCount,
             Tasks = BuildTasksConfigSnapshot(),
             CompletedTasks = completed,
             SummaryNotes = notes,

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Absf;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
+using IfYouGazeLongIntoAbyss3.Automation.Unity;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
@@ -25,14 +26,25 @@ using Project.Nether.NetherContentAcquiredPopup;
 using Project.Nether.NetherContinueConfirmPopup;
 using Project.Nether.NetherEventPopup;
 using Project.Nether.NetherFloorEventHintBox;
+using Project.Nether.NetherGameOverPopup;
+using Project.Nether.NetherInsuranceApplicationConfirmPopup;
+using Project.Nether.NetherInsuranceApplicationPopup;
 using Project.Nether.NetherRecoverPopup;
+using Project.Nether.NetherReturnItemSelectionPopup;
 using Project.Nether.NetherShopConfirmPopup;
 using Project.Nether.NetherShopPopup;
 using Project.Nether.NetherTreasurePopup;
 using Project.NetherSkipPopup;
 using Project.NetherTop.AbyssCode;
+using Project.Home;
+using Project.Home.Mission;
+using Project.Ingame;
 using Project.Outgame;
+using Project.Outgame.Event.BonusQuest;
+using Project.RecommendInfoPopup;
+using Project.Shop.Recommend;
 using Project.User;
+using Project.WafCaptcha;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -49,6 +61,7 @@ public sealed class AbyssActivePopupSnapshot
     public AbyssCodeReplaceListPopupSnapshot? CodeReplaceListSnapshot { get; init; }
     public AbyssCodeReplaceConfirmPopupSnapshot? CodeReplaceConfirmSnapshot { get; init; }
     public string? InventorySignature { get; init; }
+    public string? BlockingReason { get; init; }
 }
 
 public static class AbyssStateAndMapReader
@@ -709,13 +722,23 @@ public static class AbyssStateAndMapReader
 
         string? inventorySignature = ReadInventorySignature(activeNetherType, store);
         PopupBase? frontMost = TryGetFrontMostPopup();
-        AbyssNavPopupKind kind = ResolveTopPopupKind(frontMost);
+        AbyssNavPopupKind kind = ResolveTopPopupKind(frontMost, out string? blockingReason);
         if (kind == AbyssNavPopupKind.None)
         {
             return new AbyssActivePopupSnapshot
             {
                 Kind = AbyssNavPopupKind.None,
                 InventorySignature = inventorySignature
+            };
+        }
+
+        if (kind is AbyssNavPopupKind.ManualDecisionBlockingPopup or AbyssNavPopupKind.GlobalGuardManagedPopup)
+        {
+            return new AbyssActivePopupSnapshot
+            {
+                Kind = kind,
+                InventorySignature = inventorySignature,
+                BlockingReason = blockingReason
             };
         }
 
@@ -850,8 +873,9 @@ public static class AbyssStateAndMapReader
         }
     }
 
-    private static AbyssNavPopupKind ResolveTopPopupKind(PopupBase? frontMost)
+    private static AbyssNavPopupKind ResolveTopPopupKind(PopupBase? frontMost, out string? blockingReason)
     {
+        blockingReason = null;
         if (frontMost != null)
         {
             // Strict topmost modal priority & anti-passthrough (§6.2).
@@ -892,6 +916,46 @@ public static class AbyssStateAndMapReader
             if (frontMost.TryCast<HintBoxPopup>() != null) return AbyssNavPopupKind.HintBoxPopup;
             if (frontMost.TryCast<NetherContentAcquiredPopup>() != null) return AbyssNavPopupKind.ContentAcquiredPopup;
 
+            if (frontMost.TryCast<NetherGameOverPopup>() != null)
+            {
+                blockingReason = "深渊阵亡结算弹窗，暂停等待人工处理";
+                return AbyssNavPopupKind.ManualDecisionBlockingPopup;
+            }
+
+            if (frontMost.TryCast<NetherReturnItemSelectionPopup>() != null)
+            {
+                blockingReason = "深渊带回道具选择弹窗，暂停等待人工处理";
+                return AbyssNavPopupKind.ManualDecisionBlockingPopup;
+            }
+
+            if (frontMost.TryCast<NetherInsuranceApplicationConfirmPopup>() != null ||
+                frontMost.TryCast<NetherInsuranceApplicationPopup>() != null)
+            {
+                blockingReason = "深渊保险确认弹窗，暂停等待人工处理";
+                return AbyssNavPopupKind.ManualDecisionBlockingPopup;
+            }
+
+            if (frontMost.TryCast<RetreatPopup>() != null)
+            {
+                blockingReason = "深渊撤退确认弹窗，暂停等待人工处理";
+                return AbyssNavPopupKind.ManualDecisionBlockingPopup;
+            }
+
+            if (frontMost.TryCast<ErrorPopup>() != null ||
+                frontMost.TryCast<NormalRecommendPopup>() != null ||
+                frontMost.TryCast<SkinRecommendPopup>() != null ||
+                frontMost.TryCast<RecommendInfoPopup>() != null ||
+                frontMost.TryCast<VipRankUpPopup>() != null ||
+                frontMost.TryCast<PlayerLvUpPopup>() != null ||
+                frontMost.TryCast<EventBonusQuestPopup>() != null ||
+                frontMost.TryCast<WafCaptchaPopup>() != null ||
+                frontMost.TryCast<ExitPopup>() != null ||
+                frontMost.TryCast<BattleSessionConfirmPopup>() != null)
+            {
+                blockingReason = "全局异常防护接管弹窗处理中";
+                return AbyssNavPopupKind.GlobalGuardManagedPopup;
+            }
+
             // Any other unrecognized active front-most popup blocks automation (never fall through).
             return AbyssNavPopupKind.UnknownBlockingPopup;
         }
@@ -928,28 +992,13 @@ public static class AbyssStateAndMapReader
     {
         try
         {
-            GameObject? go = GameObject.Find(PopupServicePath);
-            if (go == null || !go.activeInHierarchy)
-            {
-                return null;
-            }
-
-            PopupService? service = go.GetComponent<PopupService>();
-            if (service != null && service.HasOpenPopup())
-            {
-                PopupBase? front = service.GetFrontMostPopup();
-                if (AbyssNavHooks.IsPopupActive(front))
-                {
-                    return front;
-                }
-            }
+            PopupBase? front = GameStateObserver.ResolveTopMostPopup();
+            return AbyssNavHooks.IsPopupActive(front) ? front : null;
         }
         catch
         {
-            // Ignore transient lookup issues.
+            return null;
         }
-
-        return null;
     }
 
     private static void PopulateNodeDetails(

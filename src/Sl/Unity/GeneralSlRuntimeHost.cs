@@ -52,6 +52,11 @@ public static class GeneralSlRuntimeHost
     public static GeneralSlState State => Coordinator.State;
     public static string StatusMessage => Coordinator.StatusMessage;
 
+    public static bool IsActiveForGlobalGuard =>
+        _initialized &&
+        PluginConfig.EnableGeneralSl.Value &&
+        (Coordinator.State != GeneralSlState.Idle || Gate.IsActive);
+
     public static void Initialize()
     {
         if (_initialized)
@@ -106,7 +111,7 @@ public static class GeneralSlRuntimeHost
         RestoreCombatTime();
     }
 
-    public static void TickMainThread(float unscaledDt)
+    public static void TickMainThread(float unscaledDt, bool isGlobalGuardHandling = false)
     {
         if (!_initialized)
         {
@@ -169,7 +174,8 @@ public static class GeneralSlRuntimeHost
             RetryBlockedReason: retryBlockedReason,
             IsInOutgameHub: isInOutgameHub,
             IsSlEnabled: PluginConfig.EnableGeneralSl.Value,
-            IsTokenAuthorized: isAuthorized));
+            IsTokenAuthorized: isAuthorized,
+            IsGlobalGuardHandling: isGlobalGuardHandling));
 
         if (output.ShouldFreezeCombatTime)
         {

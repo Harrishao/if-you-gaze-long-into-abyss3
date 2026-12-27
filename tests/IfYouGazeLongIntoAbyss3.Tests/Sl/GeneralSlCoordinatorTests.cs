@@ -22,7 +22,8 @@ public class GeneralSlCoordinatorTests
         string retryBlockedReason = "",
         bool isInOutgameHub = false,
         bool isSlEnabled = true,
-        bool isTokenAuthorized = true) =>
+        bool isTokenAuthorized = true,
+        bool isGlobalGuardHandling = false) =>
         new(
             UnscaledDeltaTime: dt,
             ActiveSceneName: scene,
@@ -34,7 +35,8 @@ public class GeneralSlCoordinatorTests
             RetryBlockedReason: retryBlockedReason,
             IsInOutgameHub: isInOutgameHub,
             IsSlEnabled: isSlEnabled,
-            IsTokenAuthorized: isTokenAuthorized);
+            IsTokenAuthorized: isTokenAuthorized,
+            IsGlobalGuardHandling: isGlobalGuardHandling);
 
     [Fact]
     public void ExplorationFullFlow_FreezesWhileLoading_Defeats_ThenClicksRetryOnce()
@@ -233,5 +235,43 @@ public class GeneralSlCoordinatorTests
         Assert.Equal(GeneralSlStepCommand.None, coordinator.Tick(Frame(0.6f, "ExplorationResult", isResultScene: true, isRetryButtonReady: true, isTokenAuthorized: false)).Command);
         // Another 0.5s -> now elapsed
         Assert.Equal(GeneralSlStepCommand.ExecuteClickRetry, coordinator.Tick(Frame(0.5f, "ExplorationResult", isResultScene: true, isRetryButtonReady: true, isTokenAuthorized: false)).Command);
+    }
+
+    [Fact]
+    public void GlobalGuardHandling_PausesAllTimersAndPreservesState()
+    {
+        var coordinator = new GeneralSlCoordinator
+        {
+            ReadySettleSeconds = 0.2f,
+            BattleTimeoutSeconds = 5f,
+            RetrySettleSeconds = 0.2f,
+            RetryTimeoutSeconds = 5f
+        };
+
+        coordinator.ArmReroll(ExpToken(), "r");
+
+        // WaitingForBattleScene guarded past timeout.
+        var g1 = coordinator.Tick(Frame(10f, "IdleExploration", isInOutgameHub: true, isGlobalGuardHandling: true));
+        Assert.Equal(GeneralSlStepCommand.None, g1.Command);
+        Assert.False(g1.ShouldFreezeCombatTime);
+        Assert.Equal(GeneralSlState.WaitingForBattleScene, coordinator.State);
+
+        // WaitingForBattleReady guarded past timeout.
+        coordinator.Tick(Frame(0.1f, "ExplorationBattle", isInBattleScene: true, isBattleReady: false));
+        Assert.Equal(GeneralSlState.WaitingForBattleReady, coordinator.State);
+        var g2 = coordinator.Tick(Frame(10f, "ExplorationBattle", isInBattleScene: true, isBattleReady: false, isGlobalGuardHandling: true));
+        Assert.Equal(GeneralSlStepCommand.None, g2.Command);
+        Assert.False(g2.ShouldFreezeCombatTime);
+        Assert.Equal(GeneralSlState.WaitingForBattleReady, coordinator.State);
+
+        // Advance to WaitingForRetry, guard past RetryTimeoutSeconds.
+        coordinator.Tick(Frame(0.3f, "ExplorationBattle", isInBattleScene: true, isBattleReady: true));
+        Assert.Equal(GeneralSlState.WaitingForRetry, coordinator.State);
+        var g3 = coordinator.Tick(Frame(10f, "ExplorationResult", isResultScene: true, isRetryButtonReady: false, isTokenAuthorized: false, isGlobalGuardHandling: true));
+        Assert.Equal(GeneralSlStepCommand.None, g3.Command);
+        Assert.Equal(GeneralSlState.WaitingForRetry, coordinator.State);
+
+        // Resume and click retry.
+        Assert.Equal(GeneralSlStepCommand.ExecuteClickRetry, coordinator.Tick(Frame(0.3f, "ExplorationResult", isResultScene: true, isRetryButtonReady: true, isTokenAuthorized: false)).Command);
     }
 }

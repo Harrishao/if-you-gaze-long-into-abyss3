@@ -748,4 +748,89 @@ public sealed class AbyssNavCoordinatorTests
         coordinator.NotifyCommandExecutionFailed(retryBoost);
         Assert.Null(coordinator.PendingTargetTicketCount);
     }
+
+    [Fact]
+    public void GlobalGuardHandling_PreservesNether2PendingErosionNodeKeyAndRouteState()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        AbyssMapSnapshot map = MakeSimpleMap(floor: 10, erosion: 98, mode: AbyssMode.Nether2);
+
+        AbyssNavCommand pickEvent = coordinator.Tick(new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 0.6f,
+            IsInNetherMapScene = true,
+            ActivePopup = AbyssNavPopupKind.EventPopup,
+            ActivePopupEventOptions = new List<AbyssEventOptionSnapshot>
+            {
+                new() { PartId = 12, TargetType1 = AbyssRoutePlanner.TargetTypeErosion, Param1 = 10 }
+            },
+            MapSnapshot = map
+        });
+        Assert.Equal(AbyssNavCommandKind.SelectEventOption, pickEvent.Kind);
+
+        // Transient ErrorPopup / recommend pack handled by GlobalPopupGuard BEFORE caution arrives.
+        AbyssNavCommand guarded = coordinator.Tick(new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 0.6f,
+            IsInNetherMapScene = true,
+            ActivePopup = AbyssNavPopupKind.GlobalGuardManagedPopup,
+            IsGlobalGuardHandling = true,
+            ActivePopupBlockingReason = "异常恢复: 自动重试通信 (1/5)",
+            MapSnapshot = map
+        });
+        Assert.Equal(AbyssNavCommandKind.None, guarded.Kind);
+        Assert.Equal("异常恢复: 自动重试通信 (1/5)", coordinator.StatusMessage);
+
+        // Now NetherErosionCautionPopup arrives on the same Nether2 node -> MUST still be authorized!
+        AbyssNavCommand caution = coordinator.Tick(new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 0.6f,
+            IsInNetherMapScene = true,
+            ActivePopup = AbyssNavPopupKind.ErosionCautionPopup,
+            MapSnapshot = map
+        });
+        Assert.Equal(AbyssNavCommandKind.ConfirmErosionCaution, caution.Kind);
+    }
+
+    [Fact]
+    public void ManualDecisionBlockingPopup_UsesSpecificReason_AndLatchErrorPauseBlocksUntilReenabled()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        AbyssMapSnapshot map = MakeSimpleMap(floor: 91);
+
+        AbyssNavCommand manual = coordinator.Tick(new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 0.5f,
+            IsInNetherMapScene = true,
+            ActivePopup = AbyssNavPopupKind.ManualDecisionBlockingPopup,
+            ActivePopupBlockingReason = "深渊阵亡结算弹窗，暂停等待人工处理",
+            MapSnapshot = map
+        });
+        Assert.Equal(AbyssNavCommandKind.None, manual.Kind);
+        Assert.Equal("深渊阵亡结算弹窗，暂停等待人工处理", coordinator.StatusMessage);
+
+        coordinator.LatchErrorPause("检测到维护弹窗，已安全暂停");
+        Assert.Equal(AbyssNavState.PausedError, coordinator.State);
+
+        AbyssNavCommand blocked = coordinator.Tick(new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1.0f,
+            IsInNetherMapScene = true,
+            MapSnapshot = map
+        });
+        Assert.Equal(AbyssNavCommandKind.None, blocked.Kind);
+        Assert.Equal(AbyssNavState.PausedError, coordinator.State);
+        Assert.Equal("检测到维护弹窗，已安全暂停", coordinator.StatusMessage);
+
+        coordinator.SetEnabled(true);
+        AbyssNavCommand resumed = coordinator.Tick(new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1.0f,
+            IsInNetherMapScene = true,
+            MapSnapshot = map
+        });
+        Assert.Equal(AbyssNavCommandKind.ClickMapNode, resumed.Kind);
+    }
 }

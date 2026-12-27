@@ -73,7 +73,7 @@
 - **关键叠层现象**（已在 `ui-dumps_0002.log` 与 `ui-dumps_0003.log` 实测确认）：
   当子弹窗（如扫荡确认窗、扫荡结算奖励窗）叠加弹出时，**底层的父弹窗（如关卡详情窗、扫荡次数确认窗）的 `GameObject.activeInHierarchy` 仍然为 `true`**，仅通过层级顺序与 `TouchArea` 遮罩阻断底层射线。
 - **判定铁律**：
-  识别当前激活弹窗时，**严禁**发现某个 Popup `activeInHierarchy == true` 就直接当作当前焦点；应优先通过 `PopupService.GetFrontMostPopup()`（配合校验 `activeInHierarchy`）或逆序选取 `PopupService` 各 Root 下 **Hierarchy 顺序最后（最顶层）且激活的 `Project.PopupBase` 实例**。
+  识别当前激活弹窗时，**严禁**发现某个 Popup `activeInHierarchy == true` 就直接当作当前焦点；应优先按真实层叠顺序检查 `PopupService._exitPopup` -> `PopupService._errorPopup` -> `PopupService.GetFrontMostPopup()`（配合校验 `activeInHierarchy`），或逆序选取 `_exitPopupRoot` / `_errorPopupRoot` / `_normalPopupRoot` 下 **Hierarchy 顺序最后（最顶层）且激活的 `Project.PopupBase` 实例**。
 
 ### 4.2 已确认通用与业务弹窗速查表
 
@@ -102,3 +102,8 @@
 | `Popup_FullScreen_FriendPt(Clone)` | `Project.Outgame.FriendPointGetPopup` | 点击 `Box/Parent/FullScreenCloseButton` | 首页协助迎击友情点通知 |
 | （升级提示） | `Project.Home.Mission.PlayerLvUpPopup` | `PopupBase` 通用关闭/确认按钮 | 任务或日常领取玩家经验升级时触发 |
 | （首登其他） | `LoginLimitedDaysBonusRewardsPopup` / `ExpiresSoonLimitedItemPopup` / `SubscriptionUpdatePopup` / `ConvertItemPopup` | `ExpiresSoonLimitedItemPopup` 仅点取消（禁点使用）；其余点关闭 | `Home.TopScene` 进场流可能弹出的首登提示 |
+| `Popup_Recommend(Clone)` / `Popup_RecommendSkin(Clone)` / `Popup_RecommendInfo(Clone)` | `Project.Shop.Recommend.NormalRecommendPopup` / `SkinRecommendPopup` / `Project.RecommendInfoPopup.RecommendInfoPopup` | **仅点关闭键**（如 `Anim/ButtonSet/Button_Close` / `PopupBaseButtonGroup._closeButton`）；**严禁回退 Confirm / `Button_Buy`** | 推荐礼包弹窗；控制器 `_isNotify == true` 表示系统自动推送 |
+| `Popup_SystemMessage(Clone)` | `Project.ErrorPopup`（由 `Project.ExceptionService` 创建，挂载在 `Engine/View/Canvas/System UI/ErrorPopupRoot`） | 仅可重试路径（`ShowApiClientTimeoutRetryOnlyPopupAsync` 或可重试 `FatalException` 且未命中致命黑名单）绕过 `IsInputBlocked` 点击 `"リトライ"`；维护/跨日/顶号/版本更新/重启（void `RequestErrorPopup`）**强制暂停** | 层级高于 `NormalRoot`；等待重试期间底层 `Absf.Loading` / `RaycastMask` / `Transition` 仍可能激活 |
+| （人机验证） | `Project.WafCaptcha.WafCaptchaPopup` | **严禁点击/绕过**，强制安全暂停等待人工完成 | WAF 反爬验证码弹窗 |
+| （中断战局/退出/VIP/奖励关卡） | `BattleSessionConfirmPopup` / `ExitPopup` / `VipRankUpPopup` / `EventBonusQuestPopup` | 前两者强制暂停；`VipRankUpPopup` 与 `EventBonusQuestPopup` 安全关闭（后者可先跳过演出） | 跨场景/任务期间常见常规与系统弹窗 |
+| （侵蚀度提醒/警告） | `ErosionPointNotificationPopup` / `NetherErosionCautionPopup` | 由 `AbyssNavCoordinator` 仅在 Nether2 场景下按规则处理（其他场景等待手动） | 参见 `040d6cd` Nether2 自动寻路逻辑 |

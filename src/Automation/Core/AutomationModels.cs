@@ -81,6 +81,16 @@ public enum TopPopupKind
     EquipmentDisassemblyResult,
     EquipmentMileageLevelUp,
     EquipmentDisassemblyConfirm,
+    RecommendPack,
+    RecommendInfo,
+    ErrorPopupRetryable,
+    ErrorPopupFatal,
+    VipRankUp,
+    EventBonusQuest,
+    SafeNoticeText,
+    WafCaptcha,
+    BattleSessionConfirm,
+    ExitConfirm,
     Unknown
 }
 
@@ -309,6 +319,8 @@ public enum AutomationActionKind
     ClickTopPopupSkipMax,
     ClickTopPopupPagerRight,
     ClickTopPopupLoginSkip,
+    ClickRecommendPopupClose,
+    ClickErrorPopupRetry,
     ClickDisasterResultNext,
     ClickFooterExploration,
     ClickIdleExplorationEncounterEntry,

@@ -16,13 +16,18 @@ using Project.Nether.NetherContentAcquiredPopup;
 using Project.Nether.NetherContinueConfirmPopup;
 using Project.Nether.NetherEventPopup;
 using Project.Nether.NetherFloorEventHintBox;
+using Project.Nether.NetherInsuranceApplicationConfirmPopup;
 using Project.Nether.NetherRecoverPopup;
 using Project.Nether.NetherShopConfirmPopup;
 using Project.Nether.NetherShopPopup;
 using Project.Nether.NetherTreasurePopup;
 using Project.NetherSkipPopup;
+using Project.Ingame;
 using Project.Outgame;
 using Project.Outgame.UIParts;
+using Project.RecommendInfoPopup;
+using Project.Shop.Recommend;
+using Project.WafCaptcha;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -856,6 +861,23 @@ public static class AbyssActionExecutor
         if (IsButtonClickable(cancelOrClose))
         {
             return TryInvokeAppButton(cancelOrClose, $"{label}.Close");
+        }
+
+        bool isUnsafeConfirmFallback =
+            popup.TryCast<NormalRecommendPopup>() != null ||
+            popup.TryCast<SkinRecommendPopup>() != null ||
+            popup.TryCast<RecommendInfoPopup>() != null ||
+            popup.TryCast<ErrorPopup>() != null ||
+            popup.TryCast<WafCaptchaPopup>() != null ||
+            popup.TryCast<ExitPopup>() != null ||
+            popup.TryCast<NetherErosionCautionPopup>() != null ||
+            popup.TryCast<NetherInsuranceApplicationConfirmPopup>() != null ||
+            popup.TryCast<RetreatPopup>() != null ||
+            popup.TryCast<UsePurchasePointPopup>() != null;
+        if (isUnsafeConfirmFallback)
+        {
+            Plugin.Log.LogWarning($"[AbyssNav] Refused Confirm fallback for protected popup {label}.");
+            return false;
         }
 
         AppButton? confirm = ResolveConfirmButton(popup);

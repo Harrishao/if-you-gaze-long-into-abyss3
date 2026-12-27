@@ -20,7 +20,8 @@ public readonly record struct AbyssSlFrameInput(
     string ActiveSceneName,
     bool IsBattleAreaReady,
     bool IsSlEnabled,
-    bool IsTokenAuthorized);
+    bool IsTokenAuthorized,
+    bool IsGlobalGuardHandling = false);
 
 public readonly record struct AbyssSlFrameOutput(
     AbyssSlStepCommand Command,
@@ -85,6 +86,11 @@ public sealed class AbyssSlCoordinator
         {
             Abort("战斗令牌已失效，取消返回地图");
             return new AbyssSlFrameOutput(AbyssSlStepCommand.None, null, false, StatusMessage);
+        }
+
+        if (input.IsGlobalGuardHandling)
+        {
+            return new AbyssSlFrameOutput(AbyssSlStepCommand.None, null, false, "等待全局异常处理完成");
         }
 
         float dt = input.UnscaledDeltaTime > 0f ? input.UnscaledDeltaTime : 0f;

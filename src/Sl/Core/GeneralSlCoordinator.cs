@@ -28,7 +28,8 @@ public readonly record struct GeneralSlFrameInput(
     string RetryBlockedReason,
     bool IsInOutgameHub,
     bool IsSlEnabled,
-    bool IsTokenAuthorized);
+    bool IsTokenAuthorized,
+    bool IsGlobalGuardHandling = false);
 
 public readonly record struct GeneralSlFrameOutput(
     GeneralSlStepCommand Command,
@@ -91,6 +92,11 @@ public sealed class GeneralSlCoordinator
         {
             Abort("通用 SL 已关闭，取消重试流程");
             return new GeneralSlFrameOutput(GeneralSlStepCommand.None, null, false, StatusMessage);
+        }
+
+        if (input.IsGlobalGuardHandling)
+        {
+            return new GeneralSlFrameOutput(GeneralSlStepCommand.None, null, false, "等待全局异常处理完成");
         }
 
         float dt = input.UnscaledDeltaTime > 0f ? input.UnscaledDeltaTime : 0f;

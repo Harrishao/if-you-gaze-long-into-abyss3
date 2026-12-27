@@ -2,6 +2,7 @@ using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
+using IfYouGazeLongIntoAbyss3.Automation.Unity;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Unity;
@@ -28,6 +29,7 @@ public class Plugin : BasePlugin
         AbyssSlRuntimeHost.Initialize();
         GeneralSlRuntimeHost.Initialize();
         AbyssNavRuntimeHost.Initialize();
+        PopupExceptionHooks.Install();
 
         ClassInjector.RegisterTypeInIl2Cpp<Behaviour>();
         AddComponent<Behaviour>();

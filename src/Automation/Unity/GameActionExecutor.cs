@@ -13,10 +13,15 @@ using Project.IdleExploration;
 using Project.LoginAnnouncement;
 using Project.MainStory.ExplorationQuestDetail;
 using Project.Outgame;
+using Project.Outgame.ChallengeCountRecoveryPopup;
+using Project.Outgame.Event.BonusQuest;
 using Project.Outgame.UIParts;
 using Project.PresentBox;
+using Project.RecommendInfoPopup;
 using Project.Shop.PaymentShop;
+using Project.Shop.Recommend;
 using Project.UnionRequest;
+using Project.WafCaptcha;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -57,6 +62,8 @@ public static class GameActionExecutor
                 AutomationActionKind.ClickTopPopupSkipMax => ClickTopPopupSkipMax(),
                 AutomationActionKind.ClickTopPopupPagerRight => ClickTopPopupPagerRight(),
                 AutomationActionKind.ClickTopPopupLoginSkip => ClickTopPopupLoginSkip(),
+                AutomationActionKind.ClickRecommendPopupClose => ClickRecommendPopupClose(),
+                AutomationActionKind.ClickErrorPopupRetry => ClickErrorPopupRetry(),
                 AutomationActionKind.ClickDisasterResultNext => ClickDisasterResultNext(),
                 AutomationActionKind.ClickFooterExploration => ClickFooterExploration(),
                 AutomationActionKind.ClickIdleExplorationEncounterEntry => ClickIdleExplorationEncounterEntry(),
@@ -451,6 +458,81 @@ public static class GameActionExecutor
         return TryClickAppButton(thumb._mainButton, $"DisasterTop.Slot[{index}]");
     }
 
+    public static bool ExecuteGlobalGuardAction(GlobalPopupActionKind kind)
+    {
+        try
+        {
+            return kind switch
+            {
+                GlobalPopupActionKind.None => true,
+                GlobalPopupActionKind.ClickErrorPopupRetry => ClickErrorPopupRetry(),
+                GlobalPopupActionKind.ClickRecommendPopupClose => ClickRecommendPopupClose(),
+                GlobalPopupActionKind.ClickTopPopupClose => ClickTopPopupClose(),
+                GlobalPopupActionKind.ClickTopPopupCancel => ClickTopPopupCancel(),
+                GlobalPopupActionKind.ClickTopPopupPagerRight => ClickTopPopupPagerRight(),
+                GlobalPopupActionKind.ClickTopPopupLoginSkip => ClickTopPopupLoginSkip(),
+                _ => false
+            };
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.LogError($"[GlobalPopupGuard] Action {kind} failed: {ex}");
+            return false;
+        }
+    }
+
+    private static bool ClickRecommendPopupClose()
+    {
+        PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
+        if (popup == null || popup.IsClosing)
+        {
+            return false;
+        }
+
+        AppButton? closeBtn = GameStateObserver.ResolveRecommendCloseButton(popup);
+        if (closeBtn == null)
+        {
+            Plugin.Log.LogWarning("[GlobalPopupGuard] Recommend close button not ready; refusing Confirm/Buy fallback.");
+            return false;
+        }
+
+        return TryClickAppButton(closeBtn, "RecommendPopup.Close");
+    }
+
+    private static bool ClickErrorPopupRetry()
+    {
+        PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
+        ErrorPopup? errorPopup = popup != null && !popup.IsClosing ? popup.TryCast<ErrorPopup>() : null;
+        if (errorPopup == null)
+        {
+            return false;
+        }
+
+        GameStateObserver.ReadErrorPopupTexts(
+            errorPopup,
+            out string? liveTitle,
+            out string? liveBody,
+            out string? confirmText,
+            out bool cancelClickable,
+            out ErrorPopupHookMetadata? meta);
+
+        if (!ExceptionPopupClassifier.IsErrorConfirmSafeToRetry(
+                confirmText,
+                liveTitle,
+                liveBody,
+                meta?.OriginalTitle,
+                meta?.OriginalMessage,
+                meta,
+                cancelClickable))
+        {
+            Plugin.Log.LogWarning($"[GlobalPopupGuard] Refused to click ErrorPopup confirm because live safety re-check failed (confirm='{confirmText}').");
+            return false;
+        }
+
+        AppButton? confirmBtn = GameStateObserver.ResolvePopupConfirmButton(errorPopup);
+        return TryClickAppButton(confirmBtn, "ErrorPopup.Retry");
+    }
+
     private static bool ClickTopPopupClose()
     {
         PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
@@ -517,8 +599,25 @@ public static class GameActionExecutor
             return true;
         }
 
+        var eventBonus = popup.TryCast<EventBonusQuestPopup>();
+        if (eventBonus != null && TryClickAppButton(eventBonus._skipButton, "EventBonusQuestPopup.Skip"))
+        {
+            return true;
+        }
+
         bool isUnsafeConfirmFallback = popup.TryCast<ExpiresSoonLimitedItemPopup>() != null ||
                                        popup.TryCast<UsePurchasePointPopup>() != null ||
+                                       popup.TryCast<StaminaRecoveryJemConfirmPopup>() != null ||
+                                       popup.TryCast<ChallengeCountRecoveryPopup>() != null ||
+                                       popup.TryCast<PaymentConfirmPopup>() != null ||
+                                       popup.TryCast<ConfirmButtonTwoPopup>() != null ||
+                                       popup.TryCast<NormalRecommendPopup>() != null ||
+                                       popup.TryCast<SkinRecommendPopup>() != null ||
+                                       popup.TryCast<RecommendInfoPopup>() != null ||
+                                       popup.TryCast<ErrorPopup>() != null ||
+                                       popup.TryCast<WafCaptchaPopup>() != null ||
+                                       popup.TryCast<BattleSessionConfirmPopup>() != null ||
+                                       popup.TryCast<ExitPopup>() != null ||
                                        popup.TryCast<Project.Equipment.ConfirmMaxEquipmentPopup>() != null ||
                                        popup.TryCast<Project.Equipment.ConfirmAutoDisassemblyPopup>() != null;
 
@@ -577,9 +676,23 @@ public static class GameActionExecutor
                 return false;
             }
 
-            if (popup.TryCast<UsePurchasePointPopup>() != null)
+            if (popup.TryCast<UsePurchasePointPopup>() != null ||
+                popup.TryCast<StaminaRecoveryJemConfirmPopup>() != null ||
+                popup.TryCast<ChallengeCountRecoveryPopup>() != null)
             {
-                Plugin.Log.LogWarning("[Automation] Refused to confirm UsePurchasePointPopup to avoid spending currency.");
+                Plugin.Log.LogWarning("[Automation] Refused to confirm purchase/recovery confirmation popup to avoid spending currency.");
+                return false;
+            }
+
+            if (popup.TryCast<NormalRecommendPopup>() != null ||
+                popup.TryCast<SkinRecommendPopup>() != null ||
+                popup.TryCast<RecommendInfoPopup>() != null ||
+                popup.TryCast<ErrorPopup>() != null ||
+                popup.TryCast<WafCaptchaPopup>() != null ||
+                popup.TryCast<BattleSessionConfirmPopup>() != null ||
+                popup.TryCast<ExitPopup>() != null)
+            {
+                Plugin.Log.LogWarning("[Automation] Refused to confirm protected system/recommend popup.");
                 return false;
             }
 
@@ -629,6 +742,12 @@ public static class GameActionExecutor
         if (loginBonus != null)
         {
             return TryClickAppButton(loginBonus._skipButton, "LoginBonusPopup.Skip");
+        }
+
+        var eventBonus = popup.TryCast<EventBonusQuestPopup>();
+        if (eventBonus != null)
+        {
+            return TryClickAppButton(eventBonus._skipButton, "EventBonusQuestPopup.Skip");
         }
 
         return false;

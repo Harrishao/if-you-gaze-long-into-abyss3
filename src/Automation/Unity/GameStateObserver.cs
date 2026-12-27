@@ -20,14 +20,19 @@ using Project.MainStory.ExplorationQuestDetail;
 using Project.Master;
 using Project.Master.NoaMessagePack;
 using Project.Outgame;
+using Project.Outgame.ChallengeCountRecoveryPopup;
+using Project.Outgame.Event.BonusQuest;
 using Project.Outgame.Mission;
 using Project.Outgame.SkipConfirm;
 using Project.Outgame.UIParts;
 using Project.PresentBox;
 using Project.QuestSelect.Top;
+using Project.RecommendInfoPopup;
 using Project.Shop.PaymentShop;
+using Project.Shop.Recommend;
 using Project.UnionRequest;
 using Project.User;
+using Project.WafCaptcha;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -261,37 +266,476 @@ public static class GameStateObserver
         }
 
         var serviceComp = popupServiceGo.GetComponent<PopupService>();
-        if (serviceComp != null && serviceComp.HasOpenPopup())
+        if (serviceComp != null)
         {
-            PopupBase? frontPopup = serviceComp.GetFrontMostPopup();
-            if (frontPopup != null && frontPopup.gameObject != null && frontPopup.gameObject.activeInHierarchy)
+            if (IsPopupObjectActive(serviceComp._exitPopup))
             {
-                return frontPopup;
+                return serviceComp._exitPopup;
+            }
+
+            if (IsPopupObjectActive(serviceComp._errorPopup))
+            {
+                return serviceComp._errorPopup;
+            }
+
+            if (serviceComp.HasOpenPopup())
+            {
+                PopupBase? frontPopup = serviceComp.GetFrontMostPopup();
+                if (IsPopupObjectActive(frontPopup))
+                {
+                    return frontPopup;
+                }
+            }
+
+            PopupBase? fallbackFromRoots =
+                FindLastActivePopupUnder(serviceComp._exitPopupRoot) ??
+                FindLastActivePopupUnder(serviceComp._errorPopupRoot) ??
+                FindLastActivePopupUnder(serviceComp._normalPopupRoot);
+            if (fallbackFromRoots != null)
+            {
+                return fallbackFromRoots;
             }
         }
 
         Transform serviceTransform = popupServiceGo.transform;
         for (int r = serviceTransform.childCount - 1; r >= 0; r--)
         {
-            Transform rootChild = serviceTransform.GetChild(r);
-            if (rootChild == null || rootChild.gameObject == null || !rootChild.gameObject.activeInHierarchy)
+            PopupBase? candidate = FindLastActivePopupUnder(serviceTransform.GetChild(r));
+            if (candidate != null)
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    internal static bool IsPopupUnderSystemUi(PopupBase? popup)
+    {
+        if (popup == null || popup.gameObject == null)
+        {
+            return false;
+        }
+
+        var popupServiceGo = GameObject.Find(PopupServicePath);
+        var serviceComp = popupServiceGo != null ? popupServiceGo.GetComponent<PopupService>() : null;
+        if (serviceComp != null)
+        {
+            if (serviceComp._errorPopup != null && serviceComp._errorPopup.Pointer == popup.Pointer)
+            {
+                return true;
+            }
+
+            if (serviceComp._exitPopup != null && serviceComp._exitPopup.Pointer == popup.Pointer)
+            {
+                return true;
+            }
+
+            if (serviceComp._errorPopupRoot != null && popup.transform.IsChildOf(serviceComp._errorPopupRoot))
+            {
+                return true;
+            }
+
+            if (serviceComp._exitPopupRoot != null && popup.transform.IsChildOf(serviceComp._exitPopupRoot))
+            {
+                return true;
+            }
+        }
+
+        Transform? cur = popup.transform;
+        while (cur != null)
+        {
+            string name = cur.name;
+            if (string.Equals(name, "ErrorPopupRoot", StringComparison.Ordinal) ||
+                string.Equals(name, "ExitPopupRoot", StringComparison.Ordinal) ||
+                string.Equals(name, "System UI", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            cur = cur.parent;
+        }
+
+        return false;
+    }
+
+    internal static AppButton? ResolveRecommendCloseButton(PopupBase? popup)
+    {
+        if (popup == null)
+        {
+            return null;
+        }
+
+        NormalRecommendPopup? normalRec = popup.TryCast<NormalRecommendPopup>();
+        SkinRecommendPopup? skinRec = normalRec == null ? popup.TryCast<SkinRecommendPopup>() : null;
+        RecommendInfoPopup? infoRec = normalRec == null && skinRec == null ? popup.TryCast<RecommendInfoPopup>() : null;
+        if (normalRec == null && skinRec == null && infoRec == null)
+        {
+            return null;
+        }
+
+        IntPtr buyButtonPtr = IntPtr.Zero;
+        if (normalRec != null && normalRec._paymentButtonView != null && normalRec._paymentButtonView._payment != null)
+        {
+            buyButtonPtr = normalRec._paymentButtonView._payment.Pointer;
+        }
+        else if (skinRec != null && skinRec._paymentButtonView != null && skinRec._paymentButtonView._payment != null)
+        {
+            buyButtonPtr = skinRec._paymentButtonView._payment.Pointer;
+        }
+
+        bool IsSafeCloseCandidate(AppButton? candidate)
+        {
+            if (!IsButtonClickable(candidate) || candidate == null)
+            {
+                return false;
+            }
+
+            if (buyButtonPtr != IntPtr.Zero && candidate.Pointer == buyButtonPtr)
+            {
+                return false;
+            }
+
+            string goName = candidate.gameObject != null ? candidate.gameObject.name : string.Empty;
+            if (goName.Contains("Buy", StringComparison.OrdinalIgnoreCase) ||
+                goName.Contains("Payment", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        var buttonGroup = popup._baseButtonGroup ?? popup.GetComponent<PopupBaseButtonGroup>();
+        if (buttonGroup != null)
+        {
+            if (buttonGroup._closeButton != null && IsSafeCloseCandidate(buttonGroup._closeButton._button))
+            {
+                return buttonGroup._closeButton._button;
+            }
+
+            if (buttonGroup._cancelButton != null && IsSafeCloseCandidate(buttonGroup._cancelButton._button))
+            {
+                return buttonGroup._cancelButton._button;
+            }
+        }
+
+        AppButton? directCancel = popup.GetCancelButton();
+        if (IsSafeCloseCandidate(directCancel))
+        {
+            return directCancel;
+        }
+
+        string[] paths =
+        {
+            "Anim/ButtonSet/Button_Close",
+            "Box/Popup_Close",
+            "Box/Parent/Button_Close"
+        };
+        for (int i = 0; i < paths.Length; i++)
+        {
+            AppButton? candidate = FindChildAppButton(popup.transform, paths[i]);
+            if (IsSafeCloseCandidate(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    public static GlobalPopupSnapshot ObserveGlobalPopupSnapshot()
+    {
+        var (sceneKind, rawSceneName) = DetectScene();
+        bool isInputBlocked = DetectInputBlocked();
+        PopupBase? popup = ResolveTopMostPopup();
+
+        if (popup == null)
+        {
+            return new GlobalPopupSnapshot(
+                Scene: sceneKind,
+                RawSceneName: rawSceneName,
+                IsInputBlocked: isInputBlocked,
+                Kind: GlobalPopupKind.None);
+        }
+
+        string? typeName = popup.GetIl2CppType()?.FullName;
+        bool isClosing = popup.IsClosing;
+        bool isSystemUi = IsPopupUnderSystemUi(popup);
+
+        AppButton? confirmBtn = ResolvePopupConfirmButton(popup);
+        AppButton? cancelBtn = ResolvePopupCancelButton(popup);
+        bool confirmClickable = IsButtonClickable(confirmBtn);
+        bool cancelClickable = IsButtonClickable(cancelBtn);
+        bool closeClickable = IsGenericPopupClosable(popup, confirmClickable, cancelClickable);
+        bool pagerRightClickable = false;
+        bool skipClickable = false;
+        bool? isSystemNotify = null;
+        string? liveTitle = null;
+        string? liveBody = null;
+        string? hookedTitle = null;
+        string? hookedBody = null;
+        ErrorPopupHookMetadata? errorMeta = null;
+
+        PopupBaseButtonGroup? buttonGroup = popup._baseButtonGroup ?? popup.GetComponent<PopupBaseButtonGroup>();
+        string? confirmText = ReadButtonLabel(buttonGroup?._confirmButtonText, confirmBtn);
+        string? cancelText = ReadButtonLabel(buttonGroup?._cancelButtonText, cancelBtn);
+
+        GlobalPopupKind kind = GlobalPopupKind.OtherManagedOrUnknown;
+
+        var errorPopup = popup.TryCast<ErrorPopup>();
+        if (errorPopup != null)
+        {
+            kind = GlobalPopupKind.ErrorPopup;
+            liveTitle = errorPopup._title != null ? errorPopup._title.text : null;
+            liveBody = errorPopup._text != null ? errorPopup._text.text : null;
+            errorMeta = PopupExceptionHooks.TryGetErrorMetadata(errorPopup);
+            hookedTitle = errorMeta?.OriginalTitle;
+            hookedBody = errorMeta?.OriginalMessage;
+        }
+        else if (popup.TryCast<WafCaptchaPopup>() != null)
+        {
+            kind = GlobalPopupKind.WafCaptcha;
+        }
+        else if (popup.TryCast<BattleSessionConfirmPopup>() != null)
+        {
+            kind = GlobalPopupKind.BattleSessionConfirm;
+        }
+        else if (popup.TryCast<ExitPopup>() != null)
+        {
+            kind = GlobalPopupKind.ExitConfirm;
+        }
+        else if (popup.TryCast<NormalRecommendPopup>() != null || popup.TryCast<SkinRecommendPopup>() != null)
+        {
+            kind = GlobalPopupKind.RecommendPack;
+            isSystemNotify = PopupExceptionHooks.TryGetRecommendIsNotify(popup);
+            closeClickable = ResolveRecommendCloseButton(popup) != null;
+            // Never allow confirm button fallback on recommend packs.
+            confirmClickable = false;
+        }
+        else if (popup.TryCast<RecommendInfoPopup>() != null)
+        {
+            kind = GlobalPopupKind.RecommendInfo;
+            isSystemNotify = true;
+            closeClickable = ResolveRecommendCloseButton(popup) != null;
+            confirmClickable = false;
+        }
+        else if (popup.TryCast<LoginBonusPopup>() is { } loginBonus)
+        {
+            kind = GlobalPopupKind.LoginBonus;
+            skipClickable = IsButtonClickable(loginBonus._skipButton);
+            AppButton? touchBtn = loginBonus._nextFullScreenTouchArea != null
+                ? (loginBonus._nextFullScreenTouchArea.GetComponent<AppButton>() ??
+                   loginBonus._nextFullScreenTouchArea.GetComponentInChildren<AppButton>(false))
+                : null;
+            closeClickable = IsButtonClickable(touchBtn) || cancelClickable;
+        }
+        else if (popup.TryCast<SimpleRewardPopup>() is { } simpleReward)
+        {
+            kind = GlobalPopupKind.SimpleReward;
+            skipClickable = IsButtonClickable(simpleReward._skip);
+            closeClickable = IsButtonClickable(FindChildAppButton(popup.transform, "Box/Parent/FullScreenCloseButton"));
+        }
+        else if (popup.TryCast<ImageBannerPopup>() is { } imageBanner)
+        {
+            kind = GlobalPopupKind.ImageBanner;
+            AppButton? bannerCloseBtn = imageBanner._closeButtonObject != null
+                ? (imageBanner._closeButtonObject.GetComponent<AppButton>() ??
+                   imageBanner._closeButtonObject.GetComponentInChildren<AppButton>(false))
+                : null;
+            bannerCloseBtn ??= FindChildAppButton(popup.transform, "Content/Button_Close");
+            closeClickable = IsButtonClickable(bannerCloseBtn);
+            pagerRightClickable = imageBanner._pagerView != null && IsButtonClickable(imageBanner._pagerView._rightButton);
+        }
+        else if (popup.TryCast<ConfirmButtonTwoPopup>() is { } confirmTwo)
+        {
+            kind = GlobalPopupKind.ConfirmButtonTwo;
+            liveTitle = confirmTwo._title != null ? confirmTwo._title.text : null;
+            liveBody = confirmTwo._text != null ? confirmTwo._text.text : null;
+        }
+        else if (popup.TryCast<FriendPointGetPopup>() != null)
+        {
+            kind = GlobalPopupKind.FriendPointGet;
+            closeClickable = IsButtonClickable(FindChildAppButton(popup.transform, "Box/Parent/FullScreenCloseButton"));
+        }
+        else if (popup.TryCast<LoginLimitedDaysBonusRewardsPopup>() != null)
+        {
+            kind = GlobalPopupKind.LoginLimitedDaysBonus;
+        }
+        else if (popup.TryCast<ExpiresSoonLimitedItemPopup>() != null)
+        {
+            kind = GlobalPopupKind.ExpiresSoonLimitedItem;
+        }
+        else if (popup.TryCast<SubscriptionUpdatePopup>() != null)
+        {
+            kind = GlobalPopupKind.SubscriptionUpdate;
+        }
+        else if (popup.TryCast<ConvertItemPopup>() != null)
+        {
+            kind = GlobalPopupKind.ConvertItem;
+        }
+        else if (popup.TryCast<VipRankUpPopup>() != null)
+        {
+            kind = GlobalPopupKind.VipRankUp;
+        }
+        else if (popup.TryCast<PlayerLvUpPopup>() != null)
+        {
+            kind = GlobalPopupKind.PlayerLvUp;
+        }
+        else if (popup.TryCast<EventBonusQuestPopup>() is { } eventBonus)
+        {
+            kind = GlobalPopupKind.EventBonusQuest;
+            skipClickable = IsButtonClickable(eventBonus._skipButton);
+        }
+        else if (popup.TryCast<ExplorationLvUpPopup>() != null ||
+                 popup.TryCast<ExplorationLvPopup>() != null ||
+                 popup.TryCast<EncounterEventDetailPopup>() != null ||
+                 popup.TryCast<EncounterBonusQuestPopup>() != null)
+        {
+            kind = GlobalPopupKind.ExplorationInfoNotice;
+        }
+        else if (popup.TryCast<ExplorationAreaClearPopup>() is { } areaClear)
+        {
+            kind = GlobalPopupKind.ExplorationInfoNotice;
+            closeClickable = IsButtonClickable(areaClear._closeButton) || cancelClickable || confirmClickable;
+        }
+        else if (popup.TryCast<HintBoxPopup>() != null)
+        {
+            kind = GlobalPopupKind.HintBox;
+            liveBody = ReadFirstPopupBodyText(popup);
+        }
+        else if (popup.TryCast<TextWithNotePopup>() is { } textWithNote)
+        {
+            kind = GlobalPopupKind.TextWithNote;
+            liveTitle = textWithNote._title != null ? textWithNote._title.text : null;
+            string? body = textWithNote._text != null ? textWithNote._text.text : null;
+            string? note = textWithNote._note != null ? textWithNote._note.text : null;
+            liveBody = string.IsNullOrWhiteSpace(note) ? body : (string.IsNullOrWhiteSpace(body) ? note : $"{body}\n{note}");
+            PopupExceptionHooks.TryGetOriginalText(textWithNote, out hookedTitle, out hookedBody);
+        }
+        else if (popup.TryCast<TextPopup>() is { } textPopup)
+        {
+            kind = GlobalPopupKind.TextNotice;
+            liveTitle = textPopup._titleText != null ? textPopup._titleText.text : null;
+            liveBody = textPopup._contentText != null ? textPopup._contentText.text : null;
+            PopupExceptionHooks.TryGetOriginalText(textPopup, out hookedTitle, out hookedBody);
+        }
+        else if (popup.TryCast<UsePurchasePointPopup>() != null ||
+                 popup.TryCast<StaminaRecoveryJemConfirmPopup>() != null ||
+                 popup.TryCast<ChallengeCountRecoveryPopup>() != null)
+        {
+            kind = GlobalPopupKind.UnsafePurchaseConfirm;
+        }
+
+        return new GlobalPopupSnapshot(
+            Scene: sceneKind,
+            RawSceneName: rawSceneName,
+            IsInputBlocked: isInputBlocked,
+            Kind: kind,
+            TypeName: typeName,
+            IsClosing: isClosing,
+            IsSystemUiLayer: isSystemUi,
+            LiveTitle: liveTitle,
+            LiveBody: liveBody,
+            ConfirmButtonText: confirmText,
+            CancelButtonText: cancelText,
+            ConfirmButtonClickable: confirmClickable,
+            CancelButtonClickable: cancelClickable,
+            CloseButtonClickable: closeClickable,
+            PagerRightClickable: pagerRightClickable,
+            SkipClickable: skipClickable,
+            IsSystemNotify: isSystemNotify,
+            ErrorMetadata: errorMeta,
+            HookedOriginalTitle: hookedTitle,
+            HookedOriginalBody: hookedBody);
+    }
+
+    internal static void ReadErrorPopupTexts(
+        ErrorPopup errorPopup,
+        out string? liveTitle,
+        out string? liveBody,
+        out string? confirmText,
+        out bool cancelClickable,
+        out ErrorPopupHookMetadata? metadata)
+    {
+        liveTitle = errorPopup._title != null ? errorPopup._title.text : null;
+        liveBody = errorPopup._text != null ? errorPopup._text.text : null;
+        AppButton? confirmBtn = ResolvePopupConfirmButton(errorPopup);
+        AppButton? cancelBtn = ResolvePopupCancelButton(errorPopup);
+        cancelClickable = IsButtonClickable(cancelBtn);
+        PopupBaseButtonGroup? group = errorPopup._baseButtonGroup ?? errorPopup.GetComponent<PopupBaseButtonGroup>();
+        confirmText = ReadButtonLabel(group?._confirmButtonText, confirmBtn);
+        metadata = PopupExceptionHooks.TryGetErrorMetadata(errorPopup);
+    }
+
+    private static bool IsPopupObjectActive(PopupBase? popup) =>
+        popup != null && popup.Pointer != IntPtr.Zero && popup.gameObject != null && popup.gameObject.activeInHierarchy;
+
+    private static PopupBase? FindLastActivePopupUnder(Transform? rootChild)
+    {
+        if (rootChild == null || rootChild.gameObject == null || !rootChild.gameObject.activeInHierarchy)
+        {
+            return null;
+        }
+
+        for (int p = rootChild.childCount - 1; p >= 0; p--)
+        {
+            Transform candidate = rootChild.GetChild(p);
+            if (candidate == null || candidate.gameObject == null || !candidate.gameObject.activeInHierarchy)
             {
                 continue;
             }
 
-            for (int p = rootChild.childCount - 1; p >= 0; p--)
+            var popup = candidate.GetComponent<PopupBase>();
+            if (popup != null)
             {
-                Transform candidate = rootChild.GetChild(p);
-                if (candidate == null || candidate.gameObject == null || !candidate.gameObject.activeInHierarchy)
-                {
-                    continue;
-                }
+                return popup;
+            }
+        }
 
-                var popup = candidate.GetComponent<PopupBase>();
-                if (popup != null)
+        return null;
+    }
+
+    private static string? ReadButtonLabel(TMP_Text? groupText, AppButton? button)
+    {
+        if (groupText != null && groupText.gameObject != null && groupText.gameObject.activeInHierarchy && !string.IsNullOrWhiteSpace(groupText.text))
+        {
+            return groupText.text;
+        }
+
+        if (button != null && button.gameObject != null)
+        {
+            var texts = button.GetComponentsInChildren<TMP_Text>(includeInactive: false);
+            if (texts != null)
+            {
+                for (int i = 0; i < texts.Count; i++)
                 {
-                    return popup;
+                    TMP_Text? tmp = texts[i];
+                    if (tmp != null && !string.IsNullOrWhiteSpace(tmp.text))
+                    {
+                        return tmp.text;
+                    }
                 }
+            }
+        }
+
+        return groupText != null ? groupText.text : null;
+    }
+
+    private static string? ReadFirstPopupBodyText(PopupBase popup)
+    {
+        var texts = popup.GetComponentsInChildren<TMP_Text>(includeInactive: false);
+        if (texts == null)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < texts.Count; i++)
+        {
+            TMP_Text? tmp = texts[i];
+            if (tmp != null && !string.IsNullOrWhiteSpace(tmp.text))
+            {
+                return tmp.text;
             }
         }
 
@@ -970,6 +1414,110 @@ public static class GameStateObserver
         if (popup.TryCast<ConfirmNoteButtonTwoPopup>() != null)
         {
             return (TopPopupKind.ConfirmNoteButton2, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
+        }
+
+        if (popup.TryCast<ErrorPopup>() is { } ep)
+        {
+            ReadErrorPopupTexts(ep, out string? liveTitle, out string? liveBody, out string? confirmText, out bool cancelClickable, out ErrorPopupHookMetadata? meta);
+            bool safeRetry = ExceptionPopupClassifier.IsErrorConfirmSafeToRetry(
+                confirmText,
+                liveTitle,
+                liveBody,
+                meta?.OriginalTitle,
+                meta?.OriginalMessage,
+                meta,
+                cancelClickable);
+            return (safeRetry ? TopPopupKind.ErrorPopupRetryable : TopPopupKind.ErrorPopupFatal, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
+        }
+
+        if (popup.TryCast<NormalRecommendPopup>() != null || popup.TryCast<SkinRecommendPopup>() != null)
+        {
+            bool recClose = ResolveRecommendCloseButton(popup) != null;
+            return (TopPopupKind.RecommendPack, typeName, false, recClose, false, false, false, false, recClose, false, false, null);
+        }
+
+        if (popup.TryCast<RecommendInfoPopup>() != null)
+        {
+            bool recClose = ResolveRecommendCloseButton(popup) != null;
+            return (TopPopupKind.RecommendInfo, typeName, false, recClose, false, false, false, false, recClose, false, false, null);
+        }
+
+        if (popup.TryCast<WafCaptchaPopup>() != null)
+        {
+            return (TopPopupKind.WafCaptcha, typeName, false, false, false, false, false, false, false, false, false, null);
+        }
+
+        if (popup.TryCast<BattleSessionConfirmPopup>() != null)
+        {
+            return (TopPopupKind.BattleSessionConfirm, typeName, false, false, false, false, false, false, false, false, false, null);
+        }
+
+        if (popup.TryCast<ExitPopup>() != null)
+        {
+            return (TopPopupKind.ExitConfirm, typeName, false, false, false, false, false, false, false, false, false, null);
+        }
+
+        if (popup.TryCast<VipRankUpPopup>() != null)
+        {
+            bool closeClickable = IsGenericPopupClosable(popup, hasConfirm, hasCancel);
+            return (TopPopupKind.VipRankUp, typeName, hasConfirm, hasCancel, false, false, false, false, closeClickable, false, false, null);
+        }
+
+        if (popup.TryCast<EventBonusQuestPopup>() is { } eb)
+        {
+            bool skipClickable = IsButtonClickable(eb._skipButton);
+            bool closeClickable = IsGenericPopupClosable(popup, hasConfirm, hasCancel);
+            return (TopPopupKind.EventBonusQuest, typeName, hasConfirm, hasCancel, false, false, false, false, closeClickable, false, skipClickable, null);
+        }
+
+        if (popup.TryCast<StaminaRecoveryJemConfirmPopup>() != null ||
+            popup.TryCast<ChallengeCountRecoveryPopup>() != null)
+        {
+            return (TopPopupKind.UsePurchasePoint, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
+        }
+
+        if (popup.TryCast<TextWithNotePopup>() is { } twn)
+        {
+            string? liveTitle = twn._title != null ? twn._title.text : null;
+            string? body = twn._text != null ? twn._text.text : null;
+            string? note = twn._note != null ? twn._note.text : null;
+            string? liveBody = string.IsNullOrWhiteSpace(note) ? body : (string.IsNullOrWhiteSpace(body) ? note : $"{body}\n{note}");
+            PopupExceptionHooks.TryGetOriginalText(twn, out string? origTitle, out string? origBody);
+            var snap = new GlobalPopupSnapshot(
+                Scene: sceneKind,
+                Kind: GlobalPopupKind.TextWithNote,
+                LiveTitle: liveTitle,
+                LiveBody: liveBody,
+                HookedOriginalTitle: origTitle,
+                HookedOriginalBody: origBody,
+                CancelButtonClickable: hasCancel,
+                ConfirmButtonClickable: hasConfirm);
+            var (disp, _) = ExceptionPopupClassifier.Classify(snap, new GlobalPopupGuardContext(DailyRoutineRunning: true));
+            TopPopupKind mapped = disp == GlobalPopupDisposition.DismissSafeNotice
+                ? TopPopupKind.SafeNoticeText
+                : TopPopupKind.Unknown;
+            return (mapped, typeName, hasConfirm, hasCancel, false, false, false, false, mapped == TopPopupKind.SafeNoticeText && IsGenericPopupClosable(popup, hasConfirm, hasCancel), false, false, null);
+        }
+
+        if (popup.TryCast<TextPopup>() is { } tp)
+        {
+            string? liveTitle = tp._titleText != null ? tp._titleText.text : null;
+            string? liveBody = tp._contentText != null ? tp._contentText.text : null;
+            PopupExceptionHooks.TryGetOriginalText(tp, out string? origTitle, out string? origBody);
+            var snap = new GlobalPopupSnapshot(
+                Scene: sceneKind,
+                Kind: GlobalPopupKind.TextNotice,
+                LiveTitle: liveTitle,
+                LiveBody: liveBody,
+                HookedOriginalTitle: origTitle,
+                HookedOriginalBody: origBody,
+                CancelButtonClickable: hasCancel,
+                ConfirmButtonClickable: hasConfirm);
+            var (disp, _) = ExceptionPopupClassifier.Classify(snap, new GlobalPopupGuardContext(DailyRoutineRunning: true));
+            TopPopupKind mapped = disp == GlobalPopupDisposition.DismissSafeNotice
+                ? TopPopupKind.SafeNoticeText
+                : TopPopupKind.Unknown;
+            return (mapped, typeName, hasConfirm, hasCancel, false, false, false, false, mapped == TopPopupKind.SafeNoticeText && IsGenericPopupClosable(popup, hasConfirm, hasCancel), false, false, null);
         }
 
         return (TopPopupKind.Unknown, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);

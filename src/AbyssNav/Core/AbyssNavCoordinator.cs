@@ -18,6 +18,7 @@ public sealed class AbyssNavCoordinator
     private string? _pendingErosionNodeKey;
     private AbyssNavState? _latchedPauseState;
     private string _latchedPauseMessage = string.Empty;
+    private bool _globalGuardPauseLatched;
 
     public AbyssNavCoordinator(IAbyssCodePicker? codePicker = null)
     {
@@ -137,6 +138,18 @@ public sealed class AbyssNavCoordinator
         StatusMessage = string.IsNullOrWhiteSpace(reason) ? "已手动暂停" : reason;
     }
 
+    public void LatchErrorPause(string reason)
+    {
+        if (!_settings.Enabled)
+        {
+            return;
+        }
+
+        _pendingErosionNodeKey = null;
+        _globalGuardPauseLatched = true;
+        LatchPause(AbyssNavState.PausedError, string.IsNullOrWhiteSpace(reason) ? "检测到系统异常弹窗，已安全暂停" : reason);
+    }
+
     public void NotifyCommandExecutionFailed(AbyssNavCommand? command)
     {
         if (command == null || !_settings.Enabled)
@@ -197,6 +210,14 @@ public sealed class AbyssNavCoordinator
             return AbyssNavCommand.None(StatusMessage);
         }
 
+        if (input.IsGlobalGuardHandling || input.ActivePopup == AbyssNavPopupKind.GlobalGuardManagedPopup)
+        {
+            StatusMessage = !string.IsNullOrWhiteSpace(input.ActivePopupBlockingReason)
+                ? input.ActivePopupBlockingReason
+                : "全局异常防护处理中，保持当前状态";
+            return AbyssNavCommand.None(StatusMessage);
+        }
+
         AbyssMapSnapshot? map = input.MapSnapshot;
         bool onNether2Map = input.IsInNetherMapScene && map?.Mode == AbyssMode.Nether2;
         if (!onNether2Map || _pendingErosionNodeKey != map?.CurrentNodeKey)
@@ -209,6 +230,15 @@ public sealed class AbyssNavCoordinator
             _pendingErosionNodeKey = null;
             State = AbyssNavState.YieldingToSl;
             StatusMessage = "战斗/SL 进行中，让渡控制权";
+            return AbyssNavCommand.None(StatusMessage);
+        }
+
+        if (input.ActivePopup == AbyssNavPopupKind.ManualDecisionBlockingPopup)
+        {
+            _pendingErosionNodeKey = null;
+            StatusMessage = !string.IsNullOrWhiteSpace(input.ActivePopupBlockingReason)
+                ? input.ActivePopupBlockingReason
+                : "存在需人工决策弹窗，暂停自动操作";
             return AbyssNavCommand.None(StatusMessage);
         }
 
@@ -233,7 +263,7 @@ public sealed class AbyssNavCoordinator
             LastPlan = null;
             _rememberedChoices.Clear();
             PendingTargetTicketCount = null;
-            if (_latchedPauseState != AbyssNavState.PausedNeedCodePicker)
+            if (_latchedPauseState != AbyssNavState.PausedNeedCodePicker && !_globalGuardPauseLatched)
             {
                 ClearPauseLatch();
             }
@@ -841,5 +871,6 @@ public sealed class AbyssNavCoordinator
     {
         _latchedPauseState = null;
         _latchedPauseMessage = string.Empty;
+        _globalGuardPauseLatched = false;
     }
 }

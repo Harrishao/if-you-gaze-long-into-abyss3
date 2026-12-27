@@ -1,0 +1,194 @@
+using IfYouGazeLongIntoAbyss3.Automation.Core;
+using Xunit;
+
+namespace IfYouGazeLongIntoAbyss3.Tests.Automation;
+
+public class GlobalPopupGuardControllerTests
+{
+    private static GlobalPopupGuardContext ActiveDaily() =>
+        new(AutoDismissPopupsEnabled: false, DailyRoutineRunning: true);
+
+    private static GlobalPopupGuardContext IdleAuto() =>
+        new(AutoDismissPopupsEnabled: true);
+
+    [Fact]
+    public void RetrySystemError_BypassesInputBlocked_UsesBackoff_AndEscalatesAfterMaxRetries()
+    {
+        var guard = new GlobalPopupGuardController { MaxErrorRetries = 5 };
+        var ctx = ActiveDaily();
+        var error = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            IsInputBlocked: true,
+            Kind: GlobalPopupKind.ErrorPopup,
+            TypeName: "Project.ErrorPopup",
+            IsSystemUiLayer: true,
+            LiveTitle: "System Message",
+            LiveBody: "通信がタイムアウトしました。",
+            ConfirmButtonText: "リトライ",
+            ConfirmButtonClickable: true,
+            CancelButtonClickable: false,
+            ErrorMetadata: new ErrorPopupHookMetadata(
+                ErrorPopupOriginKind.ClientTimeoutRetryOnly,
+                ErrorCodeCategory.RetryableTransient,
+                0,
+                true,
+                "System Message",
+                "通信がタイムアウトしました。"));
+
+        // #1 clicks immediately despite IsInputBlocked=true.
+        var d1 = guard.Tick(error, ctx, 0.016f);
+        Assert.True(d1.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.ClickErrorPopupRetry, d1.Action);
+        Assert.Equal(1, guard.RetriedCount);
+
+        // Cooldown is 1.5s after 1st retry.
+        Assert.Equal(GlobalPopupActionKind.None, guard.Tick(error, ctx, 1.0f).Action);
+        var d2 = guard.Tick(error, ctx, 0.6f);
+        Assert.Equal(GlobalPopupActionKind.ClickErrorPopupRetry, d2.Action);
+        Assert.Equal(2, guard.RetriedCount);
+
+        // Cooldown is 2.5s after 2nd retry.
+        Assert.Equal(GlobalPopupActionKind.None, guard.Tick(error, ctx, 2.0f).Action);
+        var d3 = guard.Tick(error, ctx, 0.6f);
+        Assert.Equal(GlobalPopupActionKind.ClickErrorPopupRetry, d3.Action);
+
+        // Cooldown is 4.0s after 3rd retry.
+        Assert.Equal(GlobalPopupActionKind.None, guard.Tick(error, ctx, 3.5f).Action);
+        var d4 = guard.Tick(error, ctx, 0.6f);
+        Assert.Equal(GlobalPopupActionKind.ClickErrorPopupRetry, d4.Action);
+
+        // Cooldown is 4.0s after 4th retry.
+        var d5 = guard.Tick(error, ctx, 4.1f);
+        Assert.Equal(GlobalPopupActionKind.ClickErrorPopupRetry, d5.Action);
+        Assert.Equal(5, guard.RetriedCount);
+
+        // Exceeding MaxErrorRetries escalates to HardPause (fires TriggerHardPause once).
+        var exhaust1 = guard.Tick(error, ctx, 4.1f);
+        Assert.True(exhaust1.InterceptFrame);
+        Assert.True(exhaust1.TriggerHardPause);
+        Assert.Equal(GlobalPopupActionKind.None, exhaust1.Action);
+        Assert.Contains("上限", exhaust1.PauseReason);
+
+        var exhaust2 = guard.Tick(error, ctx, 1.0f);
+        Assert.True(exhaust2.InterceptFrame);
+        Assert.False(exhaust2.TriggerHardPause);
+    }
+
+    [Fact]
+    public void RecommendPack_EmitsCloseOnly_RespectsClosingAndInputBlocked()
+    {
+        var guard = new GlobalPopupGuardController();
+        var ctx = ActiveDaily();
+        var pack = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Home,
+            RawSceneName: "Home",
+            IsInputBlocked: true,
+            Kind: GlobalPopupKind.RecommendPack,
+            TypeName: "Project.Shop.Recommend.NormalRecommendPopup",
+            ConfirmButtonText: "DMM点数 1,500",
+            ConfirmButtonClickable: true,
+            CloseButtonClickable: true,
+            IsSystemNotify: true);
+
+        // Waits while input blocked.
+        var blocked = guard.Tick(pack, ctx, 0.7f);
+        Assert.True(blocked.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.None, blocked.Action);
+
+        // Waits while closing.
+        var closing = guard.Tick(pack with { IsInputBlocked = false, IsClosing = true }, ctx, 0.7f);
+        Assert.True(closing.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.None, closing.Action);
+
+        // Emits Recommend Close-Only action, never Confirm.
+        var close = guard.Tick(pack with { IsInputBlocked = false }, ctx, 0.7f);
+        Assert.True(close.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.ClickRecommendPopupClose, close.Action);
+        Assert.Equal(1, guard.DismissedCount);
+    }
+
+    [Fact]
+    public void NormalPopupStuck_EscalatesToHardPauseWhenActive_OrBacksOffWhenIdle()
+    {
+        var activeGuard = new GlobalPopupGuardController();
+        var pack = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Home,
+            Kind: GlobalPopupKind.RecommendPack,
+            TypeName: "Project.Shop.Recommend.NormalRecommendPopup",
+            IsSystemNotify: true,
+            CloseButtonClickable: true);
+
+        Assert.Equal(GlobalPopupActionKind.ClickRecommendPopupClose, activeGuard.Tick(pack, ActiveDaily(), 0.7f, 0.6f, 2).Action);
+        Assert.Equal(GlobalPopupActionKind.ClickRecommendPopupClose, activeGuard.Tick(pack, ActiveDaily(), 0.7f, 0.6f, 2).Action);
+        var escalated = activeGuard.Tick(pack, ActiveDaily(), 0.7f, 0.6f, 2);
+        Assert.True(escalated.InterceptFrame);
+        Assert.True(escalated.TriggerHardPause);
+        Assert.Equal(GlobalPopupActionKind.None, escalated.Action);
+
+        // Idle mode backs off without halting or intercepting forever.
+        var idleGuard = new GlobalPopupGuardController();
+        Assert.Equal(GlobalPopupActionKind.ClickRecommendPopupClose, idleGuard.Tick(pack, IdleAuto(), 0.7f, 0.6f, 2).Action);
+        Assert.Equal(GlobalPopupActionKind.ClickRecommendPopupClose, idleGuard.Tick(pack, IdleAuto(), 0.7f, 0.6f, 2).Action);
+        var backoff = idleGuard.Tick(pack, IdleAuto(), 0.7f, 0.6f, 2);
+        Assert.False(backoff.InterceptFrame);
+        Assert.False(backoff.TriggerHardPause);
+        Assert.True(idleGuard.IsBackingOff);
+    }
+
+    [Fact]
+    public void HardPause_FiresTriggerOncePerOccurrence_AndResetsAfterPopupClears()
+    {
+        var guard = new GlobalPopupGuardController();
+        var ctx = ActiveDaily();
+        var captcha = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Home,
+            Kind: GlobalPopupKind.WafCaptcha,
+            TypeName: "Project.WafCaptcha.WafCaptchaPopup");
+
+        var first = guard.Tick(captcha, ctx, 0.1f);
+        Assert.True(first.InterceptFrame);
+        Assert.True(first.TriggerHardPause);
+
+        var second = guard.Tick(captcha, ctx, 0.1f);
+        Assert.True(second.InterceptFrame);
+        Assert.False(second.TriggerHardPause);
+
+        var cleared = guard.Tick(new GlobalPopupSnapshot(Scene: GameSceneKind.Home, Kind: GlobalPopupKind.None), ctx, 0.1f);
+        Assert.False(cleared.InterceptFrame);
+        Assert.False(cleared.TriggerHardPause);
+
+        // Appearing again triggers hard pause again.
+        var again = guard.Tick(captcha, ctx, 0.1f);
+        Assert.True(again.TriggerHardPause);
+    }
+
+    [Fact]
+    public void StartupPopups_MaintainParityOnLoginBonusAndHome()
+    {
+        var guard = new GlobalPopupGuardController();
+        var ctx = IdleAuto();
+
+        var loginSkip = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.LoginBonus,
+            Kind: GlobalPopupKind.LoginBonus,
+            SkipClickable: true,
+            CloseButtonClickable: true);
+        Assert.Equal(GlobalPopupActionKind.ClickTopPopupLoginSkip, guard.Tick(loginSkip, ctx, 0.7f).Action);
+        Assert.Equal(GlobalPopupActionKind.ClickTopPopupLoginSkip, guard.Tick(loginSkip, ctx, 0.7f).Action);
+        Assert.Equal(GlobalPopupActionKind.ClickTopPopupClose, guard.Tick(loginSkip, ctx, 0.7f).Action);
+
+        var bannerNeedsPage = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Home,
+            Kind: GlobalPopupKind.ImageBanner,
+            CloseButtonClickable: false,
+            PagerRightClickable: true);
+        Assert.Equal(GlobalPopupActionKind.ClickTopPopupPagerRight, guard.Tick(bannerNeedsPage, ctx, 0.7f).Action);
+
+        var expiresSoon = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Home,
+            Kind: GlobalPopupKind.ExpiresSoonLimitedItem,
+            CancelButtonClickable: true);
+        Assert.Equal(GlobalPopupActionKind.ClickTopPopupCancel, guard.Tick(expiresSoon, ctx, 0.7f).Action);
+    }
+}

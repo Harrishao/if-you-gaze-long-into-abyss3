@@ -95,4 +95,34 @@ public class AbyssSlCoordinatorTests
         Assert.False(timeout.ShouldFreezeCombatTime);
         Assert.Equal(AbyssSlState.Idle, c4.State);
     }
+
+    [Fact]
+    public void GlobalGuardHandling_FreezesTimeoutAndUnfreezes_ThenResumesCleanly()
+    {
+        var coordinator = new AbyssSlCoordinator { ReadySettleSeconds = 0.2f, TimeoutSeconds = 5f };
+        var token = new NetherBattleToken(0x1001, 1, AbyssMode.Nether1);
+        coordinator.ArmReturn(token, "未命中");
+
+        // Enter battle and freeze.
+        AbyssSlFrameOutput entered = coordinator.Tick(new AbyssSlFrameInput(0.1f, "ExplorationBattle", false, true, true));
+        Assert.Equal(AbyssSlState.WaitingForBattleReady, coordinator.State);
+        Assert.True(entered.ShouldFreezeCombatTime);
+
+        // Guard handles ErrorPopup for longer than TimeoutSeconds -> must NOT time out and MUST unfreeze.
+        AbyssSlFrameOutput guarded = coordinator.Tick(new AbyssSlFrameInput(10f, "ExplorationBattle", false, true, true, IsGlobalGuardHandling: true));
+        Assert.Equal(AbyssSlStepCommand.None, guarded.Command);
+        Assert.False(guarded.ShouldFreezeCombatTime);
+        Assert.Equal(AbyssSlState.WaitingForBattleReady, coordinator.State);
+
+        // Guard finishes -> settle and return cleanly.
+        AbyssSlFrameOutput ready = coordinator.Tick(new AbyssSlFrameInput(0.1f, "ExplorationBattle", true, true, true));
+        Assert.Equal(AbyssSlStepCommand.None, ready.Command);
+        Assert.True(ready.ShouldFreezeCombatTime);
+
+        AbyssSlFrameOutput ret = coordinator.Tick(new AbyssSlFrameInput(0.2f, "ExplorationBattle", true, true, true));
+        Assert.Equal(AbyssSlStepCommand.ExecuteReturnToMap, ret.Command);
+        Assert.Equal(AbyssMode.Nether1, ret.ReturnMode);
+        Assert.False(ret.ShouldFreezeCombatTime);
+        Assert.Equal(AbyssSlState.Idle, coordinator.State);
+    }
 }

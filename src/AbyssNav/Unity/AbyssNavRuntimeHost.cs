@@ -110,7 +110,48 @@ public static class AbyssNavRuntimeHost
             $"codeObserveOnly={s.CodePickerObserveOnly}.");
     }
 
-    public static void TickMainThread(float unscaledDt)
+    public static bool IsActiveForGlobalGuard
+    {
+        get
+        {
+            lock (StateLock)
+            {
+                return _initialized &&
+                       _coordinator.Settings.Enabled &&
+                       _coordinator.State is AbyssNavState.Running or AbyssNavState.YieldingToSl;
+            }
+        }
+    }
+
+    public static void LatchErrorPause(string reason)
+    {
+        AbyssNavStatusSnapshot status;
+        bool shouldLog;
+
+        lock (StateLock)
+        {
+            if (!_initialized || !_coordinator.Settings.Enabled)
+            {
+                return;
+            }
+
+            _coordinator.LatchErrorPause(reason);
+            AbyssMode mode = _lastRefreshedMode;
+            AbyssTelemetrySnapshot? telemetry = LatestMaps.TryGetValue(mode, out AbyssMapSnapshot? map)
+                ? map.Telemetry
+                : null;
+            status = _coordinator.BuildStatusSnapshot(telemetry, _latestStatus.ActiveMode);
+            _latestStatus = status;
+            shouldLog = true;
+        }
+
+        if (shouldLog)
+        {
+            Plugin.Log.LogWarning($"[AbyssNav] Latched error pause: {status.StatusMessage}");
+        }
+    }
+
+    public static void TickMainThread(float unscaledDt, bool isGlobalGuardHandling = false)
     {
         if (!_initialized)
         {
@@ -191,7 +232,9 @@ public static class AbyssNavRuntimeHost
                     CodeSelectSnapshot = popupSnap.CodeSelectSnapshot,
                     CodeReplaceListSnapshot = popupSnap.CodeReplaceListSnapshot,
                     CodeReplaceConfirmSnapshot = popupSnap.CodeReplaceConfirmSnapshot,
-                    InventorySignature = popupSnap.InventorySignature
+                    InventorySignature = popupSnap.InventorySignature,
+                    IsGlobalGuardHandling = isGlobalGuardHandling,
+                    ActivePopupBlockingReason = popupSnap.BlockingReason
                 };
 
                 cmd = _coordinator.Tick(input);

@@ -52,7 +52,9 @@ public enum AbyssNavPopupKind
     CodeLevelUpPopup,
     UnknownBlockingPopup,
     ErosionNotificationPopup,
-    ErosionCautionPopup
+    ErosionCautionPopup,
+    ManualDecisionBlockingPopup,
+    GlobalGuardManagedPopup
 }
 
 public enum AbyssNavCommandKind
@@ -602,6 +604,8 @@ public sealed class AbyssNavFrameInput
     public AbyssCodeReplaceListPopupSnapshot? CodeReplaceListSnapshot { get; set; }
     public AbyssCodeReplaceConfirmPopupSnapshot? CodeReplaceConfirmSnapshot { get; set; }
     public string? InventorySignature { get; set; }
+    public bool IsGlobalGuardHandling { get; set; }
+    public string? ActivePopupBlockingReason { get; set; }
 }
 
 public sealed class AbyssNavCommand

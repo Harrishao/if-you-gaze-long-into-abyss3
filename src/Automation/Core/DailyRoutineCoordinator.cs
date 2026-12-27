@@ -193,6 +193,14 @@ public sealed class DailyRoutineCoordinator
         StatusMessage = string.IsNullOrWhiteSpace(reason) ? "已手动停止" : reason;
     }
 
+    public void HaltExternal(string reason)
+    {
+        if (Status == AutomationRunStatus.Running)
+        {
+            Halt(string.IsNullOrWhiteSpace(reason) ? "检测到系统异常弹窗，已安全暂停" : reason);
+        }
+    }
+
     public void NotifyActionExecutionFailed(AutomationAction action)
     {
         ArgumentNullException.ThrowIfNull(action);
@@ -497,9 +505,9 @@ public sealed class DailyRoutineCoordinator
 
     private AutomationAction StepHomeGifts(GameScreenState state)
     {
-        if (state.TopPopup == TopPopupKind.SimpleReward)
+        if (state.TopPopup is TopPopupKind.SimpleReward or TopPopupKind.PlayerLvUp)
         {
-            return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "主页礼物: 关闭奖励弹窗");
+            return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "主页礼物: 关闭奖励/升级弹窗");
         }
 
         if (state.TopPopup != TopPopupKind.None)
@@ -594,7 +602,7 @@ public sealed class DailyRoutineCoordinator
             return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "每日免费钻: 确认按钮不可用，取消弹窗");
         }
 
-        if (state.TopPopup == TopPopupKind.SimpleReward)
+        if (state.TopPopup is TopPopupKind.SimpleReward or TopPopupKind.PlayerLvUp)
         {
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "关闭延迟到达的奖励弹窗");
         }
@@ -748,7 +756,7 @@ public sealed class DailyRoutineCoordinator
             return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "每日势力塔: 不可扫荡，关闭详情");
         }
 
-        if (state.TopPopup == TopPopupKind.SimpleReward)
+        if (state.TopPopup is TopPopupKind.SimpleReward or TopPopupKind.PlayerLvUp)
         {
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "关闭延迟到达的礼物奖励弹窗");
         }
@@ -926,7 +934,7 @@ public sealed class DailyRoutineCoordinator
             return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "每日灾厄: 无法出击或扫荡，关闭弹窗");
         }
 
-        if (state.TopPopup == TopPopupKind.SimpleReward)
+        if (state.TopPopup is TopPopupKind.SimpleReward or TopPopupKind.PlayerLvUp)
         {
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "关闭延迟到达的礼物奖励弹窗");
         }
@@ -1276,7 +1284,7 @@ public sealed class DailyRoutineCoordinator
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "任务奖励: 关闭玩家升级弹窗");
         }
 
-        if (state.TopPopup == TopPopupKind.SimpleReward)
+        if (state.TopPopup is TopPopupKind.SimpleReward or TopPopupKind.PlayerLvUp)
         {
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "关闭延迟到达的奖励弹窗");
         }
@@ -1450,7 +1458,7 @@ public sealed class DailyRoutineCoordinator
             return new AutomationAction(AutomationActionKind.ClickTopPopupCancel, Description: "邮箱奖励: 领取完成，关闭邮箱");
         }
 
-        if (state.TopPopup == TopPopupKind.SimpleReward)
+        if (state.TopPopup is TopPopupKind.SimpleReward or TopPopupKind.PlayerLvUp)
         {
             return new AutomationAction(AutomationActionKind.ClickTopPopupClose, Description: "关闭延迟到达的奖励弹窗");
         }
