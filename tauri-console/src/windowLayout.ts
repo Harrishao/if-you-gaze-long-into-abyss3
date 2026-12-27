@@ -26,11 +26,12 @@ export interface WidthPreset {
 export const MIN_LOGICAL_WIDTH = 580;
 
 export function navigationInset(clientBottom: number, workBottom: number, scale: number) {
-  // Allow for a taskbar overlap, but don't chase a window dragged off screen.
-  return Math.min(60, Math.max(0, Math.ceil(12 + (clientBottom - workBottom) / scale)));
+  // Measure from the client edge, including one physical pixel of clearance.
+  if (clientBottom < workBottom) return null;
+  return Math.min(60, (clientBottom - workBottom + 1) / scale);
 }
 
-export function watchNavigationInset(update: (pixels: number) => void) {
+export function watchNavigationInset(update: (pixels: number | null) => void) {
   if (!isTauri()) return;
   const win = getCurrentWindow();
   let revision = 0;
@@ -39,7 +40,7 @@ export function watchNavigationInset(update: (pixels: number) => void) {
     const request = ++revision;
     window.clearTimeout(timer);
     timer = window.setTimeout(async () => {
-      let inset = window.innerHeight >= screen.availHeight ? 12 : 0;
+      let inset = navigationInset(window.innerHeight * devicePixelRatio, screen.availHeight * devicePixelRatio, devicePixelRatio);
       try {
         const [monitor, pos, size] = await Promise.all([currentMonitor(), win.innerPosition(), win.innerSize()]);
         if (monitor) {
