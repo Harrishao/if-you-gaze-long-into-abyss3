@@ -49,14 +49,19 @@ public static class PopupExceptionHooks
         int patched = 0;
         int total = 0;
 
+#if SETTLEMENT_DIAGNOSTICS
+        // Isolate the two ExceptionService entry points that marshal CancellationToken.
+        Plugin.Log.LogInfo("[Settlement] comparison=without-async-error-popup-hooks");
+#else
         TryPatchPrefix(
             ref total,
             ref patched,
             "ExceptionService.ShowApiClientTimeoutRetryOnlyPopupAsync",
             () => AccessTools.DeclaredMethod(typeof(ExceptionService), nameof(ExceptionService.ShowApiClientTimeoutRetryOnlyPopupAsync)),
             nameof(OnShowApiClientTimeoutRetryOnlyPrefix));
+#endif
 
-        // Zero-parameter prefixes avoid marshaling Il2CppSystem.ValueType (Project.ErrorParam).
+        // Retain the non-retryable reboot marker in both builds.
         TryPatchPrefix(
             ref total,
             ref patched,
@@ -64,14 +69,16 @@ public static class PopupExceptionHooks
             () => AccessTools.DeclaredMethod(typeof(ExceptionService), nameof(ExceptionService.Project_IExceptionService_RequestErrorPopup)),
             nameof(OnRequestErrorPopupVoidPrefix));
 
+#if !SETTLEMENT_DIAGNOSTICS
         TryPatchPrefix(
             ref total,
             ref patched,
             "ExceptionService.Project_IExceptionService_RequestErrorPopupAsync",
             () => AccessTools.DeclaredMethod(typeof(ExceptionService), nameof(ExceptionService.Project_IExceptionService_RequestErrorPopupAsync)),
             nameof(OnRequestErrorPopupAsyncPrefix));
+#endif
 
-        // Omit CancellationToken struct parameter; only bind reference-type FatalException.
+        // Keep the separate fatal-exception path unchanged for this comparison.
         TryPatchPrefix(
             ref total,
             ref patched,

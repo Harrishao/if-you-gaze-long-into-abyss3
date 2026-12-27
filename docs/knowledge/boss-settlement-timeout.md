@@ -32,3 +32,52 @@ dotnet build IfYouGazeLongIntoAbyss3.csproj -c Release -p:SettlementDiagnostics=
 | Changed / Stalled | 使用未缩放帧时间。超时后无活动错误窗、运行中加载条目为 0、同一转场持续至少 15 秒时报告一次。仅作记录，不点击、不重发请求、不强制退场。 |
 
 不输出请求体、响应体、会话头或账号数据。普通构建与诊断构建需分别验证，额外前缀也可能改变执行时序。
+
+## 110 层再现 #256
+
+- 01:44:40 启动，01:45:19 导航因中断恢复确认暂停，#241 至 #255 共 15 次返图。规则于 01:46:44 更新，稀有度条件降到 2。01:46:45 以 #256 命中 KEEP。01:47:30 再次出现 clear-battle 的 ConnectionError 和 -101。与 #240 首战 KEEP、稀有度 3 的场景对照，导航持续运行、当前 Boss 返图及稀有度 3 均不是复现所必需。
+- 现场 DLL 与该 worktree 当时的普通 Debug 完全一致，SHA256 为 A82DFE2DACA50DC25911AA5B160D3302FB60D12E26435D95D0BCB3DA6CA84384。反编译确认没有安装额外诊断前缀，缺少请求中止标记和关闭调用栈。这个样本说明此前的挂起不依赖额外 10 个诊断 Hook。
+- 01:48:35 非暂停采样中，16 份托管堆留存的 ErrorPopup 快照均有 IsInputBlocked=true、IsClosing=true、ConfirmButtonClickable=true。另有 16 份导航输入为 IsGlobalGuardHandling=true。样本不等于完整逐帧历史，不能断定弹窗从未可用。存活的 PopupService 未持有错误弹窗，已观察到关闭完成。唯一剩余转场仍为 ID 3。
+- 回放测试 BossSettlement_ClosingRetryPopupBlocksWithoutClicking 在仅重试来源下验证，关闭中的窗会让其他自动操作让行，插件不派发重试。相同条件改成 IsClosing=false 时，插件会派发重试。不能通过忽略 IsClosing 来修复未知关闭来源。
+
+在本地排查 worktree 设置了不入库的 IfYouGazeLongIntoAbyss3.csproj.user，使默认的 Debug 和 Release 都保留诊断调用。显式传入 -p:SettlementDiagnostics=false 可在该 worktree 关闭。其他工作区、全新检出仍需显式开启。新增 guard 日志只在状态改变时记录，需对比 SetText、Open、Close、guard 和 dispatch 的先后。
+
+## 110 层 #257 诊断与对照
+
+该轮 DLL 的 SHA256 为 AAE52C6ED2437F0252B63F645272BEE7E83912325BDC3E20FAFB95C49E4DACFA。10 个观测点和原有 9 个弹窗 Hook 均已安装。新进程只评估一次，首战 KEEP，未返图，战败拦截为 0，导航此前因中断确认处于暂停。没有观察到 SL 写入 timeScale。
+
+| 时间 | 事件 |
+| --- | --- |
+| 01:55:41.051 | 110 层 Boss KEEP |
+| 01:56:33.861 | clear-battle Send，管理器超时上限 30 秒 |
+| 01:56:33.875 | Response，单调计时 13 ms，ConnectionError、HTTP 0、无错误文本、idleAbort=False |
+| 01:56:33.877 | ApiManager.Result 入口 code=0，类型 ClientTimeoutError。游戏随后输出 -101 |
+| 01:56:33.888 至 .894 | 请求仅重试弹窗，SetText 时未关闭，Open |
+| 01:56:33.896 至 .897 | PopupService.CloseFrontMostPopup，ErrorPopup.Close |
+| 01:56:33.902 | 首次守卫观察时 closing=True、clickable=True、action=None |
+| 01:56:34.161 | 错误窗已销毁 |
+| 01:56:48.917 | 转场 3 仍存在，加载与遮罩均为 0，timeScale=1 |
+
+本次无需同一进程的既往 SL 即可复现。30 秒请求超时未到，idleAbort 也未置位。失败前没有取到 HTTP 状态，不能据此断言请求是否到达服务器。现场的 3 条本机代理 CLOSE_WAIT 连接都在 01:55:16 至 17 建立。无法把其中某条与本次请求对应。
+
+CloseFrontMostPopup 发生在守卫观察前，未见 Retry 派发。StackTraceUtility 没有返回可用的上游栈。静态交叉引用显示异步 RequestErrorPopup 的状态机调用了 AttachExternalCancellation。游戏互操作程序集把 CancellationToken 包装为仅含一个实例引用的值类型。本机 Il2CppInterop.HarmonySupport 1.5.3 的 GenerateNativeToManagedTrampoline 会转换原方法的全部参数，64 位值类型参数路径使用 Ldarg 和 il2cpp_value_box。即使 Prefix 不接收任何参数也不能排除转换影响。尚未证明实际 token 损坏或取消。
+
+### 对照版 B
+
+在本排查分支定义 SETTLEMENT_DIAGNOSTICS 时，不安装 ExceptionService.ShowApiClientTimeoutRetryOnlyPopupAsync 和 Project_IExceptionService_RequestErrorPopupAsync 两个前缀，保留其他错误处理与战斗逻辑，使用 ApiManager.Result 标记超时诊断计时。失去仅重试来源标记时仍走现有安全检查，不允许未知按钮直接重试。不改时间、不改请求、不绕过关闭状态。额外尝试在栈为空时经 Unity 日志标记关闭入口。
+
+启动核对 comparison=without-async-error-popup-hooks、PopupExceptionHooks 7/7、Settlement 10/10。SHA256 为 B7A4A4E907C4ECF0B4EF82B58BD77C8A2E5D42274D548D4BDB138A9548B3243F。对照期间保持网络和 SL 设置不变。若首次请求成功，则没有触发弹窗路径，不能以此判断关闭问题已解决。若出现相同连接失败后弹窗能等待输入或正常重试，则支持两个前缀之一影响弹窗生命周期，仍不能据此解释初始连接失败。
+
+### 对照结果 #258
+
+两轮均为第一深渊 110 层 Boss，新进程首战 KEEP，自动 SL 开启、返图 0 次、导航暂停，管理器上限 30 秒。两轮首次 clear-battle 均在 13 ms 后报告 ConnectionError、HTTP 0、idleAbort=False。
+
+| 证据 | #257 原弹窗 Hook 9/9 | #258 对照版 7/7 |
+| --- | --- | --- |
+| 错误窗打开 | 01:56:33.894 | 02:03:51.842 |
+| 首次观察 | .902，已经关闭中，action=None | .849，尚未关闭，action=ClickErrorPopupRetry |
+| CloseFrontMostPopup | .896，在守卫检查前 | .859，在重试派发后 |
+| 游戏重新发起结算 | 未见 | 02:03:52.123 |
+| 结果 | 转场 3 挂起 | 02:03:54.011 返回 HTTP 200，耗时 1888 ms，随后转场清零 |
+
+支持停用两个 ExceptionService 异步前缀可以恢复重试，未分别验证哪个前缀导致问题，也没有直接证实 CancellationToken 被错误转换。初次连接错误仍存在。该调整只在排查分支诊断构建生效，主分支及显式关闭诊断的原始构建未变。

@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using Absf.Api;
 using HarmonyLib;
+using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Automation.Unity;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
@@ -22,6 +23,7 @@ internal static class SettlementTrace
     private static bool _readFailed;
     private static SettlementTimeline _timeline = new();
     private static ErrorPopup? _tracked;
+    private static string? _guardState;
     private static IntPtr _sentTask;
     private static long _sentAt;
 
@@ -63,6 +65,7 @@ internal static class SettlementTrace
         _inResult = false;
         _capture = record.CaptureId;
         _readFailed = false;
+        _guardState = null;
         _timeline = new SettlementTimeline();
         _sentTask = IntPtr.Zero;
         _tracked = null;
@@ -97,7 +100,27 @@ internal static class SettlementTrace
     {
         if (_capture == 0) return;
         _tracked = popup;
-        Write("ErrorPopup.SetText");
+        try { Write($"ErrorPopup.SetText closing={popup._IsClosing_k__BackingField}"); }
+        catch (Exception ex) { Failure(ex); }
+    }
+
+    [Conditional(Flag)]
+    internal static void Guard(GlobalPopupSnapshot snapshot, GlobalPopupGuardContext context, GlobalPopupDecision decision)
+    {
+        if (_capture == 0) return;
+        if (snapshot.Kind != GlobalPopupKind.ErrorPopup)
+        {
+            if (_guardState != null) Write("guard no longer sees ErrorPopup");
+            _guardState = null;
+            return;
+        }
+
+        string state = $"closing={snapshot.IsClosing} clickable={snapshot.ConfirmButtonClickable} " +
+            $"blocked={snapshot.IsInputBlocked} sl={context.AbyssSlActive} nav={context.AbyssNavActive} " +
+            $"origin={snapshot.ErrorMetadata?.Origin} disposition={decision.Disposition} action={decision.Action}";
+        if (_guardState == state) return;
+        _guardState = state;
+        Write("guard " + state);
     }
 
     [Conditional(Flag)]
@@ -182,6 +205,8 @@ internal static class SettlementTrace
             var error = __0?.error;
             if (error == null || _capture == 0) return;
             Write($"ApiManager.Result code={error.code} type={error.apiError}");
+            // This arms logging only. The guard still checks the actual button and fatal markers.
+            if (error.apiError == ApiError.ClientTimeoutError) _timeline.OnTimeout();
         }
         catch (Exception ex) { Failure(ex); }
     }
@@ -226,6 +251,7 @@ internal static class SettlementTrace
         {
             string stack = StackTraceUtility.ExtractStackTrace();
             if (!string.IsNullOrWhiteSpace(stack)) Write(stack[..Math.Min(2400, stack.Length)]);
+            else UnityEngine.Debug.Log($"[Settlement] #{_capture} {label}");
         }
         catch (Exception ex) { Failure(ex); }
     }

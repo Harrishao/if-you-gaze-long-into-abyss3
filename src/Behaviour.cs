@@ -183,6 +183,7 @@ public class Behaviour : MonoBehaviour
                 unscaledDt,
                 Mathf.Max(0.55f, PluginConfig.ActionCooldownSeconds.Value));
 
+            SettlementTrace.Guard(guardSnap, guardContext, decision);
             isGlobalGuardHandling = decision.InterceptFrame;
 
             if (decision.TriggerHardPause)
