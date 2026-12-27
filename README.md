@@ -55,10 +55,15 @@
 
 下载[release]()里的最新版本，解压后放入 `dotabyss_x_cl/BepInEx/plugins`
 
+其中体积比较大的一个是包含bepinex的版本
+
 或者复制下面这一段话，发给任意一个ai：
 
 ```
 https://github.com/Harrishao/if-you-gaze-long-into-abyss3
 
-我不知道什么unity，bepinex或il2cpp，但我现在就要用上这个链接里的东西，总之，教会我，而且不要用那些晦涩难懂的语言
+我不知道什么unity，bepinex或il2cpp，但我现在就要用上这个链接里的东西，按照下面的步骤教会我：
+1. 向我解释这是一个dmm games player客户端版游戏插件，页游不能用，手游不能用
+2. 教我如何找到游戏根目录，随后在这步停止，要求我截图给你看
+3. 根据我的截图内容，直接给我要下载的东西的链接，然后告诉我怎么把解压后的东西放到正确的位置上
 ```
