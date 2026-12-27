@@ -391,14 +391,18 @@ test("navigation follows half-screen, stacked and bottom layouts without displac
   const trigger = button(page, "展开底部导航");
   const arrow = trigger.locator(":scope > :first-child");
   const original = await arrow.boundingBox();
-  // Simulate 8px below the work area plus 12px of clearance.
-  await rail.evaluate((el) => el.style.setProperty("--nav-inset", "20px"));
-  expect((await arrow.boundingBox())!.y).toBe(original!.y - 20);
+  // Work area ends at y=843, seven pixels above the client bottom.
+  await rail.evaluate((el) => el.style.setProperty("--nav-inset", "8px"));
+  const base = await trigger.evaluate((el) =>
+    el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el, "::before").bottom),
+  );
+  expect(base).toBe(842);
+  expect((await arrow.boundingBox())!.y).toBeLessThan(original!.y);
   await page.mouse.move(315, 849);
   await expect(nav(page)).toBeVisible();
   await nav(page).hover();
   const menu = (await nav(page).boundingBox())!;
-  expect(menu.y + menu.height).toBeLessThanOrEqual(830);
+  expect(menu.y + menu.height).toBeLessThanOrEqual(842);
   expect(await chart.boundingBox()).toEqual(before);
   await page.mouse.move(100, 100);
   await expect(nav(page)).toBeHidden();

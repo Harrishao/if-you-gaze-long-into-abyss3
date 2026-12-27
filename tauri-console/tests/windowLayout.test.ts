@@ -8,11 +8,11 @@ import {
 } from "../src/windowLayout";
 
 describe("windowLayout", () => {
-  it("keeps the bottom navigation clear of the work area edge in logical pixels", () => {
-    expect(navigationInset(1035, 1050, 1)).toBe(0);
-    expect(navigationInset(1050, 1050, 1)).toBe(12);
-    expect(navigationInset(1058, 1050, 1)).toBe(20);
-    expect(navigationInset(-30, -45, 1.5)).toBe(22);
+  it("leaves one physical pixel above the taskbar and keeps the default frame when detached", () => {
+    expect(navigationInset(1035, 1050, 1)).toBeNull();
+    expect(navigationInset(1050, 1050, 1)).toBe(1);
+    expect(navigationInset(1057, 1050, 1)).toBe(8);
+    expect(navigationInset(-30, -45, 1.5)).toBeCloseTo(16 / 1.5);
     expect(navigationInset(2000, 1050, 1)).toBe(60);
   });
 

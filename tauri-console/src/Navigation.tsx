@@ -50,7 +50,7 @@ export function Navigation({ section, select }: { section: Section; select: (key
   const floating = mode === "bottom";
   useEffect(() => {
     if (!floating) return;
-    return watchNavigationInset((px) => root.current?.style.setProperty("--nav-inset", px + "px"));
+    return watchNavigationInset((px) => root.current?.style.setProperty("--nav-inset", px === null ? null : px + "px"));
   }, [floating]);
   const cancel = () => window.clearTimeout(timer.current);
   const close = () => {

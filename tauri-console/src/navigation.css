@@ -88,7 +88,7 @@
   }
   & .iy-navigation[data-mode="bottom"] {
     /* Lift the arrow and menu together while keeping the bottom edge hoverable. */
-    --handle-base: calc(var(--frame) + var(--nav-inset, 0px));
+    --handle-base: var(--nav-inset, var(--frame));
     position: absolute;
     inset: auto 0 calc(-1 * var(--frame));
     display: flex;
@@ -152,7 +152,7 @@
     }
     @media (prefers-reduced-motion: reduce) { & nav { transition: none } }
     @media (pointer: coarse) {
-      &:not([data-open="true"]) .iy-handle { height: calc(44px + var(--nav-inset, 0px)); align-items: end; padding-bottom: calc(var(--handle-base) + 2px) }
+      &:not([data-open="true"]) .iy-handle { height: max(44px, calc(44px + var(--handle-base) - var(--frame))); align-items: end; padding-bottom: calc(var(--handle-base) + 2px) }
     }
   }
   &[data-theme="game"] .iy-navigation {
