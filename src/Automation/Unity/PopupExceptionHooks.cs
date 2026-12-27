@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using Absf;
+using Absf.Api;
 using HarmonyLib;
 using IfYouGazeLongIntoAbyss3.Automation.Core;
 using Project;
@@ -15,28 +16,16 @@ public static class PopupExceptionHooks
 {
     public const string HarmonyId = "com.harrishao.if-you-gaze-long-into-abyss3.popup-exception-hooks";
     private const int MaxTrackedEntries = 32;
-    private static readonly TimeSpan PendingOriginTtl = TimeSpan.FromSeconds(15);
-
-    private sealed record PendingOriginRecord(
-        ErrorPopupOriginKind Origin,
-        ErrorCodeCategory CodeCategory,
-        int ErrorCode,
-        bool HasRetryCallback,
-        string? FatalTitle,
-        string? FatalMessage,
-        DateTimeOffset CapturedAtUtc);
 
     private static readonly object Gate = new();
     private static readonly Dictionary<IntPtr, (string? Title, string? Body)> OriginalTexts = new();
     private static readonly Queue<IntPtr> OriginalTextOrder = new();
-    private static readonly Dictionary<IntPtr, PendingOriginRecord> ErrorOriginByPopupPtr = new();
-    private static readonly Queue<IntPtr> ErrorOriginOrder = new();
+    private static readonly ErrorPopupOriginTracker OriginTracker = new(MaxTrackedEntries);
     private static readonly Dictionary<IntPtr, bool> RecommendIsNotifyByPopupPtr = new();
     private static readonly Queue<IntPtr> RecommendOrder = new();
 
     private static bool _installed;
     private static Harmony? _harmony;
-    private static PendingOriginRecord? _pendingOrigin;
 
     public static void Install()
     {
@@ -49,35 +38,27 @@ public static class PopupExceptionHooks
         int patched = 0;
         int total = 0;
 
+        // Avoid patching methods with 8-byte Il2CppSystem.ValueType parameters (e.g. CancellationToken):
+        // Il2CppInterop.HarmonySupport 1.5.3 unconditionally marshals every original parameter on Windows x64
+        // using Ldarg + il2cpp_value_box, corrupting by-value structs even when the prefix declares no parameters.
+        // ExceptionService.ShowApiClientTimeoutRetryOnlyPopupAsync, Project_IExceptionService_RequestErrorPopupAsync,
+        // and AppSceneManager.OnSceneFatalExceptionAsync are intentionally NOT hooked.
+
+        // Reference-type HttpResult parameter is safe and replaces ShowApiClientTimeoutRetryOnlyPopupAsync origin tracking.
         TryPatchPrefix(
             ref total,
             ref patched,
-            "ExceptionService.ShowApiClientTimeoutRetryOnlyPopupAsync",
-            () => AccessTools.DeclaredMethod(typeof(ExceptionService), nameof(ExceptionService.ShowApiClientTimeoutRetryOnlyPopupAsync)),
-            nameof(OnShowApiClientTimeoutRetryOnlyPrefix));
+            "ApiManager.Result",
+            () => AccessTools.DeclaredMethod(typeof(ApiManager), nameof(ApiManager.Result), new[] { typeof(HttpResult) }),
+            nameof(OnApiManagerResultPrefix));
 
-        // Zero-parameter prefixes avoid marshaling Il2CppSystem.ValueType (Project.ErrorParam).
+        // Project.ErrorParam has 9 fields (> 8 bytes), so Windows x64 ABI passes it by pointer, matching Ldarg + il2cpp_value_box.
         TryPatchPrefix(
             ref total,
             ref patched,
             "ExceptionService.Project_IExceptionService_RequestErrorPopup",
             () => AccessTools.DeclaredMethod(typeof(ExceptionService), nameof(ExceptionService.Project_IExceptionService_RequestErrorPopup)),
             nameof(OnRequestErrorPopupVoidPrefix));
-
-        TryPatchPrefix(
-            ref total,
-            ref patched,
-            "ExceptionService.Project_IExceptionService_RequestErrorPopupAsync",
-            () => AccessTools.DeclaredMethod(typeof(ExceptionService), nameof(ExceptionService.Project_IExceptionService_RequestErrorPopupAsync)),
-            nameof(OnRequestErrorPopupAsyncPrefix));
-
-        // Omit CancellationToken struct parameter; only bind reference-type FatalException.
-        TryPatchPrefix(
-            ref total,
-            ref patched,
-            "AppSceneManager.OnSceneFatalExceptionAsync",
-            () => AccessTools.DeclaredMethod(typeof(AppSceneManager), nameof(AppSceneManager.OnSceneFatalExceptionAsync)),
-            nameof(OnSceneFatalExceptionPrefix));
 
         TryPatchPrefix(
             ref total,
@@ -130,32 +111,8 @@ public static class PopupExceptionHooks
 
         lock (Gate)
         {
-            PendingOriginRecord? origin = null;
-            if (ErrorOriginByPopupPtr.TryGetValue(ptr, out PendingOriginRecord? bound) &&
-                now - bound.CapturedAtUtc <= TimeSpan.FromMinutes(10))
-            {
-                origin = bound;
-            }
-            else if (_pendingOrigin != null && now - _pendingOrigin.CapturedAtUtc <= PendingOriginTtl)
-            {
-                origin = _pendingOrigin;
-                SetBounded(ErrorOriginByPopupPtr, ErrorOriginOrder, ptr, origin);
-                _pendingOrigin = null;
-            }
-
             OriginalTexts.TryGetValue(ptr, out var textEntry);
-            if (origin == null && textEntry.Title == null && textEntry.Body == null)
-            {
-                return null;
-            }
-
-            return new ErrorPopupHookMetadata(
-                Origin: origin?.Origin ?? ErrorPopupOriginKind.Unknown,
-                CodeCategory: origin?.CodeCategory ?? ErrorCodeCategory.None,
-                ErrorCode: origin?.ErrorCode ?? 0,
-                HasRetryCallback: origin?.HasRetryCallback ?? false,
-                OriginalTitle: textEntry.Title ?? origin?.FatalTitle,
-                OriginalMessage: textEntry.Body ?? origin?.FatalMessage);
+            return OriginTracker.TryGetMetadata(ptr.ToInt64(), textEntry.Title, textEntry.Body, now);
         }
     }
 
@@ -241,20 +198,37 @@ public static class PopupExceptionHooks
         }
     }
 
-    private static void OnShowApiClientTimeoutRetryOnlyPrefix()
+    private static void OnApiManagerResultPrefix(HttpResult? __0)
     {
         try
         {
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            HttpError? error = __0?.error;
+            if (error == null)
+            {
+                lock (Gate)
+                {
+                    OriginTracker.RecordApiResult(ApiResultErrorKind.None, ErrorCodeCategory.None, 0, now);
+                }
+
+                return;
+            }
+
+            ApiResultErrorKind errorKind = error.apiError switch
+            {
+                ApiError.ClientTimeoutError => ApiResultErrorKind.ClientTimeoutError,
+                ApiError.WafCaptchaRequired => ApiResultErrorKind.WafCaptchaRequired,
+                _ => ApiResultErrorKind.OtherApiError
+            };
+            int rawCode = error.code;
+            ErrorCodeCategory category = ClassifyErrorCode(rawCode);
+            int recordedCode = rawCode != 0
+                ? rawCode
+                : (errorKind == ApiResultErrorKind.ClientTimeoutError ? EngineErrorCode.Api_ClientTimeout : 0);
+
             lock (Gate)
             {
-                _pendingOrigin = new PendingOriginRecord(
-                    Origin: ErrorPopupOriginKind.ClientTimeoutRetryOnly,
-                    CodeCategory: ErrorCodeCategory.RetryableTransient,
-                    ErrorCode: EngineErrorCode.Api_ClientTimeout,
-                    HasRetryCallback: true,
-                    FatalTitle: null,
-                    FatalMessage: null,
-                    CapturedAtUtc: DateTimeOffset.UtcNow);
+                OriginTracker.RecordApiResult(errorKind, category, recordedCode, now);
             }
         }
         catch
@@ -269,81 +243,7 @@ public static class PopupExceptionHooks
         {
             lock (Gate)
             {
-                _pendingOrigin = new PendingOriginRecord(
-                    Origin: ErrorPopupOriginKind.VoidRebootRequest,
-                    CodeCategory: ErrorCodeCategory.FatalNonRetryable,
-                    ErrorCode: 0,
-                    HasRetryCallback: false,
-                    FatalTitle: null,
-                    FatalMessage: null,
-                    CapturedAtUtc: DateTimeOffset.UtcNow);
-            }
-        }
-        catch
-        {
-            // Keep game flow untouched.
-        }
-    }
-
-    private static void OnRequestErrorPopupAsyncPrefix()
-    {
-        try
-        {
-            lock (Gate)
-            {
-                DateTimeOffset now = DateTimeOffset.UtcNow;
-                // Do not overwrite a more specific origin captured moments ago (ClientTimeoutRetryOnly / FatalException*).
-                if (_pendingOrigin != null &&
-                    now - _pendingOrigin.CapturedAtUtc <= TimeSpan.FromSeconds(2) &&
-                    _pendingOrigin.Origin is ErrorPopupOriginKind.ClientTimeoutRetryOnly
-                        or ErrorPopupOriginKind.FatalExceptionWithRetry
-                        or ErrorPopupOriginKind.FatalExceptionNoRetry)
-                {
-                    return;
-                }
-
-                _pendingOrigin = new PendingOriginRecord(
-                    Origin: ErrorPopupOriginKind.AsyncRequest,
-                    CodeCategory: ErrorCodeCategory.Unknown,
-                    ErrorCode: 0,
-                    HasRetryCallback: false,
-                    FatalTitle: null,
-                    FatalMessage: null,
-                    CapturedAtUtc: now);
-            }
-        }
-        catch
-        {
-            // Keep game flow untouched.
-        }
-    }
-
-    private static void OnSceneFatalExceptionPrefix(FatalException? ex)
-    {
-        if (ex == null)
-        {
-            return;
-        }
-
-        try
-        {
-            int code = ex.ErrorCode;
-            bool hasRetry = ex.Retry != null;
-            ErrorCodeCategory category = ClassifyErrorCode(code);
-            ErrorPopupOriginKind origin = hasRetry
-                ? ErrorPopupOriginKind.FatalExceptionWithRetry
-                : ErrorPopupOriginKind.FatalExceptionNoRetry;
-
-            lock (Gate)
-            {
-                _pendingOrigin = new PendingOriginRecord(
-                    Origin: origin,
-                    CodeCategory: category,
-                    ErrorCode: code,
-                    HasRetryCallback: hasRetry,
-                    FatalTitle: ex.Title,
-                    FatalMessage: ex.Message,
-                    CapturedAtUtc: DateTimeOffset.UtcNow);
+                OriginTracker.RecordVoidRebootRequest(DateTimeOffset.UtcNow);
             }
         }
         catch
@@ -366,11 +266,7 @@ public static class PopupExceptionHooks
             lock (Gate)
             {
                 SetBounded(OriginalTexts, OriginalTextOrder, ptr, (title, text));
-                if (_pendingOrigin != null && now - _pendingOrigin.CapturedAtUtc <= PendingOriginTtl)
-                {
-                    SetBounded(ErrorOriginByPopupPtr, ErrorOriginOrder, ptr, _pendingOrigin);
-                    _pendingOrigin = null;
-                }
+                OriginTracker.BindPendingToPopup(ptr.ToInt64(), now);
             }
         }
         catch

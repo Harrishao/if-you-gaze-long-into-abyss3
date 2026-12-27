@@ -29,6 +29,9 @@
   - `BattleQuestType`（含 `Nether1=110` / `Nether2=111`）与两套 `StageDetailData.Initialize` 挂钩点
   - `NetherItemInfoProvider` 强类型元数据查询与稳定聚合 Key 口径
   - `NetherDataStore.GetNetherData(NetherType)` 与新版 `NetherUtility` 签名变更
+- [深渊 Boss 结算超时卡死排查与修复](./boss-settlement-timeout.md)
+  - `#257` / `#258` 对照实证与 `Il2CppInterop.HarmonySupport 1.5.3` Windows x64 值类型参数缺陷
+  - 全仓 `CancellationToken` Hook 审计移除与 `ApiManager.Result(HttpResult)` 来源跟踪替代方案
 
 ---
 

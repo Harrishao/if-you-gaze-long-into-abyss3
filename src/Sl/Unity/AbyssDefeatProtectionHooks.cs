@@ -1,7 +1,6 @@
 using System;
 using System.Reflection;
 using Absf;
-using Cysharp.Threading.Tasks;
 using HarmonyLib;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 using Project;
@@ -29,7 +28,6 @@ public static class AbyssDefeatProtectionHooks
 
         _harmony = new Harmony(HarmonyId);
         int primaryPatched = 0;
-        int optionalPatched = 0;
 
         MethodInfo? defeatStateBegin = AccessTools.Method(
             typeof(ResultDefeatState),
@@ -79,41 +77,13 @@ public static class AbyssDefeatProtectionHooks
             Plugin.Log.LogWarning("[AbyssDefeatProtection] Failed to locate ExplorationAreaManager.ResultTimeOver().");
         }
 
-        // Optional defense-in-depth UniTask hooks (degrade gracefully if IL2CPP patching fails).
-        try
-        {
-            MethodInfo? defeatSeq = AccessTools.Method(typeof(ResultDefeatState), "SequenceAsync");
-            if (defeatSeq != null)
-            {
-                _harmony.Patch(
-                    defeatSeq,
-                    prefix: new HarmonyMethod(typeof(AbyssDefeatProtectionHooks), nameof(ResultDefeatStateSequencePrefix)));
-                optionalPatched++;
-            }
-        }
-        catch (Exception ex)
-        {
-            Plugin.Log.LogWarning($"[AbyssDefeatProtection] Optional hook ResultDefeatState.SequenceAsync skipped: {ex.Message}");
-        }
-
-        try
-        {
-            MethodInfo? transitionAsync = AccessTools.Method(typeof(ResultBehaviourBase), "TransitionAsync");
-            if (transitionAsync != null)
-            {
-                _harmony.Patch(
-                    transitionAsync,
-                    prefix: new HarmonyMethod(typeof(AbyssDefeatProtectionHooks), nameof(ResultBehaviourTransitionPrefix)));
-                optionalPatched++;
-            }
-        }
-        catch (Exception ex)
-        {
-            Plugin.Log.LogWarning($"[AbyssDefeatProtection] Optional hook ResultBehaviourBase.TransitionAsync skipped: {ex.Message}");
-        }
+        // Do NOT patch ResultDefeatState.SequenceAsync or ResultBehaviourBase.TransitionAsync:
+        // both accept an 8-byte CancellationToken (Il2CppSystem.ValueType). On Windows x64,
+        // Il2CppInterop.HarmonySupport 1.5.3 unconditionally marshals every original parameter
+        // using Ldarg + il2cpp_value_box, corrupting by-value structs even when omitted by the prefix.
 
         _installed = true;
-        Plugin.Log.LogInfo($"[AbyssDefeatProtection] Installed primary={primaryPatched}/3, optional={optionalPatched}/2 hooks.");
+        Plugin.Log.LogInfo($"[AbyssDefeatProtection] Installed primary={primaryPatched}/3 hooks.");
     }
 
     private static bool OnDefeatTriggered(string triggerName)
@@ -171,29 +141,4 @@ public static class AbyssDefeatProtectionHooks
 
     private static bool AreaManagerResultTimeOverPrefix() =>
         OnDefeatTriggered("ExplorationAreaManager.ResultTimeOver");
-
-    private static bool ResultDefeatStateSequencePrefix(ref UniTask __result)
-    {
-        if (!OnDefeatTriggered("ResultDefeatState.SequenceAsync"))
-        {
-            __result = UniTask.CompletedTask;
-            return false;
-        }
-
-        return true;
-    }
-
-    private static bool ResultBehaviourTransitionPrefix(BattleResultType resultType, ref UniTask __result)
-    {
-        if (resultType is BattleResultType.Lose or BattleResultType.TimeUp)
-        {
-            if (!OnDefeatTriggered($"ResultBehaviourBase.TransitionAsync({resultType})"))
-            {
-                __result = UniTask.CompletedTask;
-                return false;
-            }
-        }
-
-        return true;
-    }
 }

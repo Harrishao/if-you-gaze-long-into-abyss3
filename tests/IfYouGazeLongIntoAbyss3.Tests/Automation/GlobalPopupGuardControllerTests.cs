@@ -12,6 +12,57 @@ public class GlobalPopupGuardControllerTests
         new(AutoDismissPopupsEnabled: true);
 
     [Fact]
+    public void BossSettlement_ClosingRetryPopupBlocksWithoutClicking()
+    {
+        var guard = new GlobalPopupGuardController();
+        var context = new GlobalPopupGuardContext(AutoDismissPopupsEnabled: true, AbyssSlActive: true);
+        var closing = new GlobalPopupSnapshot(
+            RawSceneName: "ExplorarionNetherResult", IsInputBlocked: true,
+            Kind: GlobalPopupKind.ErrorPopup, TypeName: "Project.ErrorPopup",
+            IsClosing: true, ConfirmButtonClickable: true,
+            ErrorMetadata: new ErrorPopupHookMetadata(
+                ErrorPopupOriginKind.ClientTimeoutRetryOnly, ErrorCodeCategory.RetryableTransient,
+                -101, true, null, "通信がタイムアウトしました。"));
+
+        for (int i = 0; i < 16; i++)
+        {
+            var result = guard.Tick(closing, context, 0.016f);
+            Assert.True(result.InterceptFrame);
+            Assert.Equal(GlobalPopupActionKind.None, result.Action);
+        }
+
+        var gone = guard.Tick(new GlobalPopupSnapshot(
+            RawSceneName: closing.RawSceneName, IsInputBlocked: true), context, 0.016f);
+        Assert.False(gone.InterceptFrame);
+        Assert.Equal(0, guard.RetriedCount);
+        Assert.Equal(GlobalPopupActionKind.ClickErrorPopupRetry,
+            guard.Tick(closing with { IsClosing = false }, context, 0.016f).Action);
+    }
+
+    [Theory]
+    [InlineData("リトライ", GlobalPopupActionKind.ClickErrorPopupRetry, false)]
+    [InlineData("重试", GlobalPopupActionKind.ClickErrorPopupRetry, false)]
+    [InlineData("タイトルへ", GlobalPopupActionKind.None, true)]
+    [InlineData("", GlobalPopupActionKind.None, true)]
+    public void BossSettlement_NoAsyncOrigin_RequiresRecognizedRetryButton(
+        string label, GlobalPopupActionKind action, bool paused)
+    {
+        var guard = new GlobalPopupGuardController();
+        var context = new GlobalPopupGuardContext(AutoDismissPopupsEnabled: true, AbyssSlActive: true);
+        var snapshot = new GlobalPopupSnapshot(
+            RawSceneName: "ExplorarionNetherResult", IsInputBlocked: true,
+            Kind: GlobalPopupKind.ErrorPopup, TypeName: "Project.ErrorPopup",
+            ConfirmButtonText: label, ConfirmButtonClickable: true,
+            HookedOriginalBody: "通信がタイムアウトしました。",
+            ErrorMetadata: new ErrorPopupHookMetadata(ErrorPopupOriginKind.Unknown,
+                ErrorCodeCategory.None, 0, false, null, "通信がタイムアウトしました。"));
+
+        var decision = guard.Tick(snapshot, context, 0.016f);
+        Assert.Equal(action, decision.Action);
+        Assert.Equal(paused, decision.TriggerHardPause);
+    }
+
+    [Fact]
     public void RetrySystemError_BypassesInputBlocked_UsesBackoff_AndEscalatesAfterMaxRetries()
     {
         var guard = new GlobalPopupGuardController { MaxErrorRetries = 5 };
@@ -221,4 +272,5 @@ public class GlobalPopupGuardControllerTests
         Assert.Equal(1, guard.DismissedCount);
         Assert.True(guard.Tick(captcha, ctx, 0.1f).TriggerHardPause);
     }
+
 }
