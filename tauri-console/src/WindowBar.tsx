@@ -5,13 +5,6 @@ import { Minus, Square, X } from "lucide-react";
 import { SettingsPanel, type Appearance } from "./Appearance";
 import type { Plugin } from "./plugin";
 
-const emblemIcon = Object.values(
-  import.meta.glob<string>(
-    "../../../if-you-gaze-long-into-abyss2/tools/all_sprites_dump/CommonUI_hd/Icon_Emblem_Luxnova_L.png",
-    { eager: true, import: "default" },
-  ),
-)[0];
-
 const win = isTauri() ? getCurrentWindow() : null;
 
 const voices = Object.values(
@@ -93,7 +86,7 @@ export function WindowBar({ plugin, appearance }: { plugin: Plugin; appearance: 
     <header className="ac-line ac-title" data-tauri-drag-region>
       <img
         className="ac-brand-logo"
-        src={emblemIcon ?? "/logo.svg"}
+        src="/logo.png"
         width={24}
         height={24}
         alt=""
