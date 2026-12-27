@@ -465,6 +465,7 @@ public static class GameActionExecutor
         }
 
         AppButton? confirmBtn = GameStateObserver.ResolvePopupConfirmButton(errorPopup);
+        Diagnostics.SettlementTrace.Retry();
         return TryClickAppButton(confirmBtn, "ErrorPopup.Retry");
     }
 

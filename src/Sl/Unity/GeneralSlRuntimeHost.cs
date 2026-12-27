@@ -244,6 +244,7 @@ public static class GeneralSlRuntimeHost
         {
             if (Time.timeScale == 0f)
             {
+                Diagnostics.SettlementTrace.Scale(1f, "general");
                 Time.timeScale = 1f;
             }
         }
@@ -1037,6 +1038,7 @@ public static class GeneralSlRuntimeHost
         {
             if (!_isCombatTimeFrozen)
             {
+                Diagnostics.SettlementTrace.Scale(0f, "general");
                 Time.timeScale = 0f;
                 _isCombatTimeFrozen = true;
             }

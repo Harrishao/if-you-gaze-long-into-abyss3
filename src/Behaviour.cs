@@ -158,6 +158,7 @@ public class Behaviour : MonoBehaviour
         bool washing = WashHost.Active;
         WashHost.Tick(unscaledDt);
         LootRuntimeHost.PumpMainThread();
+        SettlementTrace.Tick(unscaledDt);
 
         var guardContext = new GlobalPopupGuardContext(
             AutoDismissPopupsEnabled: PluginConfig.EnableAutoDismissPopups.Value,

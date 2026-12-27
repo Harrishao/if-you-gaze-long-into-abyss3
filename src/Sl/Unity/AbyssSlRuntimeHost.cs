@@ -187,6 +187,7 @@ public static class AbyssSlRuntimeHost
                 Gate.CancelReturn();
                 _recentReturnWindowRemaining = 20f;
                 NetherUtility.TransitionNetherFloorSelectionScene(netherType, false, null);
+                Diagnostics.SettlementTrace.ReturnedToMap();
                 Plugin.Log.LogInfo($"[AbyssSL] Returning to {targetMode.ToKey()} map via TransitionNetherFloorSelectionScene.");
             }
             catch (Exception ex)
@@ -221,6 +222,7 @@ public static class AbyssSlRuntimeHost
         {
             if (_isCombatTimeFrozen || Time.timeScale == 0f)
             {
+                Diagnostics.SettlementTrace.Scale(1f, "abyss");
                 Time.timeScale = 1f;
                 _isCombatTimeFrozen = false;
             }
@@ -320,6 +322,7 @@ public static class AbyssSlRuntimeHost
                 Plugin.Log.LogWarning($"[AbyssSL] {eval.Warnings[i]}");
             }
 
+            Diagnostics.SettlementTrace.Capture(record, eval.Decision);
             switch (eval.Decision)
             {
                 case SlDecisionKind.PassThrough:
@@ -399,6 +402,7 @@ public static class AbyssSlRuntimeHost
         {
             if (!_isCombatTimeFrozen)
             {
+                Diagnostics.SettlementTrace.Scale(0f, "abyss");
                 Time.timeScale = 0f;
                 _isCombatTimeFrozen = true;
             }

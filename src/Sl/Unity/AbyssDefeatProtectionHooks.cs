@@ -152,6 +152,7 @@ public static class AbyssDefeatProtectionHooks
 
         try
         {
+            Diagnostics.SettlementTrace.Scale(1f, "defeat");
             Time.timeScale = 1f;
             SceneTransitionUtility.ChangeSceneTop(TransitionSceneId.Home, SceneLoadMode.NewSceneClearHistory);
         }

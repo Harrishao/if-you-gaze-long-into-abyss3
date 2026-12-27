@@ -243,6 +243,7 @@ public static class PopupExceptionHooks
 
     private static void OnShowApiClientTimeoutRetryOnlyPrefix()
     {
+        Diagnostics.SettlementTrace.Timeout();
         try
         {
             lock (Gate)
@@ -361,6 +362,7 @@ public static class PopupExceptionHooks
 
         try
         {
+            Diagnostics.SettlementTrace.ErrorText(__instance);
             IntPtr ptr = __instance.Pointer;
             DateTimeOffset now = DateTimeOffset.UtcNow;
             lock (Gate)

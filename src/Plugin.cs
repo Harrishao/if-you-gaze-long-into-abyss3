@@ -35,6 +35,7 @@ public class Plugin : BasePlugin
         GeneralSlRuntimeHost.Initialize();
         AbyssNavRuntimeHost.Initialize();
         PopupExceptionHooks.Install();
+        SettlementTrace.Install();
         Reappraisal.Unity.AppraisalHooks.Install();
 
         ClassInjector.RegisterTypeInIl2Cpp<Behaviour>();
