@@ -228,6 +228,7 @@ public static class AbyssNavRuntimeHost
                     IsBattleActive = isBattleActive,
                     IsAbyssSlBusy = isSlBusy,
                     ActivePopup = popupSnap.Kind,
+                    HintInstanceId = popupSnap.HintInstanceId,
                     ActivePopupEventOptions = popupSnap.EventOptions,
                     ActivePopupShopItems = popupSnap.ShopItems,
                     ReturnItems = popupSnap.ReturnItems,

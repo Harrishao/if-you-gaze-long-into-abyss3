@@ -149,6 +149,7 @@ public sealed class AbyssNavCoordinatorTests
             UnscaledDeltaTime = 0.25f,
             IsInNetherMapScene = true,
             MapSnapshot = MakeSimpleMap(),
+            HintInstanceId = 42,
             ActivePopup = AbyssNavPopupKind.FloorEventHintBoxPopup
         };
         Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
@@ -159,6 +160,68 @@ public sealed class AbyssNavCoordinatorTests
         Assert.Equal(AbyssNavCommandKind.ClickMapNode, coordinator.Tick(frame).Kind);
         frame.ActivePopup = AbyssNavPopupKind.HintBoxPopup;
         Assert.Equal(AbyssNavCommandKind.DismissPopup, coordinator.Tick(frame).Kind);
+    }
+
+    [Fact]
+    public void Tick_Hint_LimitsAttemptsPerInstanceAndWaitsForNewHintToSettle()
+    {
+        var coordinator = new AbyssNavCoordinator();
+        coordinator.SetEnabled(true);
+        var frame = new AbyssNavFrameInput
+        {
+            UnscaledDeltaTime = 1f,
+            ActivePopup = AbyssNavPopupKind.FloorEventHintBoxPopup,
+            HintInstanceId = 17,
+            ActivePopupBlockingReason = "等待输入遮罩消失"
+        };
+        for (int i = 0; i < 5; i++)
+            Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.ActivePopupBlockingReason = null;
+        for (int i = 1; i <= 3; i++)
+        {
+            var cmd = coordinator.Tick(frame);
+            Assert.Equal(AbyssNavCommandKind.DismissFloorEventHint, cmd.Kind);
+            Assert.Equal(17, cmd.HintInstanceId);
+            Assert.Equal(i, cmd.HintAttempt);
+            coordinator.NotifyCommandExecutionFailed(cmd);
+        }
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        frame.HintInstanceId = 18;
+        frame.UnscaledDeltaTime = 0.25f;
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+        Assert.Equal(1, coordinator.Tick(frame).HintAttempt);
+        frame.HintInstanceId = 0;
+        frame.UnscaledDeltaTime = 1f;
+        Assert.Equal(AbyssNavCommandKind.None, coordinator.Tick(frame).Kind);
+    }
+
+    [Fact]
+    public void HintPolicy_RecognizesSingleCloseHintsWithoutDependingOnTextOrLayout()
+    {
+        const string type = "Project.Nether.NetherFloorEventHintBox.NetherFloorEventHintBoxPopup";
+        const string name = "Popup_HintBoxNetherEvent(Clone)";
+        const string close = "FullScreenCloseButton";
+        Assert.True(AbyssHintPolicy.Matches("Nether", type, name, true, 1, close));
+        Assert.True(AbyssHintPolicy.Matches("Nether", "Project.Outgame.HintBoxPopup", "Popup_HintBox", true, 1, close));
+        Assert.True(AbyssHintPolicy.Matches("Nether", "Project.Nether.OtherHintBoxPopup", "Other", true, 1, close));
+        Assert.True(AbyssHintPolicy.Matches("Nether", "Project.Nether.OtherPopup", "Popup_HintBoxReward", true, 1, close));
+        Assert.False(AbyssHintPolicy.Matches("Home", type, name, true, 1, close));
+        Assert.False(AbyssHintPolicy.Matches("Nether", type, name, false, 1, close));
+        Assert.False(AbyssHintPolicy.Matches("Nether", type, name, true, 2, close));
+        Assert.False(AbyssHintPolicy.Matches("Nether", type, name, true, 1, "Button_Confirm"));
+        Assert.False(AbyssHintPolicy.Matches("Nether", "Project.Nether.ShopPopup", "Shop", true, 1, close));
+        Assert.False(AbyssHintPolicy.Matches("Nether", "Project.ErrorPopup", name, true, 1, close));
+    }
+
+    [Theory]
+    [InlineData(true, true, 1, AbyssHintTarget.CloseButton)]
+    [InlineData(true, true, 2, AbyssHintTarget.TouchArea)]
+    [InlineData(true, false, 2, AbyssHintTarget.CloseButton)]
+    [InlineData(false, true, 1, AbyssHintTarget.TouchArea)]
+    [InlineData(false, false, 2, AbyssHintTarget.None)]
+    public void HintPolicy_UsesOnlyVerifiedTargets(bool close, bool verifiedTouch, int attempt, AbyssHintTarget target)
+    {
+        Assert.Equal(target, AbyssHintPolicy.ChooseTarget(close, verifiedTouch, attempt));
     }
 
     [Fact]

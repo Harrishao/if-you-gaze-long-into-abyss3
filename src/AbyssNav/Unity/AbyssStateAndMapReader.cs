@@ -53,6 +53,7 @@ namespace IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
 public sealed class AbyssActivePopupSnapshot
 {
     public AbyssNavPopupKind Kind { get; init; } = AbyssNavPopupKind.None;
+    public long HintInstanceId { get; init; }
     public List<AbyssEventOptionSnapshot>? EventOptions { get; init; }
     public List<AbyssShopItemSnapshot>? ShopItems { get; init; }
     public AbyssReturnItemsSnapshot? ReturnItems { get; init; }
@@ -724,6 +725,28 @@ public static class AbyssStateAndMapReader
         string? inventorySignature = ReadInventorySignature(activeNetherType, store);
         PopupBase? frontMost = TryGetFrontMostPopup();
         AbyssNavPopupKind kind = ResolveTopPopupKind(frontMost, out string? blockingReason);
+        if (kind is AbyssNavPopupKind.FloorEventHintBoxPopup or AbyssNavPopupKind.UnknownBlockingPopup ||
+            (kind == AbyssNavPopupKind.HintBoxPopup && SceneManager.GetActiveScene().name == "Nether"))
+        {
+            var close = frontMost != null ? FindHintClose(frontMost) : null;
+            if (close == null)
+            {
+                return new AbyssActivePopupSnapshot
+                {
+                    Kind = AbyssNavPopupKind.UnknownBlockingPopup,
+                    InventorySignature = inventorySignature
+                };
+            }
+
+            return new AbyssActivePopupSnapshot
+            {
+                Kind = AbyssNavPopupKind.FloorEventHintBoxPopup,
+                HintInstanceId = SafeGetInstanceId(frontMost!),
+                BlockingReason = !close.interactable || GameStateObserver.DetectInputBlocked()
+                    ? "等待深渊提示允许点击" : null,
+                InventorySignature = inventorySignature
+            };
+        }
         if (kind == AbyssNavPopupKind.None)
         {
             return new AbyssActivePopupSnapshot
@@ -901,6 +924,25 @@ public static class AbyssStateAndMapReader
         for (int i = 0; i < indices.Length; i++) indices[i] = selected[i];
         confirm = FindChildAppButton(popup.transform, "Anim/Contnet/ItemList/Popup_ButtonSet2/Button_Confirm");
         return new AbyssReturnItemsSnapshot(items.Count, list._maxSelectedCount, indices, IsAppButtonReady(confirm));
+    }
+
+    internal static UnityEngine.UI.Button? FindHintClose(PopupBase popup)
+    {
+        string typeName = popup.GetIl2CppType()?.FullName ?? string.Empty;
+        string popupName = popup.gameObject.name;
+        if (!AbyssHintPolicy.IsHintFamily(typeName, popupName)) return null;
+
+        Transform? parent = popup.transform.parent;
+        var service = parent?.GetComponentInParent<PopupService>();
+        bool normalRoot = parent != null && service != null && parent == service._normalPopupRoot;
+        // Include disabled choices so an opening animation cannot turn a decision into a notice.
+        var controls = popup.GetComponentsInChildren<UnityEngine.UI.Selectable>(includeInactive: true);
+        var close = controls.Length == 1 ? controls[0]?.TryCast<UnityEngine.UI.Button>() : null;
+        return close != null && close.gameObject.activeInHierarchy &&
+               AbyssHintPolicy.Matches(SceneManager.GetActiveScene().name, typeName, popupName,
+                   normalRoot, controls.Length, close.gameObject.name)
+            ? close
+            : null;
     }
 
     private static AbyssNavPopupKind ResolveTopPopupKind(PopupBase? frontMost, out string? blockingReason)

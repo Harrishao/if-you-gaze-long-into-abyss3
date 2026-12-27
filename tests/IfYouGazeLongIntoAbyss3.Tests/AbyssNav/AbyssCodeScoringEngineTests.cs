@@ -1527,6 +1527,7 @@ public class AbyssCodeScoringEngineTests
     #region Real-dump integration
 
     [Fact]
+    [Trait("Category", "RealDump")]
     public void RealDump_JointZeroCoverage_HappeningTieBreak_AndSentinelUpgrade()
     {
         if (!File.Exists(RealDumpPath))

@@ -14,6 +14,8 @@ public sealed class AbyssNavCoordinator
 
     private float _cooldownRemaining;
     private float _popupElapsed;
+    private long _hintInstanceId;
+    private int _hintAttempts;
     private float _resultReadyElapsed;
     private AbyssNavPopupKind _lastPopup = AbyssNavPopupKind.None;
     private AbyssMode? _lastMapMode;
@@ -200,9 +202,11 @@ public sealed class AbyssNavCoordinator
         float dt = input.UnscaledDeltaTime > 0f ? input.UnscaledDeltaTime : 0f;
         _cooldownRemaining = Math.Max(0f, _cooldownRemaining - dt);
 
-        if (input.ActivePopup != _lastPopup)
+        if (input.ActivePopup != _lastPopup || input.HintInstanceId != _hintInstanceId)
         {
             _lastPopup = input.ActivePopup;
+            _hintInstanceId = input.HintInstanceId;
+            _hintAttempts = 0;
             _popupElapsed = 0f;
         }
         _popupElapsed += dt;
@@ -468,10 +472,22 @@ public sealed class AbyssNavCoordinator
             }
 
             case AbyssNavPopupKind.FloorEventHintBoxPopup:
+                if (!string.IsNullOrEmpty(input.ActivePopupBlockingReason))
+                {
+                    StatusMessage = input.ActivePopupBlockingReason;
+                    return AbyssNavCommand.None(StatusMessage);
+                }
+                if (_hintInstanceId == 0 || _hintAttempts >= AbyssHintPolicy.MaxAttempts)
+                {
+                    StatusMessage = "深渊提示未关闭，等待手动处理";
+                    return AbyssNavCommand.None(StatusMessage);
+                }
                 return IssueAction(new AbyssNavCommand
                 {
                     Kind = AbyssNavCommandKind.DismissFloorEventHint,
-                    Reason = "关闭深渊事件结果提示"
+                    HintInstanceId = _hintInstanceId,
+                    HintAttempt = ++_hintAttempts,
+                    Reason = $"关闭深渊提示（{_hintAttempts}/{AbyssHintPolicy.MaxAttempts}）"
                 });
 
             case AbyssNavPopupKind.ErosionNotificationPopup:

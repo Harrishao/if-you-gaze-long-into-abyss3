@@ -20,6 +20,7 @@ public class AbyssCodeFeatureExtractorTests
     };
 
     [Fact]
+    [Trait("Category", "RealDump")]
     public void RealDump_ExtractsAll206CodesAnd24CategorySkillsCleanly()
     {
         if (!File.Exists(RealDumpPath))

@@ -63,7 +63,7 @@ public static class AbyssActionExecutor
                 AbyssNavCommandKind.ClickMapNode => ClickMapNode(command, activeNetherType),
                 AbyssNavCommandKind.AdvanceNetherResult =>
                     TryInvokeAppButton(ResolveNetherResultNext(), "NetherResult.Next"),
-                AbyssNavCommandKind.DismissFloorEventHint => DismissFloorEventHint(),
+                AbyssNavCommandKind.DismissFloorEventHint => DismissFloorEventHint(command),
                 AbyssNavCommandKind.SelectReturnItem or AbyssNavCommandKind.ConfirmReturnItems =>
                     ExecuteReturnItems(command),
                 AbyssNavCommandKind.SelectRecoveryChoice => SelectRecoveryOption(command),
@@ -864,12 +864,58 @@ public static class AbyssActionExecutor
         return true;
     }
 
-    private static bool DismissFloorEventHint()
+    private static bool DismissFloorEventHint(AbyssNavCommand command)
     {
-        var hint = AbyssStateAndMapReader.TryGetFrontMostPopup()?.TryCast<NetherFloorEventHintBoxPopup>();
-        return hint != null && !GameStateObserver.DetectInputBlocked() &&
-            TryInvokeAppButton(FindChildAppButton(hint.transform, "Anim/FullScreenCloseButton"),
-                "NetherFloorEventHintBoxPopup.FullScreenCloseButton");
+        var hint = AbyssStateAndMapReader.TryGetFrontMostPopup();
+        if (hint == null || hint.GetInstanceID() != command.HintInstanceId) return false;
+        var close = AbyssStateAndMapReader.FindHintClose(hint);
+        if (close == null || !close.interactable || GameStateObserver.DetectInputBlocked())
+        {
+            Plugin.Log.LogInfo($"[AbyssNav] Hint {command.HintInstanceId}: " +
+                (close == null ? "popup controls changed" : "input blocked"));
+            return false;
+        }
+
+        var appButton = close.TryCast<AppButton>();
+        bool ready = appButton != null ? IsButtonClickable(appButton) :
+            close.isActiveAndEnabled && close.IsInteractable() && close.onClick != null;
+        var touch = !ready || command.HintAttempt == 2 ? FindHintTouchArea(hint) : null;
+        var target = AbyssHintPolicy.ChooseTarget(ready, touch != null, command.HintAttempt);
+        Plugin.Log.LogInfo($"[AbyssNav] Hint {command.HintInstanceId} attempt={command.HintAttempt} " +
+            $"button={close.GetIl2CppType()?.FullName} ready={ready} touch={touch != null} target={target}");
+        switch (target)
+        {
+            case AbyssHintTarget.TouchArea:
+                return TryInvokeAppButton(touch, "AbyssHint.TouchArea");
+            case AbyssHintTarget.CloseButton:
+                if (appButton != null) return TryInvokeAppButton(appButton, "AbyssHint.FullScreenCloseButton");
+                var click = close.onClick;
+                if (click == null) return false;
+                click.Invoke();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static AppButton? FindHintTouchArea(PopupBase hint)
+    {
+        if (hint.TryCast<NetherFloorEventHintBoxPopup>() == null && !hint.IsBackgroundTapDismissEnabled)
+            return null;
+
+        var events = EventSystem.current;
+        var service = hint.GetComponentInParent<PopupService>();
+        if (events == null || service == null || service.GetFrontMostPopup()?.Pointer != hint.Pointer)
+            return null;
+
+        var touch = FindChildAppButton(service._normalPopupRoot, "TouchArea");
+        if (touch == null || !IsButtonClickable(touch)) return null;
+
+        // Only use the shared area when it actually receives the tap above the map.
+        var pointer = new PointerEventData(events) { position = new Vector2(Screen.width * 0.5f, Screen.height * 0.4f) };
+        var hits = new Il2CppSystem.Collections.Generic.List<RaycastResult>();
+        events.RaycastAll(pointer, hits);
+        return hits.Count > 0 && hits[0].gameObject == touch.gameObject ? touch : null;
     }
 
     private static bool DismissInfoPopup()

@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
+    <!-- 本地游戏快照测试可通过 Category=RealDump 筛选器单独运行。 -->
+    <VSTestTestCaseFilter Condition="'$(VSTestTestCaseFilter)' == ''">Category!=RealDump</VSTestTestCaseFilter>
   </PropertyGroup>
 
   <ItemGroup>

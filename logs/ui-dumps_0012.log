@@ -1,0 +1,34 @@
+﻿========== [UI DUMP 2026-12-27 23:59:30] ==========
+Mouse: (649, 382) | Screen: 1294x1018
+ActiveScenes: Nether*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_HintBoxNetherEvent(Clone)
+RaycastHits (3):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=5, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #1 Nether/Anim/UI/UICanvas/RootUI/UIGroup/UI/TouchGuard
+    [ACTIVE] Depth=66, Layer=0, Order=1
+    [Absl.UI.RaycastReceiver]
+  #2 Nether/Anim/Map/MapCanvas/RootUI/UIGroup/Stage/Front/MapFloor_Triple_Event(Clone)/Anim/Button/Ray_DragIgnored
+    [ACTIVE] Depth=150, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_HintBoxNetherEvent(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBaseButtonGroup, Project.PopupBgMaskSetting, Project.Nether.NetherFloorEventHintBox.NetherFloorEventHintBoxPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (4):
+    - Anim/Box/Layout/TextTitle: "<color=#4cf37b>浸食率40減少</color>"
+    - Anim/Box/Layout/Text: "从瞭望塔上确认周围地形时，发现了一处瘴气雾稀薄的地方。\n即使要稍微绕远，探索队也决定走那条路线，并将其记在地图上。"
+    - Anim/Box/Next/Text: "確認して次へ"
+    - Anim/Box/Next/Text_Over: "確認して次へ"
+  Buttons (1):
+    - [ACTIVE] Anim/FullScreenCloseButton | Button(interactable=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea]:
+  [ACTIVE] . | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  [ACTIVE] Mask | [UnityEngine.UI.Image, UnityEngine.Animator, UnityEngine.CanvasGroup]
+===================================================
+

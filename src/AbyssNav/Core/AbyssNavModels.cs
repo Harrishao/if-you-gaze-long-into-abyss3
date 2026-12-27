@@ -605,6 +605,7 @@ public sealed class AbyssNavFrameInput
     public bool IsBattleActive { get; set; }
     public bool IsAbyssSlBusy { get; set; }
     public AbyssNavPopupKind ActivePopup { get; set; }
+    public long HintInstanceId { get; set; }
     public List<AbyssEventOptionSnapshot>? ActivePopupEventOptions { get; set; }
     public List<AbyssShopItemSnapshot>? ActivePopupShopItems { get; set; }
     public AbyssReturnItemsSnapshot? ReturnItems { get; set; }
@@ -623,6 +624,8 @@ public sealed class AbyssNavFrameInput
 public sealed class AbyssNavCommand
 {
     public AbyssNavCommandKind Kind { get; set; }
+    public long HintInstanceId { get; set; }
+    public int HintAttempt { get; set; }
     public string? TargetNodeKey { get; set; }
     public string? ChoiceKind { get; set; }
     public long? OptionPartId { get; set; }
