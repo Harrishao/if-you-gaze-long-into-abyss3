@@ -957,6 +957,31 @@ public static class GameStateObserver
         return ctrl._unionQuestButton;
     }
 
+    internal static bool HasStoryEventBubbleMarker(HomeFixedCharacterViewController? fc)
+    {
+        if (fc == null || fc.gameObject == null)
+        {
+            return true;
+        }
+
+        HomeFixedCharacterView? view = fc._view;
+        if (view != null && view._emote != null && view._emote._heartEmoteOriginal != null)
+        {
+            IntPtr origPtr = view._emote._heartEmoteOriginal.Pointer;
+            if (view._loveEventEmoteOriginal != null && origPtr == view._loveEventEmoteOriginal.Pointer)
+            {
+                return true;
+            }
+
+            if (view._collaboEventEmoteOriginal != null && origPtr == view._collaboEventEmoteOriginal.Pointer)
+            {
+                return true;
+            }
+        }
+
+        return HasStoryEventBubbleMarker(fc.gameObject);
+    }
+
     internal static bool HasStoryEventBubbleMarker(GameObject root)
     {
         if (root == null)
@@ -996,7 +1021,8 @@ public static class GameStateObserver
 
                 string? spriteName = sr.sprite.name;
                 if (!string.IsNullOrEmpty(spriteName) &&
-                    spriteName.Contains("limited", StringComparison.OrdinalIgnoreCase))
+                    (spriteName.Contains("limited", StringComparison.OrdinalIgnoreCase) ||
+                     spriteName.Contains("love", StringComparison.OrdinalIgnoreCase)))
                 {
                     return true;
                 }
@@ -1621,93 +1647,185 @@ public static class GameStateObserver
         return false;
     }
 
-    private static IReadOnlyList<HomeGiftCandidate> CollectHomeGiftCandidates()
+    internal static List<HomeFixedCharacterViewController> CollectLiveFixedHomeCharacters()
     {
-        var controller = FindInScene<HomeCharacterController>("Home");
-        if (controller != null && !controller._canTapCharacter)
+        var result = new List<HomeFixedCharacterViewController>();
+        HomeCharacterController? controller = FindInScene<HomeCharacterController>("Home");
+        if (controller == null || !controller._canTapCharacter || !controller._isShow)
         {
-            return Array.Empty<HomeGiftCandidate>();
+            return result;
         }
 
-        var candidates = new List<HomeGiftCandidate>();
-        int sceneCount = SceneManager.sceneCount;
-
-        for (int s = 0; s < sceneCount; s++)
+        FixedCharacterController? fixedCtrl = controller._fixedController;
+        var fixedHash = fixedCtrl != null ? fixedCtrl._fixedCharacterHash : null;
+        if (fixedCtrl == null || fixedHash == null || fixedHash.Count == 0)
         {
-            Scene scene = SceneManager.GetSceneAt(s);
-            if (!scene.IsValid() || !scene.isLoaded || !string.Equals(scene.name, "Home", StringComparison.Ordinal))
-            {
-                continue;
-            }
+            return result;
+        }
 
-            var roots = scene.GetRootGameObjects();
-            if (roots == null)
-            {
-                continue;
-            }
+        var fixedModelList = fixedCtrl._model != null
+            ? fixedCtrl._model.FixedCharacterModelList
+            : controller._model?.FixedCharacterModelList;
 
-            for (int r = 0; r < roots.Length; r++)
+        var candidates = new List<HomeFixedCharacterViewController>();
+        GameObject? parentGo = fixedCtrl._characterParent != null
+            ? fixedCtrl._characterParent.gameObject
+            : (controller._characterParent != null ? controller._characterParent.gameObject : null);
+
+        if (parentGo != null && parentGo.activeInHierarchy)
+        {
+            var underParent = parentGo.GetComponentsInChildren<HomeFixedCharacterViewController>(includeInactive: false);
+            if (underParent != null)
             {
-                var rootGo = roots[r];
-                if (rootGo == null || !rootGo.activeInHierarchy)
+                for (int i = 0; i < underParent.Count; i++)
+                {
+                    var item = underParent[i];
+                    if (item != null)
+                    {
+                        candidates.Add(item);
+                    }
+                }
+            }
+        }
+        else
+        {
+            int sceneCount = SceneManager.sceneCount;
+            for (int s = 0; s < sceneCount; s++)
+            {
+                Scene scene = SceneManager.GetSceneAt(s);
+                if (!scene.IsValid() || !scene.isLoaded || !string.Equals(scene.name, "Home", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                var roamers = rootGo.GetComponentsInChildren<HomeCharacterViewController>(includeInactive: false);
-                if (roamers != null)
+                var roots = scene.GetRootGameObjects();
+                if (roots == null)
                 {
-                    for (int i = 0; i < roamers.Count; i++)
-                    {
-                        var ch = roamers[i];
-                        if (ch == null || ch.gameObject == null || !ch.gameObject.activeInHierarchy || !ch._canOpenEventPopup)
-                        {
-                            continue;
-                        }
-
-                        HomeCharacterModel? model = ch.Model;
-                        if (model == null)
-                        {
-                            continue;
-                        }
-
-                        candidates.Add(new HomeGiftCandidate(
-                            CharacterId: model.MCharacterId,
-                            VisitorId: model.MVisitorId,
-                            IsFixedCharacter: false,
-                            EventTypeCode: (int)model.HomeEventType,
-                            HasEvent: model.HasEvent,
-                            HasStoryEventBubble: HasStoryEventBubbleMarker(ch.gameObject)));
-                    }
+                    continue;
                 }
 
-                var fixedCharas = rootGo.GetComponentsInChildren<HomeFixedCharacterViewController>(includeInactive: false);
-                if (fixedCharas != null)
+                for (int r = 0; r < roots.Length; r++)
                 {
-                    for (int i = 0; i < fixedCharas.Count; i++)
+                    var rootGo = roots[r];
+                    if (rootGo == null || !rootGo.activeInHierarchy)
                     {
-                        var fc = fixedCharas[i];
-                        if (fc == null || fc.gameObject == null || !fc.gameObject.activeInHierarchy || !fc._canOpenEventPopup)
-                        {
-                            continue;
-                        }
+                        continue;
+                    }
 
-                        HomeFixedCharacterModel? model = fc.Model;
-                        if (model == null)
+                    var underRoot = rootGo.GetComponentsInChildren<HomeFixedCharacterViewController>(includeInactive: false);
+                    if (underRoot != null)
+                    {
+                        for (int i = 0; i < underRoot.Count; i++)
                         {
-                            continue;
+                            var item = underRoot[i];
+                            if (item != null)
+                            {
+                                candidates.Add(item);
+                            }
                         }
-
-                        candidates.Add(new HomeGiftCandidate(
-                            CharacterId: model.MCharacterId,
-                            VisitorId: model.MVisitorId,
-                            IsFixedCharacter: true,
-                            EventTypeCode: (int)model.HomeEventType,
-                            HasEvent: model.HasEvent,
-                            HasStoryEventBubble: HasStoryEventBubbleMarker(fc.gameObject)));
                     }
                 }
             }
+        }
+
+        var seenPointers = new HashSet<IntPtr>();
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            HomeFixedCharacterViewController fc = candidates[i];
+            if (fc == null ||
+                fc.gameObject == null ||
+                !fc.gameObject.activeInHierarchy ||
+                !fc._canOpenEventPopup ||
+                !seenPointers.Add(fc.Pointer))
+            {
+                continue;
+            }
+
+            if (!fixedHash.Contains(fc))
+            {
+                continue;
+            }
+
+            HomeFixedCharacterModel? model = fc.Model;
+            if (model == null)
+            {
+                continue;
+            }
+
+            if (fixedModelList != null && !ContainsFixedCharacterModel(fixedModelList, model))
+            {
+                continue;
+            }
+
+            HomeFixedCharacterView? view = fc._view;
+            if (view == null)
+            {
+                continue;
+            }
+
+            if (view._collider != null && !view._collider.enabled)
+            {
+                continue;
+            }
+
+            if (view._characterColor != null && (view._characterColor._isForcing || view._characterColor._alpha <= 0.5f))
+            {
+                continue;
+            }
+
+            if (view._emote != null && view._emote._isForcing)
+            {
+                continue;
+            }
+
+            result.Add(fc);
+        }
+
+        return result;
+    }
+
+    private static bool ContainsFixedCharacterModel(
+        Il2CppSystem.Collections.Generic.List<HomeFixedCharacterModel> list,
+        HomeFixedCharacterModel target)
+    {
+        IntPtr targetPtr = target.Pointer;
+        for (int i = 0; i < list.Count; i++)
+        {
+            HomeFixedCharacterModel? item = list[i];
+            if (item != null && item.Pointer == targetPtr)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static IReadOnlyList<HomeGiftCandidate> CollectHomeGiftCandidates()
+    {
+        var liveFixed = CollectLiveFixedHomeCharacters();
+        if (liveFixed.Count == 0)
+        {
+            return Array.Empty<HomeGiftCandidate>();
+        }
+
+        var candidates = new List<HomeGiftCandidate>(liveFixed.Count);
+        for (int i = 0; i < liveFixed.Count; i++)
+        {
+            HomeFixedCharacterViewController fc = liveFixed[i];
+            HomeFixedCharacterModel? model = fc.Model;
+            if (model == null)
+            {
+                continue;
+            }
+
+            candidates.Add(new HomeGiftCandidate(
+                CharacterId: model.MCharacterId,
+                VisitorId: model.MVisitorId,
+                IsFixedCharacter: true,
+                EventTypeCode: (int)model.HomeEventType,
+                HasEvent: model.HasEvent,
+                HasStoryEventBubble: HasStoryEventBubbleMarker(fc)));
         }
 
         return candidates;

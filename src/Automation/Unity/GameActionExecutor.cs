@@ -12,6 +12,7 @@ using Project.Home.Mission;
 using Project.IdleExploration;
 using Project.LoginAnnouncement;
 using Project.MainStory.ExplorationQuestDetail;
+using Project.Master;
 using Project.Outgame;
 using Project.Outgame.ChallengeCountRecoveryPopup;
 using Project.Outgame.Event.BonusQuest;
@@ -292,106 +293,40 @@ public static class GameActionExecutor
 
     private static bool TriggerHomeGift(AutomationAction action)
     {
-        int sceneCount = SceneManager.sceneCount;
-        for (int s = 0; s < sceneCount; s++)
+        if (!action.TargetIsFixedCharacter)
         {
-            Scene scene = SceneManager.GetSceneAt(s);
-            if (!scene.IsValid() || !scene.isLoaded || !string.Equals(scene.name, "Home", StringComparison.Ordinal))
+            Plugin.Log.LogWarning($"[Automation] Refused to trigger non-fixed Home character gift (CharaId={action.TargetCharacterId}, VisitorId={action.TargetVisitorId}).");
+            return false;
+        }
+
+        var liveFixed = GameStateObserver.CollectLiveFixedHomeCharacters();
+        for (int i = 0; i < liveFixed.Count; i++)
+        {
+            HomeFixedCharacterViewController fc = liveFixed[i];
+            HomeFixedCharacterModel? model = fc.Model;
+            if (model == null ||
+                model.MCharacterId != action.TargetCharacterId ||
+                model.MVisitorId != action.TargetVisitorId ||
+                !model.HasEvent)
             {
                 continue;
             }
 
-            var roots = scene.GetRootGameObjects();
-            if (roots == null)
+            if (model.HomeEventType != HomeEventType.DailyNormal)
             {
-                continue;
+                Plugin.Log.LogWarning($"[Automation] Refused to trigger HomeFixedCharacter with unsafe EventType={model.HomeEventType} (CharaId={model.MCharacterId}, VisitorId={model.MVisitorId}).");
+                return false;
             }
 
-            for (int r = 0; r < roots.Length; r++)
+            if (GameStateObserver.HasStoryEventBubbleMarker(fc))
             {
-                var rootGo = roots[r];
-                if (rootGo == null || !rootGo.activeInHierarchy)
-                {
-                    continue;
-                }
-
-                if (!action.TargetIsFixedCharacter)
-                {
-                    var roamers = rootGo.GetComponentsInChildren<HomeCharacterViewController>(includeInactive: false);
-                    if (roamers == null)
-                    {
-                        continue;
-                    }
-
-                    for (int i = 0; i < roamers.Count; i++)
-                    {
-                        var ch = roamers[i];
-                        if (ch == null || ch.gameObject == null || !ch.gameObject.activeInHierarchy || !ch._canOpenEventPopup)
-                        {
-                            continue;
-                        }
-
-                        HomeCharacterModel? model = ch.Model;
-                        if (model == null ||
-                            model.MCharacterId != action.TargetCharacterId ||
-                            model.MVisitorId != action.TargetVisitorId ||
-                            !model.HasEvent ||
-                            GameStateObserver.HasStoryEventBubbleMarker(ch.gameObject))
-                        {
-                            continue;
-                        }
-
-                        if ((int)model.HomeEventType == 2)
-                        {
-                            Plugin.Log.LogInfo($"[Automation] Triggering HomeCharacter DailyNormal (CharaId={model.MCharacterId})");
-                            ch.OpenDailyNormalEventPopup();
-                            return true;
-                        }
-
-                        if ((int)model.HomeEventType == 3)
-                        {
-                            Plugin.Log.LogInfo($"[Automation] Triggering HomeCharacter DailyLove (CharaId={model.MCharacterId})");
-                            ch.OpenDailyLoveEventPopup();
-                            return true;
-                        }
-                    }
-                }
-                else
-                {
-                    var fixedCharas = rootGo.GetComponentsInChildren<HomeFixedCharacterViewController>(includeInactive: false);
-                    if (fixedCharas == null)
-                    {
-                        continue;
-                    }
-
-                    for (int i = 0; i < fixedCharas.Count; i++)
-                    {
-                        var fc = fixedCharas[i];
-                        if (fc == null || fc.gameObject == null || !fc.gameObject.activeInHierarchy || !fc._canOpenEventPopup)
-                        {
-                            continue;
-                        }
-
-                        HomeFixedCharacterModel? model = fc.Model;
-                        if (model == null ||
-                            model.MCharacterId != action.TargetCharacterId ||
-                            model.MVisitorId != action.TargetVisitorId ||
-                            !model.HasEvent ||
-                            GameStateObserver.HasStoryEventBubbleMarker(fc.gameObject))
-                        {
-                            continue;
-                        }
-
-                        int eventType = (int)model.HomeEventType;
-                        if (eventType == 2 || eventType == 3)
-                        {
-                            Plugin.Log.LogInfo($"[Automation] Triggering HomeFixedCharacter {model.HomeEventType} (CharaId={model.MCharacterId}, VisitorId={model.MVisitorId})");
-                            fc.OpenDailyEventPopup(model);
-                            return true;
-                        }
-                    }
-                }
+                Plugin.Log.LogWarning($"[Automation] Refused to trigger HomeFixedCharacter due to story EVENT bubble guard (CharaId={model.MCharacterId}, VisitorId={model.MVisitorId}).");
+                return false;
             }
+
+            Plugin.Log.LogInfo($"[Automation] Triggering HomeFixedCharacter {model.HomeEventType} (CharaId={model.MCharacterId}, VisitorId={model.MVisitorId})");
+            fc.OpenDailyEventPopup(model);
+            return true;
         }
 
         return false;

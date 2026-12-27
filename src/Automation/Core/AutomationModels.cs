@@ -138,9 +138,10 @@ public sealed record HomeGiftCandidate(
     bool HasStoryEventBubble)
 {
     public bool IsSafeDailyGift =>
+        IsFixedCharacter &&
         HasEvent &&
         !HasStoryEventBubble &&
-        (EventTypeCode == 2 || EventTypeCode == 3);
+        EventTypeCode == 2;
 }
 
 public sealed record UnionTowerState(

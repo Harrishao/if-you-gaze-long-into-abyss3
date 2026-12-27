@@ -224,20 +224,22 @@ public class DailyRoutineCoordinatorTests
     }
 
     [Fact]
-    public void HomeGifts_TriggersOnlyDailyNormalAndDailyLove_IgnoresLimitedEventAndVisitorDelegate()
+    public void HomeGifts_TriggersOnlyFixedDailyNormal_IgnoresDailyLoveRoamingLimitedAndVisitorDelegate()
     {
         var coordinator = new DailyRoutineCoordinator();
         Assert.True(StartDaily(coordinator, SingleTask(home: true, cooldown: 0.1f)));
 
         var candidates = new[]
         {
-            new HomeGiftCandidate(101, 0, false, EventTypeCode: 1, HasEvent: true, HasStoryEventBubble: true),   // Limited + EVENT bubble -> MUST SKIP
-            new HomeGiftCandidate(102, 0, false, EventTypeCode: 1, HasEvent: true, HasStoryEventBubble: false),  // Limited -> MUST SKIP
+            new HomeGiftCandidate(101, 0, true, EventTypeCode: 1, HasEvent: true, HasStoryEventBubble: true),    // Limited + EVENT bubble -> MUST SKIP
+            new HomeGiftCandidate(102, 0, true, EventTypeCode: 1, HasEvent: true, HasStoryEventBubble: false),   // Limited -> MUST SKIP
             new HomeGiftCandidate(103, 55, true, EventTypeCode: 5, HasEvent: true, HasStoryEventBubble: false),  // VisitorMissionDelegate -> MUST SKIP
-            new HomeGiftCandidate(104, 0, false, EventTypeCode: 2, HasEvent: true, HasStoryEventBubble: true),   // Bubble says EVENT -> MUST SKIP
-            new HomeGiftCandidate(105, 0, false, EventTypeCode: 0, HasEvent: false, HasStoryEventBubble: false), // None -> MUST SKIP
-            new HomeGiftCandidate(201, 0, false, EventTypeCode: 2, HasEvent: true, HasStoryEventBubble: false),  // DailyNormal -> SAFE
-            new HomeGiftCandidate(202, 12, true, EventTypeCode: 3, HasEvent: true, HasStoryEventBubble: false)   // Fixed DailyLove -> SAFE
+            new HomeGiftCandidate(104, 0, true, EventTypeCode: 2, HasEvent: true, HasStoryEventBubble: true),    // Bubble says EVENT -> MUST SKIP
+            new HomeGiftCandidate(105, 0, true, EventTypeCode: 0, HasEvent: false, HasStoryEventBubble: false),  // None -> MUST SKIP
+            new HomeGiftCandidate(106, 0, true, EventTypeCode: 3, HasEvent: true, HasStoryEventBubble: false),   // Fixed DailyLove (opens NovelPopup) -> MUST SKIP
+            new HomeGiftCandidate(107, 0, false, EventTypeCode: 2, HasEvent: true, HasStoryEventBubble: false),  // Roaming DailyNormal (stub) -> MUST SKIP
+            new HomeGiftCandidate(201, 0, true, EventTypeCode: 2, HasEvent: true, HasStoryEventBubble: false),   // Fixed DailyNormal character -> SAFE
+            new HomeGiftCandidate(0, 12, true, EventTypeCode: 2, HasEvent: true, HasStoryEventBubble: false)     // Fixed DailyNormal visitor -> SAFE
         };
 
         var homeState1 = new GameScreenState(
@@ -249,7 +251,8 @@ public class DailyRoutineCoordinatorTests
         var a1 = coordinator.Tick(homeState1, 0.2f);
         Assert.Equal(AutomationActionKind.TriggerHomeGift, a1.Kind);
         Assert.Equal(201, a1.TargetCharacterId);
-        Assert.False(a1.TargetIsFixedCharacter);
+        Assert.Equal(0, a1.TargetVisitorId);
+        Assert.True(a1.TargetIsFixedCharacter);
 
         var rewardPopup = new GameScreenState(
             Scene: GameSceneKind.Home,
@@ -261,13 +264,13 @@ public class DailyRoutineCoordinatorTests
 
         var a2 = coordinator.Tick(homeState1, 0.2f);
         Assert.Equal(AutomationActionKind.TriggerHomeGift, a2.Kind);
-        Assert.Equal(202, a2.TargetCharacterId);
+        Assert.Equal(0, a2.TargetCharacterId);
         Assert.Equal(12, a2.TargetVisitorId);
         Assert.True(a2.TargetIsFixedCharacter);
 
         Assert.Equal(AutomationActionKind.ClickTopPopupClose, coordinator.Tick(rewardPopup, 0.2f).Kind);
 
-        // No more safe gifts -> completes without ever touching 101..105
+        // No more safe gifts -> completes without ever touching 101..107
         var finish = coordinator.Tick(homeState1, 0.2f);
         Assert.Equal(AutomationActionKind.None, finish.Kind);
         Assert.Equal(AutomationRunStatus.Completed, coordinator.Status);
@@ -534,8 +537,8 @@ public class DailyRoutineCoordinatorTests
 
         var candidates = new[]
         {
-            new HomeGiftCandidate(301, 0, false, EventTypeCode: 2, HasEvent: true, HasStoryEventBubble: false),
-            new HomeGiftCandidate(302, 0, false, EventTypeCode: 3, HasEvent: true, HasStoryEventBubble: false)
+            new HomeGiftCandidate(301, 0, true, EventTypeCode: 2, HasEvent: true, HasStoryEventBubble: false),
+            new HomeGiftCandidate(302, 0, true, EventTypeCode: 2, HasEvent: true, HasStoryEventBubble: false)
         };
         var homeState = new GameScreenState(
             Scene: GameSceneKind.Home,
@@ -702,7 +705,7 @@ public class DailyRoutineCoordinatorTests
 
         var candidates = new[]
         {
-            new HomeGiftCandidate(401, 0, false, EventTypeCode: 2, HasEvent: true, HasStoryEventBubble: false)
+            new HomeGiftCandidate(401, 0, true, EventTypeCode: 2, HasEvent: true, HasStoryEventBubble: false)
         };
         var homeState = new GameScreenState(
             Scene: GameSceneKind.Home,

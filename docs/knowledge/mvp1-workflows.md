@@ -34,29 +34,36 @@ MVP1 涵盖四个日常模块：**挂机收益**、**主页小人每日礼物**�
 
 ### 关键类与逆向判据
 - **总控制器**：`Project.Home.AI.HomeCharacterController`（位于 `Home` 场景中）
-  - 持有漫步角色控制器 `_normalRouteController`、固定路线控制器 `_fixedRouteController`、固定点位角色控制器 `_fixedController` 以及角色父节点 `_characterParent`、相机 `_camera`（`Project.Home.HomeCamera`）。
+  - 持有固定点位角色控制器 `_fixedController`（`Project.Home.AI.FixedCharacterController`）、漫步角色控制器 `_normalRouteController`、固定路线控制器 `_fixedRouteController`、角色父节点 `_characterParent`、相机 `_camera`（`Project.Home.HomeCamera`）以及交互门控字段 `_canTapCharacter` / `_isShow`。
 - **单角色视图控制器**：
-  - 走动小人：`Project.Home.AI.HomeCharacterViewController`
-  - 固定小人：`Project.Home.AI.HomeFixedCharacterViewController`
-- **角色数据模型**：`Project.Home.HomeCharacterModel`
-  - `bool HasEvent { get; }`
-  - `Project.Master.HomeEventType HomeEventType { get; }`，枚举定义如下：
+  - 固定小人：`Project.Home.AI.HomeFixedCharacterViewController`（**所有真实每日送礼与访客日常均挂载在此**）
+  - 走动小人：`Project.Home.AI.HomeCharacterViewController`（其 `OpenDailyNormalEventPopup` / `OpenDailyLoveEventPopup` 内部仅调用 `NotImplementPopupUtility.ShowPopup`，属于未实现桩，**严禁调用**）
+- **角色数据模型**：`Project.Home.HomeCharacterModel` / `Project.Home.HomeFixedCharacterModel`
+  - `bool HasEvent { get; }`（`HomeFixedCharacterModel` 同时检查 `MHomeEventId > 0 || MHomeVisitorDailyGreetingId > 0`）
+  - `Project.Master.HomeEventType HomeEventType { get; }`，基于 `GameAssembly.dll` 反汇编确认的真实语义如下：
     ```csharp
     public enum HomeEventType
     {
         None = 0,
-        Limited = 1,                // 限定/角色剧情事件（对应头顶 "EVENT" 气泡 —— 严禁交互！）
-        DailyNormal = 2,            // 日常普通送礼事件（可领）
-        DailyLove = 3,              // 日常好感送礼事件（可领）
-        VisitorMissionDelegate = 5  // 访客委托切换入口（非日常送礼 —— 跳过）
+        Limited = 1,                // 主页展示/活动角色（MHomeStageCharacters），无头顶气泡；点击打开 CharacterEventPopup（非日常礼物）
+        DailyNormal = 2,            // 日常普通送礼（intimacy_level == 0 或访客日常 is_visitor != 0），_normalEventEmoteOriginal —— 唯一安全可领类型！
+        DailyLove = 3,              // 日常好感剧情事件（intimacy_level > 0），_loveEventEmoteOriginal（即头顶 "EVENT" 气泡），会先弹 Project.Novel.Popup.NovelPopup（MNovelHomes）再领奖 —— 严禁交互！
+        VisitorMissionDelegate = 5  // 访客委托切换入口（_collaboEventEmoteOriginal，打开 VisiterListPopup —— 跳过）
     }
     ```
+- **退场幽灵陷阱（`FadeOutAsync` + `RemoveFixedCharacter`）**：
+  - 固定小人领奖结束时，`HomeFixedCharacterViewController.OpenDailyEventPopup` 会**在 `await _view.FadeOutAsync()` 之前**就把 `_canOpenEventPopup` 重置为 `true`。
+  - `FadeOutAsync` 将 `_emote._isForcing` 置为 `true`、禁用 `_collider`、把 `_characterColor._alpha` 淡出到 `0`，结束时还会重新启用 `_collider`；**既不会 `Destroy(gameObject)` 也不会 `SetActive(false)`**。
+  - `FixedCharacterController.RemoveFixedCharacter` 仅将其从 `_fixedCharacterHash` 与 `_model.FixedCharacterModelList` 移除，**不会清空 `Model` 上的 `MHomeEventId` / `MHomeVisitorDailyGreetingId` / `HomeEventType`**。
+  - 因此严禁直接全场景 `GetComponentsInChildren<HomeFixedCharacterViewController>`，必须以 `_fixedController._fixedCharacterHash`（游戏自身 `TryGetTapCharacter` 的唯一数据源）为准，并同步校验 `FixedCharacterModelList` 与非淡出/非隐藏状态。
 
 ### 交互闭环
-1. 在 `Home` 场景定位 `HomeCharacterController` 及其管理的激活角色实例。
-2. **安全过滤**：仅筛选 `model != null && model.HasEvent` 且 `model.HomeEventType` 为 **`DailyNormal (2)` 或 `DailyLove (3)`** 的角色（同时可附加检查角色子树中不存在含 `"EVENT"` 文本/标识的激活气泡节点作为双保险）。
-3. 触发交互（通过控制器 `CheckTapCharacter(screenPos)` 或角色自身的日常事件方法），等待弹出 `Project.Outgame.SimpleRewardPopup`（`Popup_SimpleRewards(Clone)`）。
-4. 点击 `Box/Parent/FullScreenCloseButton` 关闭弹窗，继续检查下一个日常送礼小人，直至全部领完。
+1. 在 `Home` 场景定位 `HomeCharacterController`，确认 `_canTapCharacter && _isShow` 且 `_fixedController._fixedCharacterHash.Count > 0`。
+2. **活跃存活与安全过滤**：
+   - 仅收集同时满足 `activeInHierarchy`、`_canOpenEventPopup`、`_fixedCharacterHash.Contains(fc)`、模型仍在 `FixedCharacterModelList` 中，且视图未隐藏/未淡出（`_view._collider.enabled`、`_view._characterColor` 非强制隐藏且 `_alpha > 0.5f`、`_view._emote` 未 `_isForcing`）的 `HomeFixedCharacterViewController`。
+   - 仅筛选 `model.HasEvent && model.HomeEventType == HomeEventType.DailyNormal (2)`（同时通过 `_view._emote._heartEmoteOriginal` 引用比对拦截 `_loveEventEmoteOriginal` 与 `_collaboEventEmoteOriginal`，并保留文本 `"EVENT"` 与贴图 `"limited"`/`"love"` 兜底检测）。
+3. 调用 `fc.OpenDailyEventPopup(model)`，等待弹出 `Project.Outgame.SimpleRewardPopup`（`Popup_SimpleRewards(Clone)`）。
+4. 点击 `Box/Parent/FullScreenCloseButton` 关闭弹窗，继续检查下一个活跃的 `DailyNormal` 固定小人，直至全部领完。
 
 ---
 

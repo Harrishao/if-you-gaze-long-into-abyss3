@@ -29,6 +29,8 @@ public sealed class DailyRoutineCoordinator
     private AutomationActionKind _lastActionKind;
     private int _lastActionIndex;
     private long _lastActionCharacterId;
+    private long _lastActionVisitorId;
+    private bool _lastActionIsFixedCharacter;
     private int _sameActionStreak;
 
 
@@ -346,12 +348,16 @@ public sealed class DailyRoutineCoordinator
             bool isSameAction =
                 action.Kind == _lastActionKind &&
                 action.TargetIndex == _lastActionIndex &&
-                action.TargetCharacterId == _lastActionCharacterId;
+                action.TargetCharacterId == _lastActionCharacterId &&
+                action.TargetVisitorId == _lastActionVisitorId &&
+                action.TargetIsFixedCharacter == _lastActionIsFixedCharacter;
 
             _sameActionStreak = isSameAction ? _sameActionStreak + 1 : 1;
             _lastActionKind = action.Kind;
             _lastActionIndex = action.TargetIndex;
             _lastActionCharacterId = action.TargetCharacterId;
+            _lastActionVisitorId = action.TargetVisitorId;
+            _lastActionIsFixedCharacter = action.TargetIsFixedCharacter;
 
             if (_sameActionStreak > _options.MaxConsecutiveSameAction)
             {
@@ -549,7 +555,9 @@ public sealed class DailyRoutineCoordinator
                 TargetCharacterId: candidate.CharacterId,
                 TargetVisitorId: candidate.VisitorId,
                 TargetIsFixedCharacter: candidate.IsFixedCharacter,
-                Description: $"主页礼物: 领取角色 {candidate.CharacterId} 礼物");
+                Description: candidate.CharacterId > 0
+                    ? $"主页礼物: 领取角色 {candidate.CharacterId} 礼物"
+                    : $"主页礼物: 领取访客 {candidate.VisitorId} 礼物");
         }
 
         CompleteCurrentTask($"主页小人礼物: 已清理完毕(共触发 {_triggeredHomeGifts.Count} 次)", state);
@@ -1672,6 +1680,8 @@ public sealed class DailyRoutineCoordinator
         _lastActionKind = AutomationActionKind.None;
         _lastActionIndex = -1;
         _lastActionCharacterId = 0;
+        _lastActionVisitorId = 0;
+        _lastActionIsFixedCharacter = false;
         _sameActionStreak = 0;
 
         _idleRewardsClaimed = false;
