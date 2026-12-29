@@ -154,8 +154,10 @@ internal static class AppraisalInspection
 
 ## 7. 首轮扣费后停在“等待本次鉴定结果”（2026-12-29）
 
-本次日志有三组 `洗练.Open`、`洗练.Draw`，没有 `洗练.Retry`。在用户停止后只读检查最后一次会话，抽取前余额 412，最后稳定帧余额 411，游戏有待确认结果，历史为空。镜片弹窗和结果弹窗的控制器相同，结果弹窗实例 ID 已登记，但 `AppraisalHooks.Display` 和 `Epoch` 都是 0。当前互操作程序集仍有 `EquipmentAppraisalPopup.AppraisedView(bool)`，旧版依赖的展示回调未被观察到。无法据此区分游戏调用路径变化、内联或其他钩子问题。
+本次日志有三组 `洗练.Open`、`洗练.Draw`，没有 `洗练.Retry`。在用户停止后只读检查最后一次会话，抽取前余额 412，最后稳定帧余额 411，游戏有待确认结果，历史为空。镜片弹窗和结果弹窗的控制器相同，结果弹窗实例 ID 已登记，但 `AppraisalHooks.Display` 和 `Epoch` 都是 0。
 
-改为在 `UserData.Apply(RecordEntity)` 后读取 `t_appraisal_result_pools.up`，非空时记录序号与全部效果。每次点击镜片确认前记下序号。确认扣费后，要求序号递增，且本轮更新和待确认池的装备类型、实例、槽位行、组号、词条、能力、效果及等级全部一致。多效果按无序集合比较并保留重复项。仍检查顶层结果弹窗归属、可交互状态和稳定时间。连续相同结果也须分别收到更新。命中后由玩家手动确认。
+后续对照 `BepInEx/interop/Project.dll` 与 `GameAssembly.dll` 反汇编确认了真实根因：`EquipmentAppraisalPopup.AppraisedView(bool)` 是非虚小方法，在 `Project.dll` 中标记为 `[CallerCount(0)]`，全量扫描可执行段没有任何 `CALL`/`JMP` 指向它（`VA 0x1843A9020`）；其四条调用已按相同偏移和顺序被编译器内联进 `EquipmentAppraisalPopupController.<SetLotteryEnchantViewAsync>d__12.MoveNext`（`0x1843B82C5`–`0x1843B8330`）。IL2CPP 仍为反射保留了独立方法体，因此 Harmony 绑定不会报错，但运行时永远不会被调用。
 
-用户已实机确认本次修复生效。后续回归时可观察 `洗练.Draw` 后历史是否增加，未命中且预算充足时是否出现 `洗练.Retry`。若超时，查看 `[洗练]` 日志中的原因、当前界面、镜片余额、更新序号和已记录次数。
+改为在 `UserData.Apply(RecordEntity)`（`[CallerCount(3)]`，不易被内联）后读取 `t_appraisal_result_pools.up`，非空时仅通过 `Interlocked.Increment` 递增 `Epoch`；装备、槽位、组号、词条和品质合法性统一由 `EquipmentReader.Pending` 负责，移除了此前 `3e58e3c` 中对同源 8 个字段的重复提取和 `WashEffect`/`WashReceipt` 指纹比对。每次点击镜片确认前记下 `Epoch`，确认扣费后要求 `Epoch` 递增且仍通过顶层结果弹窗归属、可交互状态和稳定时间检查。连续相同结果也须分别收到更新。命中后由玩家手动确认。
+
+用户已实机确认 `UserData.Apply` 方案生效（本次为移除冗余指纹校验后的简化版本）。后续回归时可观察 `洗练.Draw` 后历史是否增加，未命中且预算充足时是否出现 `洗练.Retry`。若超时，查看 `[洗练]` 日志中的原因、当前界面、镜片余额、`epoch` 和已记录次数。

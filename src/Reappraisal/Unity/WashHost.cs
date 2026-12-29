@@ -118,7 +118,7 @@ internal static class WashHost
             _interval = 0;
             if (!Active)
                 Plugin.Log.LogInfo($"[洗练] {Run.Message} screen={frame.Screen} tickets={frame.Tickets} " +
-                    $"receipt={frame.Receipt?.Epoch ?? 0} attempts={Run.History.Count}");
+                    $"epoch={frame.Epoch} attempts={Run.History.Count}");
             if (action == WashAction.None) return;
             if (button == null || !button.IsInteractable() ||
                 !GameActionExecutor.TryClickAppButton(button, $"洗练.{action}"))
@@ -135,7 +135,7 @@ internal static class WashHost
     {
         button = null;
         WashFrame Frame(Screen screen, Roll? roll = null, int before = -1, int after = -1) =>
-            new(screen, _tickets, _cost, before, after, AppraisalHooks.Receipt, roll);
+            new(screen, _tickets, _cost, before, after, AppraisalHooks.Epoch, roll);
         var top = GameStateObserver.ResolveTopMostPopup();
         if (top != null && top.TryCast<ErrorPopup>() != null) return Frame(Screen.Wait);
         if (top != null && top.TryCast<UsePurchasePointPopup>() != null)

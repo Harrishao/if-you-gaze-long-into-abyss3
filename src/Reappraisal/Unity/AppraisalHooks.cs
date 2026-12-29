@@ -1,6 +1,6 @@
 using System;
+using System.Threading;
 using HarmonyLib;
-using IfYouGazeLongIntoAbyss3.Reappraisal.Core;
 using Project;
 using Project.Api;
 using Project.Common;
@@ -16,7 +16,8 @@ namespace IfYouGazeLongIntoAbyss3.Reappraisal.Unity;
 internal static class AppraisalHooks
 {
     internal static int Comparison, Detail, Ticket, Result;
-    internal static volatile WashReceipt? Receipt;
+    private static int _epoch;
+    internal static int Epoch => Volatile.Read(ref _epoch);
     internal static EquipmentModel? Equipped, Selected, Standalone;
     internal static EquipmentAppraisalPopupController? TicketOwner, ResultOwner;
     internal static bool Ready { get; private set; }
@@ -81,7 +82,9 @@ internal static class AppraisalHooks
         catch (Exception ex) { Warn(ex); }
     }
 
-    // AppraisedView can be skipped even when the popup is visible and the ticket was spent.
+    // EquipmentAppraisalPopup.AppraisedView(bool) has CallerCount(0) in GameAssembly.dll
+    // and is inlined into SetLotteryEnchantViewAsync.MoveNext. Advance Epoch from UserData.Apply;
+    // ownership and enchantment validation remain in EquipmentReader.Pending.
     private static void Applied(RecordEntity? __0)
     {
         if (!WashHost.Active) return;
@@ -89,14 +92,7 @@ internal static class AppraisalHooks
         {
             var up = __0?.t_appraisal_result_pools?.up;
             if (up == null || up.Length == 0) return;
-            var effects = new WashEffect[up.Length];
-            for (int i = 0; i < up.Length; i++)
-            {
-                var r = up[i];
-                effects[i] = new(r.content_type, r.t_equipment_id, r.m_equipment_enchantment_group_id,
-                    r.enchantment_group_no, r.enchantment_no, r.enchantment_ability_no, r.m_ability_effect_id, r.level);
-            }
-            Receipt = new((Receipt?.Epoch ?? 0) + 1, WashEffect.Fingerprint(effects));
+            Interlocked.Increment(ref _epoch);
         }
         catch (Exception ex) { Warn(ex); }
     }

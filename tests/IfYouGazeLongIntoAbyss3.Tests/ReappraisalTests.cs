@@ -8,10 +8,10 @@ public class ReappraisalTests
     private readonly WashPlan plan = new("side#1", new[] { 111, 161 }, 2, 3, 1);
     private readonly WashItem item = new("side#1", "候选", "枪", 5, "攻击", 994, 3,
         new[] { "防御" }, new[] { new Choice(111, "攻击", "常驻", new[]{1,2,3}), new Choice(161,"攻击","暴击",new[]{1,2,3}) });
-    private readonly Roll hit = new(161, 2, "暴击后攻击", "A");
+    private readonly Roll hit = new(161, 2, "暴击后攻击");
     private readonly WashSession run = new();
     private WashFrame Frame(Screen screen, int tickets, Roll? roll = null, int epoch = 1)
-        => new(screen, tickets, 1, tickets, tickets-1, new WashReceipt(epoch, roll?.Fingerprint ?? ""), roll);
+        => new(screen, tickets, 1, tickets, tickets-1, epoch, roll);
     private WashAction Step(WashFrame frame) => run.Tick(frame, 1);
     private void Draw(WashPlan? custom = null, int tickets = 5)
     {
@@ -21,12 +21,11 @@ public class ReappraisalTests
     }
 
     [Fact]
-    public void DebitedResultWaitsForMatchingPoolUpdateAndStableView()
+    public void DebitedResultWaitsForPoolUpdateAndStableView()
     {
         Draw();
         var frame = Frame(Screen.Result, 4, hit);
-        Assert.Equal(WashAction.None, Step(frame with { Receipt = null }));
-        Assert.Equal(WashAction.None, Step(frame with { Receipt = new WashReceipt(1, "other") }));
+        Assert.Equal(WashAction.None, Step(frame with { Epoch = 0 }));
         Assert.Empty(run.History);
         Assert.True(run.Active);
         Assert.Equal(WashAction.None, run.Tick(frame, 0.3f));
@@ -40,9 +39,9 @@ public class ReappraisalTests
     public void FirstPoolUpdateAfterEmptyTicketCanCompleteWithoutDisplayCallback()
     {
         Assert.Null(run.Start(plan, item, 412, 1));
-        Assert.Equal(WashAction.Open, Step(Frame(Screen.Detail, 412) with { Receipt = null }));
-        Assert.Equal(WashAction.Draw, Step(Frame(Screen.Ticket, 412) with { Receipt = null }));
-        var result = Frame(Screen.Result, 411, hit with { Quality = 1 });
+        Assert.Equal(WashAction.Open, Step(Frame(Screen.Detail, 412, epoch: 0)));
+        Assert.Equal(WashAction.Draw, Step(Frame(Screen.Ticket, 412, epoch: 0)));
+        var result = Frame(Screen.Result, 411, hit with { Quality = 1 }, epoch: 1);
         Assert.Equal(WashAction.None, Step(result with { Screen = Screen.Wait }));
         Assert.Equal(WashAction.Retry, Step(result));
         Assert.Single(run.History);
@@ -50,15 +49,14 @@ public class ReappraisalTests
     }
 
     [Theory]
-    [InlineData(Screen.Wait, 4, 1, "A", "结果界面")]
-    [InlineData(Screen.Result, 5, 1, "A", "扣费")]
-    [InlineData(Screen.Result, 4, 0, "A", "结果池更新")]
-    [InlineData(Screen.Result, 4, 1, "B", "不一致")]
+    [InlineData(Screen.Wait, 4, 1, "结果界面")]
+    [InlineData(Screen.Result, 5, 1, "扣费")]
+    [InlineData(Screen.Result, 4, 0, "结果池更新")]
     public void ResultTimeoutExplainsUnverifiedStateWithoutClicking(Screen screen, int tickets,
-        int epoch, string fingerprint, string reason)
+        int epoch, string reason)
     {
         Draw();
-        var frame = Frame(screen, tickets, hit) with { Receipt = new WashReceipt(epoch, fingerprint) };
+        var frame = Frame(screen, tickets, hit, epoch);
         Assert.Equal(WashAction.None, Step(frame));
         Assert.Equal(WashAction.None, run.Tick(frame, 25f));
         Assert.False(run.Active);
@@ -67,16 +65,17 @@ public class ReappraisalTests
     }
 
     [Fact]
-    public void ReceiptMatchesAllEffectsRegardlessOfOrderButNotAnotherEquipmentOrSlot()
+    public void NonZeroInitialEpochRequiresIncrementBeforeCompleting()
     {
-        var a = new WashEffect(70, 10, 20, 30, 161, 40, 50, 2);
-        var b = a with { Ability = 41, Effect = 51 };
-        var expected = WashEffect.Fingerprint(new[] { a, b });
-        Assert.Equal(expected, WashEffect.Fingerprint(new[] { b, a }));
-        Assert.NotEqual(expected, WashEffect.Fingerprint(new[] { a }));
-        Assert.NotEqual(expected, WashEffect.Fingerprint(new[] { a, b with { EquipmentId = 11 } }));
-        Assert.NotEqual(expected, WashEffect.Fingerprint(new[] { a, b with { GroupRow = 21 } }));
-        Assert.NotEqual(expected, WashEffect.Fingerprint(new[] { a, b with { Level = 3 } }));
+        Assert.Null(run.Start(plan, item, 5, 1));
+        Assert.Equal(WashAction.Open, Step(Frame(Screen.Detail, 5, epoch: 5)));
+        Assert.Equal(WashAction.Draw, Step(Frame(Screen.Ticket, 5, epoch: 5)));
+        Assert.Equal(WashAction.None, Step(Frame(Screen.Result, 4, hit, epoch: 5)));
+        Assert.Empty(run.History);
+        Assert.True(run.Active);
+        Assert.Equal(WashAction.None, Step(Frame(Screen.Result, 4, hit, epoch: 6)));
+        Assert.True(Assert.Single(run.History).Hit);
+        Assert.False(run.Active);
     }
 
     [Fact]
