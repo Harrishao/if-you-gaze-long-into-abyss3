@@ -1,18 +1,22 @@
 using System;
 using HarmonyLib;
+using IfYouGazeLongIntoAbyss3.Reappraisal.Core;
 using Project;
+using Project.Api;
 using Project.Common;
 using Project.Equipment;
 using Project.Outgame.EquipmentDetail;
 using Project.Party;
 using Project.Party.EquipmentSelect;
+using Project.User;
 
 namespace IfYouGazeLongIntoAbyss3.Reappraisal.Unity;
 
 // Retain only the last binding for each kind of popup. Never infer ownership from translated captions.
 internal static class AppraisalHooks
 {
-    internal static int Comparison, Detail, Ticket, Result, Epoch, Display;
+    internal static int Comparison, Detail, Ticket, Result;
+    internal static volatile WashReceipt? Receipt;
     internal static EquipmentModel? Equipped, Selected, Standalone;
     internal static EquipmentAppraisalPopupController? TicketOwner, ResultOwner;
     internal static bool Ready { get; private set; }
@@ -20,9 +24,9 @@ internal static class AppraisalHooks
     internal static void Install()
     {
         var harmony = new Harmony(MyPluginInfo.PLUGIN_GUID + ".appraisal");
-        void Bind<T>(string method, string patch)
+        void Bind<T>(string method, string patch, Type[]? parameters = null)
         {
-            var original = AccessTools.DeclaredMethod(typeof(T), method) ?? throw new MissingMethodException(method);
+            var original = AccessTools.DeclaredMethod(typeof(T), method, parameters) ?? throw new MissingMethodException(method);
             harmony.Patch(original, postfix: new HarmonyMethod(typeof(AppraisalHooks), patch));
         }
         try
@@ -32,7 +36,7 @@ internal static class AppraisalHooks
             Bind<EquipmentReAppraisalConfirmPopupController>("InitializePopup", nameof(ShowTicket));
             // The reappraisal subflow sets up events and calls popup.Initialize directly.
             Bind<EquipmentAppraisalPopupController>("SetupPopupEvent", nameof(ShowResult));
-            Bind<EquipmentAppraisalPopup>(nameof(EquipmentAppraisalPopup.AppraisedView), nameof(Displayed));
+            Bind<UserData>(nameof(UserData.Apply), nameof(Applied), new[] { typeof(RecordEntity) });
             Ready = true;
         }
         catch (Exception ex) { Plugin.Log.LogWarning($"[洗练] 绑定失败，已禁用自动洗练 {ex}"); }
@@ -77,9 +81,23 @@ internal static class AppraisalHooks
         catch (Exception ex) { Warn(ex); }
     }
 
-    private static void Displayed(EquipmentAppraisalPopup __instance)
+    // AppraisedView can be skipped even when the popup is visible and the ticket was spent.
+    private static void Applied(RecordEntity? __0)
     {
-        try { Display = __instance.GetInstanceID(); Epoch++; }
+        if (!WashHost.Active) return;
+        try
+        {
+            var up = __0?.t_appraisal_result_pools?.up;
+            if (up == null || up.Length == 0) return;
+            var effects = new WashEffect[up.Length];
+            for (int i = 0; i < up.Length; i++)
+            {
+                var r = up[i];
+                effects[i] = new(r.content_type, r.t_equipment_id, r.m_equipment_enchantment_group_id,
+                    r.enchantment_group_no, r.enchantment_no, r.enchantment_ability_no, r.m_ability_effect_id, r.level);
+            }
+            Receipt = new((Receipt?.Epoch ?? 0) + 1, WashEffect.Fingerprint(effects));
+        }
         catch (Exception ex) { Warn(ex); }
     }
 

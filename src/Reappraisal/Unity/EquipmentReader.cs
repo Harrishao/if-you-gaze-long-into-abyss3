@@ -152,23 +152,12 @@ internal static class EquipmentReader
         return choices;
     }
 
-    internal static string Fingerprint(Enchants effects)
-    {
-        var parts = new List<string>();
-        for (int i = 0; i < effects.Count; i++)
-        {
-            var e = effects[i];
-            parts.Add($"{e.AbilityOrder}/{e.EnchantmentNo}/{e.EnchantmentAbilityNo}/{e.MAbilityEffectId}/{e.AbilityEffectLevel}");
-        }
-        parts.Sort(StringComparer.Ordinal);
-        return string.Join("|", parts);
-    }
-
     internal static Roll? Pending(EquipmentDataStore store, Binding target)
     {
         var pool = store.GetLotteryEnchantmentData();
         if (pool.Count == 0) return null;
         var effects = new Enchants();
+        var rows = new WashEffect[pool.Count];
         var first = pool[0];
         for (int i = 0; i < pool.Count; i++)
         {
@@ -178,11 +167,13 @@ internal static class EquipmentReader
                 r.GetEnchantmentIndex() != target.Index || r.EnchantmentNo != first.EnchantmentNo ||
                 r.QualityType != first.QualityType) throw new InvalidOperationException("待确认结果不属于本次洗练");
             effects.Add(r.Cast<IEquipmentEnchantmentData>());
+            rows[i] = new((int)r.ContentType, r.TEquipmentId, r.MEquipmentEnchantmentGroupId,
+                r.EnchantmentGroupNo, r.EnchantmentNo, r.EnchantmentAbilityNo, r.MAbilityEffectId, r.AbilityEffectLevel);
         }
         var choice = target.Item.Choices.FirstOrDefault(c => c.No == first.EnchantmentNo);
         if (choice == null || !choice.Qualities.Contains(first.QualityType))
             throw new InvalidOperationException("未知词条或品质");
         var vm = EnchantViewModel.Create(effects, Token.None);
-        return new(choice.No, first.QualityType, Clean(vm?.description ?? choice.Name), Fingerprint(effects));
+        return new(choice.No, first.QualityType, Clean(vm?.description ?? choice.Name), WashEffect.Fingerprint(rows));
     }
 }

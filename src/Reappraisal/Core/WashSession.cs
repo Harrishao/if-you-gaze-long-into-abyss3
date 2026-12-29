@@ -14,7 +14,16 @@ public sealed record WashStatus(bool Active, string Message, int Tickets, int Co
     WashPlan? Plan, IReadOnlyList<WashEntry> History, int Spent, string? Blocked, string? LastItem);
 public enum Screen { Wait, Unsafe, Detail, Ticket, Result }
 public enum WashAction { None, Open, Draw, Retry }
-public sealed record WashFrame(Screen Screen, int Tickets, int Cost, int Before, int After, int Epoch, Roll? Roll);
+public readonly record struct WashEffect(int ContentType, long EquipmentId, long GroupRow, long Group,
+    long No, long Ability, long Effect, int Level)
+{
+    public static string Fingerprint(IEnumerable<WashEffect> effects) =>
+        string.Join("|", effects.Select(e =>
+            $"{e.ContentType}/{e.EquipmentId}/{e.GroupRow}/{e.Group}/{e.No}/{e.Ability}/{e.Effect}/{e.Level}")
+            .OrderBy(part => part, StringComparer.Ordinal));
+}
+public sealed record WashReceipt(int Epoch, string Fingerprint);
+public sealed record WashFrame(Screen Screen, int Tickets, int Cost, int Before, int After, WashReceipt? Receipt, Roll? Roll);
 
 public sealed class WashSession
 {
@@ -93,6 +102,16 @@ public sealed class WashSession
         Message = message;
     }
 
+    // Identical rolls still require separate pool updates and debits.
+    private string? ResultWaitReason(WashFrame f)
+    {
+        if (f.Tickets == _balance) return "尚未检测到镜片扣费";
+        if (f.Receipt == null || f.Receipt.Epoch <= _epoch) return "未收到本轮结果池更新";
+        if (f.Screen != Screen.Result || f.Roll == null) return "结果界面或待确认词条尚未就绪";
+        if (f.Receipt.Fingerprint != f.Roll.Fingerprint) return "结果池更新与待确认词条不一致";
+        return null;
+    }
+
     public WashAction Tick(WashFrame f, float dt)
     {
         if (!Active || Plan == null) return WashAction.None;
@@ -108,7 +127,11 @@ public sealed class WashSession
         _totalElapsed += dt;
         if (f.Screen == Screen.Unsafe) return Stop("装备或弹窗发生变化，已停止");
         if (_totalElapsed > MaxPhaseTotalSeconds) return Stop("网络或异常弹窗处理超时，请核对游戏内结果和余额");
-        if (_elapsed > 25) return Stop("等待超时，请核对游戏内结果和余额");
+        if (_elapsed > 25)
+        {
+            var reason = _phase == Phase.Result ? ResultWaitReason(f) : null;
+            return Stop($"等待超时，{reason ?? "界面未稳定"}，请核对游戏内结果和余额");
+        }
         if (_stable != f) { _stable = f; _time = 0; }
         _time += dt;
         if (f.Screen == Screen.Wait || _time < 0.65f) return WashAction.None;
@@ -124,12 +147,10 @@ public sealed class WashSession
                 if (f.Before != _balance || f.After != _balance - _cost || f.After < Plan.Reserve ||
                     _history.Count >= Plan.MaxAttempts || f.Roll != Last)
                     return Stop("镜片预览或待确认结果不一致，未继续");
-                _epoch = f.Epoch;
+                _epoch = f.Receipt?.Epoch ?? 0;
                 Next(Phase.Result, "等待本次鉴定结果");
                 return WashAction.Draw;
-            case Phase.Result when f.Screen == Screen.Result:
-                // A repeated roll can be identical. Require both a fresh display event and a debit.
-                if (f.Tickets == _balance || f.Epoch == _epoch || f.Roll == null) break;
+            case Phase.Result when f.Roll != null && ResultWaitReason(f) == null:
                 if (f.Tickets != _balance - _cost || f.Roll.Quality is < 1 or > 3)
                     return Stop("扣费或结果异常，请手动核对");
                 _balance = f.Tickets;
