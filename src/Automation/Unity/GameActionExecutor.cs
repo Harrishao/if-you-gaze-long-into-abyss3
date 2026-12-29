@@ -92,7 +92,7 @@ public static class GameActionExecutor
         return TryClickAppButton(footer._homeButton.Button, "Footer.Home");
     }
 
-    private static bool ClickFooterQuestSelect()
+    internal static bool ClickFooterQuestSelect()
     {
         var footer = GameStateObserver.FindGlobalFooter(out bool isActive);
         if (!isActive || footer == null || footer._questButton == null)
@@ -103,7 +103,7 @@ public static class GameActionExecutor
         return TryClickAppButton(footer._questButton.Button, "Footer.QuestSelect");
     }
 
-    private static bool ClickHeaderBack()
+    internal static bool ClickHeaderBack()
     {
         AppButton? backBtn = GameStateObserver.FindGlobalBackButton();
         return TryClickAppButton(backBtn, "Header.Back");
@@ -468,7 +468,7 @@ public static class GameActionExecutor
         return TryClickAppButton(confirmBtn, "ErrorPopup.Retry");
     }
 
-    private static bool ClickTopPopupClose()
+    internal static bool ClickTopPopupClose()
     {
         PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
         if (popup == null)
@@ -543,6 +543,7 @@ public static class GameActionExecutor
         bool isUnsafeConfirmFallback = popup.TryCast<ExpiresSoonLimitedItemPopup>() != null ||
                                        popup.TryCast<UsePurchasePointPopup>() != null ||
                                        popup.TryCast<StaminaRecoveryJemConfirmPopup>() != null ||
+                                       popup.TryCast<Project.MainStory.StaminaRecovery.StaminaRecoveryPopup>() != null ||
                                        popup.TryCast<ChallengeCountRecoveryPopup>() != null ||
                                        popup.TryCast<PaymentConfirmPopup>() != null ||
                                        popup.TryCast<ConfirmButtonTwoPopup>() != null ||
@@ -599,7 +600,7 @@ public static class GameActionExecutor
         return false;
     }
 
-    private static bool ClickTopPopupConfirm()
+    internal static bool ClickTopPopupConfirm()
     {
         PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
         if (popup != null)
@@ -613,6 +614,7 @@ public static class GameActionExecutor
 
             if (popup.TryCast<UsePurchasePointPopup>() != null ||
                 popup.TryCast<StaminaRecoveryJemConfirmPopup>() != null ||
+                popup.TryCast<Project.MainStory.StaminaRecovery.StaminaRecoveryPopup>() != null ||
                 popup.TryCast<ChallengeCountRecoveryPopup>() != null)
             {
                 Plugin.Log.LogWarning("[Automation] Refused to confirm purchase/recovery confirmation popup to avoid spending currency.");
@@ -643,14 +645,14 @@ public static class GameActionExecutor
         return TryClickAppButton(confirmBtn, "Popup.Confirm");
     }
 
-    private static bool ClickTopPopupCancel()
+    internal static bool ClickTopPopupCancel()
     {
         PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
         AppButton? cancelBtn = GameStateObserver.ResolvePopupCancelButton(popup);
         return TryClickAppButton(cancelBtn, "Popup.Cancel");
     }
 
-    private static bool ClickTopPopupPagerRight()
+    internal static bool ClickTopPopupPagerRight()
     {
         PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
         var banner = popup != null ? popup.TryCast<ImageBannerPopup>() : null;
@@ -735,7 +737,7 @@ public static class GameActionExecutor
         return TryClickAppButton(skipConfirm._countSelectView._maxButton, "UnionRequestSkipConfirmPopup.Max");
     }
 
-    private static bool ClickDisasterResultNext()
+    internal static bool ClickDisasterResultNext()
     {
         var nextGo = GameObject.Find(GameStateObserver.DisasterResultNextButtonPath);
         AppButton? nextBtn = nextGo != null ? nextGo.GetComponent<AppButton>() : null;
@@ -863,7 +865,7 @@ public static class GameActionExecutor
         return false;
     }
 
-    private static bool ClickExplorationResultNext()
+    internal static bool ClickExplorationResultNext()
     {
         Scene activeScene = SceneManager.GetActiveScene();
         string rawSceneName = activeScene.IsValid() && !string.IsNullOrEmpty(activeScene.name)

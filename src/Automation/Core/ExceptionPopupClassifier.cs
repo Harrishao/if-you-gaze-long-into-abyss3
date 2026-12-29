@@ -207,6 +207,15 @@ public static class ExceptionPopupClassifier
                     return (GlobalPopupDisposition.PassThrough, "待机");
                 }
 
+                // Preserve EventClearingCoordinator cancel-and-halt handling.
+                if (context.EventClearingActive &&
+                    !context.DailyRoutineRunning &&
+                    !context.AbyssNavActive &&
+                    !context.AbyssSlActive)
+                {
+                    return (GlobalPopupDisposition.PassThrough, "待机");
+                }
+
                 return (GlobalPopupDisposition.DismissCancelOnly, "取消非预期的付费/恢复确认弹窗");
 
             case GlobalPopupKind.LoginBonus:

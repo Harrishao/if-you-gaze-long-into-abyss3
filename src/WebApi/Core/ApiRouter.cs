@@ -4,6 +4,7 @@ using System.Text.Json;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
 using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
+using IfYouGazeLongIntoAbyss3.EventClearing.Core;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 using IfYouGazeLongIntoAbyss3.Reappraisal.Core;
@@ -130,6 +131,11 @@ public sealed class ApiRouter
             if (segments.Length >= 4 && IsSeg(segments[2], "automation"))
             {
                 return HandleAutomation(method, path, segments, request.Body);
+            }
+
+            if (segments.Length >= 4 && IsSeg(segments[2], "event-clearing"))
+            {
+                return HandleEventClearing(method, path, segments, request.Body);
             }
 
             if (segments.Length >= 3 && IsSeg(segments[2], "logs"))
@@ -1412,6 +1418,129 @@ public sealed class ApiRouter
                 AutomationDiscardResultKind.NotReady => Error(503, "Automation runtime is not ready."),
                 _ => Error(500, "Unexpected automation discard outcome.")
             };
+        }
+
+        return Error(404, $"Route not found: {method} {path}");
+    }
+
+    private ApiResponse HandleEventClearing(
+        string method,
+        string path,
+        string[] segments,
+        string body)
+    {
+        if (segments.Length == 4 && IsSeg(segments[3], "status"))
+        {
+            return method == "GET" ? Ok(_backend.GetEventClearingStatus()) : MethodNotAllowed(method, path);
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "events"))
+        {
+            return method == "GET" ? Ok(_backend.GetEventClearingEvents()) : MethodNotAllowed(method, path);
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "settings"))
+        {
+            if (method != "PUT")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            bool? skipStory = null;
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                using JsonDocument doc = JsonDocument.Parse(body);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return Error(400, "Request body must be a JSON object.");
+                }
+
+                foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+                {
+                    if (string.Equals(prop.Name, "skipStory", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out skipStory, out string? err))
+                        {
+                            return Error(400, err!);
+                        }
+                    }
+                }
+            }
+
+            return Ok(_backend.UpdateEventClearingSettings(skipStory));
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "start"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                return Error(400, "Field 'eventId' is required and must be a positive integer.");
+            }
+
+            long eventId = 0;
+            bool? skipStory = null;
+            using (JsonDocument doc = JsonDocument.Parse(body))
+            {
+                if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                {
+                    return Error(400, "Request body must be a JSON object.");
+                }
+
+                foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+                {
+                    if (string.Equals(prop.Name, "eventId", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (prop.Value.ValueKind != JsonValueKind.Number || !prop.Value.TryGetInt64(out eventId))
+                        {
+                            return Error(400, "Field 'eventId' must be a positive integer.");
+                        }
+                    }
+                    else if (string.Equals(prop.Name, "skipStory", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!TryReadOptionalBool(prop, out skipStory, out string? err))
+                        {
+                            return Error(400, err!);
+                        }
+                    }
+                }
+            }
+
+            if (eventId <= 0)
+            {
+                return Error(400, "Field 'eventId' must be a positive integer.");
+            }
+
+            EventClearingStartOutcome outcome = _backend.StartEventClearing(eventId, skipStory);
+            return outcome.Result switch
+            {
+                EventClearingStartResultKind.Started => Ok(outcome.Status),
+                EventClearingStartResultKind.BlockedByGeneralSl => Error(409, outcome.ErrorMessage ?? "通用 SL 已启用，请先手动关闭通用 SL 后再启动活动开荒。"),
+                EventClearingStartResultKind.AlreadyRunning => Error(409, outcome.ErrorMessage ?? "Another automation flow is already running."),
+                EventClearingStartResultKind.InvalidEvent => Error(400, outcome.ErrorMessage ?? $"Event {eventId} cannot be started."),
+                EventClearingStartResultKind.NotReady => Error(503, outcome.ErrorMessage ?? "Event data is not ready."),
+                _ => Error(500, "Unexpected event clearing start outcome.")
+            };
+        }
+
+        if (segments.Length == 4 && IsSeg(segments[3], "stop"))
+        {
+            if (method != "POST")
+            {
+                return MethodNotAllowed(method, path);
+            }
+
+            StopEventClearingRequest? req = string.IsNullOrWhiteSpace(body)
+                ? null
+                : Deserialize<StopEventClearingRequest>(body);
+            string reason = string.IsNullOrWhiteSpace(req?.Reason)
+                ? "通过 API 手动停止活动开荒"
+                : req!.Reason!.Trim();
+            return Ok(_backend.StopEventClearing(reason));
         }
 
         return Error(404, $"Route not found: {method} {path}");

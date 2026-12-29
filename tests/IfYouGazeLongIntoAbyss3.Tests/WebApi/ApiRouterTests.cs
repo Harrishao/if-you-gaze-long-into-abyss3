@@ -6,6 +6,7 @@ using System.Text.Json;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
 using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
+using IfYouGazeLongIntoAbyss3.EventClearing.Core;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 using IfYouGazeLongIntoAbyss3.Reappraisal.Core;
@@ -73,6 +74,55 @@ public class ApiRouterTests : IDisposable
         Assert.Equal(409, Send("start", body: JsonSerializer.Serialize(plan, SlJsonOptions.Compact)).StatusCode);
         Assert.Contains("\"active\":true", Send("start", body: JsonSerializer.Serialize(plan with {Key="ok"}, SlJsonOptions.Compact)).BodyJson);
         Assert.Contains("\"active\":false", Send("stop").BodyJson);
+    }
+
+    [Fact]
+    public void EventClearingRoutes_CoverStatusEventsSettingsStartStopAndConflicts()
+    {
+        ApiResponse statusResp = _router.Handle(new ApiRequest("GET", "/api/v1/status", EmptyQuery(), ""));
+        Assert.Equal(200, statusResp.StatusCode);
+        Assert.Contains("\"eventClearing\"", statusResp.BodyJson);
+
+        Assert.Equal(405, _router.Handle(new ApiRequest("POST", "/api/v1/event-clearing/status", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(405, _router.Handle(new ApiRequest("POST", "/api/v1/event-clearing/events", EmptyQuery(), "")).StatusCode);
+
+        ApiResponse eventsResp = _router.Handle(new ApiRequest("GET", "/api/v1/event-clearing/events", EmptyQuery(), ""));
+        Assert.Equal(200, eventsResp.StatusCode);
+        Assert.Contains("\"events\"", eventsResp.BodyJson);
+
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/event-clearing/settings", EmptyQuery(), "{\"skipStory\":\"yes\"}")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("PUT", "/api/v1/event-clearing/settings", EmptyQuery(), "[]")).StatusCode);
+        ApiResponse setResp = _router.Handle(new ApiRequest("PUT", "/api/v1/event-clearing/settings", EmptyQuery(), "{\"skipStory\":true}"));
+        Assert.Equal(200, setResp.StatusCode);
+        Assert.Contains("\"skipStory\":true", setResp.BodyJson);
+
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/event-clearing/start", EmptyQuery(), "")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/event-clearing/start", EmptyQuery(), "{\"eventId\":0}")).StatusCode);
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/event-clearing/start", EmptyQuery(), "{\"eventId\":\"300008\"}")).StatusCode);
+
+        _backend.SimulateEventClearingOutcome = EventClearingStartResultKind.BlockedByGeneralSl;
+        ApiResponse slConflict = _router.Handle(new ApiRequest("POST", "/api/v1/event-clearing/start", EmptyQuery(), "{\"eventId\":300008}"));
+        Assert.Equal(409, slConflict.StatusCode);
+        Assert.Contains("通用 SL", slConflict.BodyJson);
+
+        _backend.SimulateEventClearingOutcome = EventClearingStartResultKind.AlreadyRunning;
+        Assert.Equal(409, _router.Handle(new ApiRequest("POST", "/api/v1/event-clearing/start", EmptyQuery(), "{\"eventId\":300008}")).StatusCode);
+
+        _backend.SimulateEventClearingOutcome = EventClearingStartResultKind.InvalidEvent;
+        Assert.Equal(400, _router.Handle(new ApiRequest("POST", "/api/v1/event-clearing/start", EmptyQuery(), "{\"eventId\":999999}")).StatusCode);
+
+        _backend.SimulateEventClearingOutcome = EventClearingStartResultKind.NotReady;
+        Assert.Equal(503, _router.Handle(new ApiRequest("POST", "/api/v1/event-clearing/start", EmptyQuery(), "{\"eventId\":300008}")).StatusCode);
+
+        _backend.SimulateEventClearingOutcome = EventClearingStartResultKind.Started;
+        ApiResponse startOk = _router.Handle(new ApiRequest("POST", "/api/v1/event-clearing/start", EmptyQuery(), "{\"eventId\":300008,\"skipStory\":false}"));
+        Assert.Equal(200, startOk.StatusCode);
+        Assert.Contains("\"status\":\"Running\"", startOk.BodyJson);
+        Assert.Contains("\"skipStory\":false", startOk.BodyJson);
+
+        ApiResponse stopOk = _router.Handle(new ApiRequest("POST", "/api/v1/event-clearing/stop", EmptyQuery(), "{\"reason\":\"manual\"}"));
+        Assert.Equal(200, stopOk.StatusCode);
+        Assert.Contains("\"status\":\"Stopped\"", stopOk.BodyJson);
     }
 
     [Fact]
@@ -1964,6 +2014,93 @@ public class ApiRouterTests : IDisposable
             int limit) => LogBuffer.Query(levels, afterId, search, limit);
 
         public PluginLogQueryResult ClearPluginLogs() => LogBuffer.Clear();
+
+        public EventClearingStartResultKind SimulateEventClearingOutcome { get; set; } = EventClearingStartResultKind.Started;
+        private readonly EventClearingStatusDto _eventClearing = new();
+
+        public EventClearingStatusDto GetEventClearingStatus() => new()
+        {
+            Status = _eventClearing.Status,
+            RunSeq = _eventClearing.RunSeq,
+            StatusMessage = _eventClearing.StatusMessage,
+            SkipStory = _eventClearing.SkipStory,
+            TargetEventId = _eventClearing.TargetEventId,
+            TargetEventName = _eventClearing.TargetEventName,
+            TargetEventType = _eventClearing.TargetEventType,
+            CurrentStageName = _eventClearing.CurrentStageName,
+            ClearedBattlesThisRun = _eventClearing.ClearedBattlesThisRun,
+            ClearedStoriesThisRun = _eventClearing.ClearedStoriesThisRun,
+            BlockedByGeneralSl = _eventClearing.BlockedByGeneralSl,
+            StopReason = _eventClearing.StopReason,
+            RecentActivities = new List<AutomationActivityEntry>(_eventClearing.RecentActivities)
+        };
+
+        public EventClearingCatalogResponse GetEventClearingEvents() => new()
+        {
+            Ready = true,
+            ServerTimeText = "2026/12/29 20:00:00",
+            Events = new List<EventCatalogItemDto>
+            {
+                new()
+                {
+                    EventId = 300008,
+                    Type = 3,
+                    TypeName = "Story",
+                    Name = "新年活动",
+                    Phase = "opening",
+                    Supported = true,
+                    IsFeatureUnlocked = true,
+                    IsJoined = true,
+                    CanStart = true
+                }
+            }
+        };
+
+        public EventClearingStatusDto UpdateEventClearingSettings(bool? skipStory)
+        {
+            if (skipStory.HasValue) _eventClearing.SkipStory = skipStory.Value;
+            return GetEventClearingStatus();
+        }
+
+        public EventClearingStartOutcome StartEventClearing(long eventId, bool? skipStory)
+        {
+            return SimulateEventClearingOutcome switch
+            {
+                EventClearingStartResultKind.BlockedByGeneralSl => new EventClearingStartOutcome(
+                    EventClearingStartResultKind.BlockedByGeneralSl,
+                    "通用 SL 已启用，请先手动关闭通用 SL 后再启动活动开荒。",
+                    GetEventClearingStatus()),
+                EventClearingStartResultKind.AlreadyRunning => new EventClearingStartOutcome(
+                    EventClearingStartResultKind.AlreadyRunning,
+                    "已有其他自动化流程正在运行",
+                    GetEventClearingStatus()),
+                EventClearingStartResultKind.InvalidEvent => new EventClearingStartOutcome(
+                    EventClearingStartResultKind.InvalidEvent,
+                    "未找到活动",
+                    GetEventClearingStatus()),
+                EventClearingStartResultKind.NotReady => new EventClearingStartOutcome(
+                    EventClearingStartResultKind.NotReady,
+                    "未就绪",
+                    GetEventClearingStatus()),
+                _ => StartEventClearingOk(eventId, skipStory)
+            };
+        }
+
+        private EventClearingStartOutcome StartEventClearingOk(long eventId, bool? skipStory)
+        {
+            if (skipStory.HasValue) _eventClearing.SkipStory = skipStory.Value;
+            _eventClearing.Status = "Running";
+            _eventClearing.TargetEventId = eventId;
+            _eventClearing.RunSeq++;
+            return new EventClearingStartOutcome(EventClearingStartResultKind.Started, null, GetEventClearingStatus());
+        }
+
+        public EventClearingStatusDto StopEventClearing(string? reason)
+        {
+            _eventClearing.Status = "Stopped";
+            _eventClearing.StopReason = reason;
+            return GetEventClearingStatus();
+        }
 
         private AbyssSlStatusDto BuildSlStatus() => new() { Enabled = _enabled, DefeatProtectionEnabled = _defeatProtection };
 

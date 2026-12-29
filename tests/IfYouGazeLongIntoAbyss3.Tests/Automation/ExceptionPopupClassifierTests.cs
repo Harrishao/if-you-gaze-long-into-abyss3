@@ -358,4 +358,48 @@ public class ExceptionPopupClassifierTests
             GlobalPopupDisposition.HardPauseRequired,
             ExceptionPopupClassifier.Classify(fatalHintBox, ActiveAbyssNav()).Disposition);
     }
+
+    [Fact]
+    public void EventClearingActive_InheritsGuardAndPassesThroughManagedPopups()
+    {
+        var ctx = new GlobalPopupGuardContext(AutoDismissPopupsEnabled: false, EventClearingActive: true);
+        Assert.True(ctx.AnyAutomationActive);
+
+        var captcha = new GlobalPopupSnapshot(Kind: GlobalPopupKind.WafCaptcha);
+        Assert.Equal(GlobalPopupDisposition.HardPauseRequired, ExceptionPopupClassifier.Classify(captcha, ctx).Disposition);
+
+        var errorRetry = new GlobalPopupSnapshot(
+            Kind: GlobalPopupKind.ErrorPopup,
+            LiveBody: "通信エラー",
+            ConfirmButtonText: "リトライ",
+            ConfirmButtonClickable: true,
+            ErrorMetadata: new ErrorPopupHookMetadata(
+                ErrorPopupOriginKind.ClientTimeoutRetryOnly,
+                ErrorCodeCategory.RetryableTransient,
+                0,
+                true,
+                "Error",
+                "通信エラー"));
+        Assert.Equal(GlobalPopupDisposition.RetrySystemError, ExceptionPopupClassifier.Classify(errorRetry, ctx).Disposition);
+
+        var storyPlayConfirm = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.StoryEvent,
+            Kind: GlobalPopupKind.ConfirmButtonTwo,
+            LiveBody: "ストーリーを再生しますか？",
+            ConfirmButtonClickable: true,
+            CancelButtonClickable: true);
+        Assert.Equal(GlobalPopupDisposition.PassThrough, ExceptionPopupClassifier.Classify(storyPlayConfirm, ctx).Disposition);
+
+        var guideBanner = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.StoryEvent,
+            Kind: GlobalPopupKind.ImageBanner,
+            CloseButtonClickable: true);
+        Assert.Equal(GlobalPopupDisposition.PassThrough, ExceptionPopupClassifier.Classify(guideBanner, ctx).Disposition);
+
+        var unsafePurchase = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.StoryEvent,
+            Kind: GlobalPopupKind.UnsafePurchaseConfirm,
+            CancelButtonClickable: true);
+        Assert.Equal(GlobalPopupDisposition.PassThrough, ExceptionPopupClassifier.Classify(unsafePurchase, ctx).Disposition);
+    }
 }

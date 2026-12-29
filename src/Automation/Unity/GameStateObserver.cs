@@ -1032,7 +1032,7 @@ public static class GameStateObserver
         return false;
     }
 
-    private static (GameSceneKind Kind, string RawName) DetectScene()
+    internal static (GameSceneKind Kind, string RawName) DetectScene()
     {
         Scene activeScene = SceneManager.GetActiveScene();
         string rawName = activeScene.IsValid() && !string.IsNullOrEmpty(activeScene.name)
@@ -1061,6 +1061,22 @@ public static class GameStateObserver
             FindSceneRootComponent<Project.BattleResult.ExplorationResult.TopScene>() != null)
         {
             return (GameSceneKind.ExplorationResult, string.IsNullOrEmpty(rawName) ? explorationResultSceneName : rawName);
+        }
+
+        string storyEventSceneName = Project.StoryEvent.TopScene.SceneName ?? string.Empty;
+        if ((!string.IsNullOrEmpty(storyEventSceneName) &&
+             string.Equals(rawName, storyEventSceneName, StringComparison.Ordinal)) ||
+            FindSceneRootComponent<Project.StoryEvent.TopScene>() != null)
+        {
+            return (GameSceneKind.StoryEvent, string.IsNullOrEmpty(rawName) ? storyEventSceneName : rawName);
+        }
+
+        string novelSceneName = Project.Novel.TopScene.SceneName ?? string.Empty;
+        if ((!string.IsNullOrEmpty(novelSceneName) &&
+             string.Equals(rawName, novelSceneName, StringComparison.Ordinal)) ||
+            FindSceneRootComponent<Project.Novel.TopScene>() != null)
+        {
+            return (GameSceneKind.Novel, string.IsNullOrEmpty(rawName) ? novelSceneName : rawName);
         }
 
         GameSceneKind kind = rawName switch
@@ -1124,7 +1140,7 @@ public static class GameStateObserver
         return GameSceneKind.Unknown;
     }
 
-    private static T? FindSceneRootComponent<T>() where T : Component
+    internal static T? FindSceneRootComponent<T>() where T : Component
     {
         int sceneCount = SceneManager.sceneCount;
         for (int s = 0; s < sceneCount; s++)
@@ -1549,7 +1565,7 @@ public static class GameStateObserver
         return (TopPopupKind.Unknown, typeName, hasConfirm, hasCancel, false, false, false, false, false, false, false, null);
     }
 
-    private static bool IsGenericPopupClosable(PopupBase popup, bool hasConfirm, bool hasCancel)
+    internal static bool IsGenericPopupClosable(PopupBase popup, bool hasConfirm, bool hasCancel)
     {
         if (hasCancel || hasConfirm)
         {

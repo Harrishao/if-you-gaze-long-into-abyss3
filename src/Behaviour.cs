@@ -5,6 +5,7 @@ using IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
 using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Automation.Unity;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
+using IfYouGazeLongIntoAbyss3.EventClearing.Unity;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using IfYouGazeLongIntoAbyss3.Reappraisal.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
@@ -74,6 +75,7 @@ public class Behaviour : MonoBehaviour
     {
         LocalApiServer.Stop();
         AbyssNavRuntimeHost.Shutdown();
+        EventClearingRuntimeHost.Shutdown();
         GeneralSlRuntimeHost.Shutdown();
         AbyssSlRuntimeHost.Shutdown();
         LootRuntimeHost.Shutdown();
@@ -106,6 +108,7 @@ public class Behaviour : MonoBehaviour
 
         LocalApiServer.Stop();
         AbyssNavRuntimeHost.Shutdown();
+        EventClearingRuntimeHost.Shutdown();
         GeneralSlRuntimeHost.Shutdown();
         AbyssSlRuntimeHost.Shutdown();
         LootRuntimeHost.Shutdown();
@@ -145,8 +148,19 @@ public class Behaviour : MonoBehaviour
 
     [HideFromIl2Cpp]
     private bool OtherAutomationRunning() =>
-        _coordinator.Status == AutomationRunStatus.Running || AbyssNavRuntimeHost.IsActiveForGlobalGuard ||
-        AbyssSlRuntimeHost.IsActiveForGlobalGuard || GeneralSlRuntimeHost.IsActiveForGlobalGuard;
+        _coordinator.Status == AutomationRunStatus.Running ||
+        EventClearingRuntimeHost.IsActiveForGlobalGuard ||
+        AbyssNavRuntimeHost.IsActiveForGlobalGuard ||
+        AbyssSlRuntimeHost.IsActiveForGlobalGuard ||
+        GeneralSlRuntimeHost.IsActiveForGlobalGuard;
+
+    [HideFromIl2Cpp]
+    internal static bool IsDailyRoutineRunning =>
+        _instance != null && _instance._coordinator.Status == AutomationRunStatus.Running;
+
+    [HideFromIl2Cpp]
+    internal static void ResetGlobalPopupGuardPauseLatch() =>
+        _instance?._globalPopupGuard.ResetPauseLatch();
 
     private void Update()
     {
@@ -168,7 +182,8 @@ public class Behaviour : MonoBehaviour
             AbyssNavActive: AbyssNavRuntimeHost.IsActiveForGlobalGuard,
             AbyssSlActive: AbyssSlRuntimeHost.IsActiveForGlobalGuard,
             GeneralSlActive: GeneralSlRuntimeHost.IsActiveForGlobalGuard,
-            ReappraisalActive: washing);
+            ReappraisalActive: washing,
+            EventClearingActive: EventClearingRuntimeHost.IsActiveForGlobalGuard);
 
         bool isGlobalGuardHandling = false;
         if (guardContext.AnyAutomationActive || guardContext.ReappraisalActive || guardContext.AutoDismissPopupsEnabled)
@@ -199,6 +214,11 @@ public class Behaviour : MonoBehaviour
                     _coordinator.HaltExternal(pauseReason);
                     OnRoutineFinished(_coordinator.Status);
                     _activityTracker.Observe(_coordinator);
+                }
+
+                if (EventClearingRuntimeHost.IsRunning)
+                {
+                    EventClearingRuntimeHost.HaltExternal(pauseReason);
                 }
 
                 if (AbyssNavRuntimeHost.IsActiveForGlobalGuard)
@@ -247,6 +267,7 @@ public class Behaviour : MonoBehaviour
         AbyssSlRuntimeHost.TickMainThread(unscaledDt, isGlobalGuardHandling);
         GeneralSlRuntimeHost.TickMainThread(unscaledDt, isGlobalGuardHandling);
         AbyssNavRuntimeHost.TickMainThread(unscaledDt, isGlobalGuardHandling);
+        EventClearingRuntimeHost.TickMainThread(unscaledDt, isGlobalGuardHandling);
 
         if (_toastTimer > 0f)
         {
@@ -1264,7 +1285,7 @@ public class Behaviour : MonoBehaviour
             return new AutomationStartOutcome(AutomationStartResultKind.NotReady, GetAutomationStatusSnapshot());
         }
 
-        if (inst._coordinator.Status == AutomationRunStatus.Running)
+        if (inst._coordinator.Status == AutomationRunStatus.Running || EventClearingRuntimeHost.IsRunning)
         {
             return new AutomationStartOutcome(AutomationStartResultKind.AlreadyRunning, GetAutomationStatusSnapshot());
         }
@@ -1290,7 +1311,7 @@ public class Behaviour : MonoBehaviour
             return new AutomationResumeOutcome(AutomationResumeResultKind.NotReady, GetAutomationStatusSnapshot());
         }
 
-        if (inst._coordinator.Status == AutomationRunStatus.Running)
+        if (inst._coordinator.Status == AutomationRunStatus.Running || EventClearingRuntimeHost.IsRunning)
         {
             return new AutomationResumeOutcome(AutomationResumeResultKind.AlreadyRunning, GetAutomationStatusSnapshot());
         }

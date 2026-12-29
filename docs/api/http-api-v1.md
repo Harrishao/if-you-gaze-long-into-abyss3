@@ -91,11 +91,12 @@
 - `GET /api/v1/health`
   - 返回 `{ ok, pluginName, version, apiVersion: 1, serverTimeUtc }`。
 - `GET /api/v1/status`
-  - 返回 `{ activeScene, abyssSl, generalSl, abyssNav, loot, automation }`，其中：
+  - 返回 `{ activeScene, abyssSl, generalSl, abyssNav, loot, automation, eventClearing }`，其中：
     - `abyssSl` 含开关、状态机状态、是否冻结时间、累计保/重/放行/拦截次数及 `lastEvaluation`；
     - `generalSl` 为 `GeneralSlStatusDto`（见第 4.10 节）；
     - `abyssNav` 为 `AbyssNavStatusSnapshot`（见第 4.6 节）；
-    - `automation` 为扩展后的 `AutomationStatusDto`（见第 4.8 节）。
+    - `automation` 为扩展后的 `AutomationStatusDto`（见第 4.8 节）；
+    - `eventClearing` 为 `EventClearingStatusDto`（见第 4.12 节）。
 - `GET /api/v1/catalog`
   - 返回 `{ modes, rarities, equipmentTypes, battleScopes, presetItems, dailyTasks, rewardTasks }`。
   - `dailyTasks` 按日常固定执行顺序返回 6 项：`homeGifts` / `idleRewards` / `freeGems` / `unionRequest` / `encounterQuest` / `disaster`；`rewardTasks` 返回 2 项：`mission` / `presentBox`。
@@ -463,3 +464,32 @@
 - `POST /api/v1/reappraisal/start` 请求示例为 `{"key":"从状态中取得的装备标识","targets":[111,161],"minQuality":3,"maxAttempts":10,"reserve":0}`。按任一词条号和最低品质 1–3 匹配。最多 1–999 次，保留镜片数非负。启动会消耗游戏内镜片，命中后始终停下，由玩家在游戏内手动确定。无效目标、已有待确认结果、余额不足或任务冲突时拒绝启动。
 - `POST /api/v1/reappraisal/stop` 停止后续点击，不取消已发出的抽取。开始、停止成功均返回同一状态结构。记录仅保存在内存中，下一次成功启动时重置。
 - 本组端点限制浏览器来源为 Tauri 本地窗口和控制台本地开发地址。可从本地工具直接访问。游戏调用和校验见[再鉴定接口](../knowledge/equipment-reappraisal.md)。
+
+### 4.12 活动自动开荒（Event Clearing，预留前端接入）
+
+首期完整适配 `StoryEvent`（`EventType.Story = 3`），仅执行**首通开荒**（不做扫荡、不做活动任务领奖、不自动换队、不花钻、不自动喝体力药）。与 `dailyRoutine` / `rewardClaim` / `abyssNav` / `reappraisal` 及通用 SL 互斥。
+
+- `GET /api/v1/event-clearing/status`
+  - 仅支持 `GET`（其他方法返回 `405`）。
+  - 返回 `EventClearingStatusDto`：`{ status, runSeq, statusMessage, skipStory, targetEventId, targetEventName, targetEventType, currentStageName, clearedBattlesThisRun, clearedStoriesThisRun, blockedByGeneralSl, stopReason, recentActivities }`。
+- `GET /api/v1/event-clearing/events`
+  - 仅支持 `GET`（其他方法返回 `405`）。
+  - 基于登录预加载的主表（`MEvents` / `MEventBanners` / `MEventStoryStages`）与 `UserData.StoryEventDataStore.GetStatus` 实时计算当前展示期活动及首通进度（任意登录场景可读，未登录就绪时 `ready: false`）。
+  - 返回 `EventClearingCatalogResponse`：`{ ready, serverTimeText, events: [{ eventId, type, typeName, name, phase, openAt, endAt, closeAt, supported, isFeatureUnlocked, isJoined, canStart, unavailableReason, progress }] }`。
+    - `phase` 取值：`"opening" | "receivingPeriod" | "closed"`。
+    - `progress` 含 `{ total, cleared, unCleared, unseen, unreleased, storyTotal, storyCleared, battleTotal, battleCleared, pendingUnlockedBattles, pendingUnlockedStories }`。
+- `PUT /api/v1/event-clearing/settings`
+  - 仅支持 `PUT`（其他方法返回 `405`）。
+  - 请求体：`{ "skipStory"?: bool }`（空体视为空补丁；非对象或非布尔返回 `400`）。`skipStory` 默认为 `false`（仅接管战斗关卡，遇剧情安全暂停/结束）。
+  - 返回更新后的 `EventClearingStatusDto`。
+- `POST /api/v1/event-clearing/start`
+  - 仅支持 `POST`（其他方法返回 `405`）。
+  - 请求体：`{ "eventId": 300008, "skipStory"?: bool }`（`eventId` 必须为正整数，否则返回 `400`；`skipStory` 可选，提供时持久化写入配置）。
+  - 响应：
+    - `200` 成功启动，返回 `EventClearingStatusDto`（`runSeq` 递增）；
+    - `400` 活动不存在、模板暂不支持、处于报酬领取期间、功能未解锁或已全部首通；
+    - `409 Conflict` 通用 SL 已启用（提示手动关闭通用 SL）或已有其他自动化流程运行中；
+    - `503 Service Unavailable` 游戏主表/用户数据尚未就绪。
+- `POST /api/v1/event-clearing/stop`
+  - 仅支持 `POST`（其他方法返回 `405`）。
+  - 请求体（可选）：`{ "reason"?: string }`；幂等停止并返回 `EventClearingStatusDto`。

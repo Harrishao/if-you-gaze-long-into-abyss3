@@ -107,10 +107,11 @@ public sealed record GlobalPopupGuardContext(
     bool AbyssNavActive = false,
     bool AbyssSlActive = false,
     bool GeneralSlActive = false,
-    bool ReappraisalActive = false)
+    bool ReappraisalActive = false,
+    bool EventClearingActive = false)
 {
     public bool AnyAutomationActive =>
-        DailyRoutineRunning || AbyssNavActive || AbyssSlActive || GeneralSlActive;
+        DailyRoutineRunning || AbyssNavActive || AbyssSlActive || GeneralSlActive || EventClearingActive;
 }
 
 public sealed record GlobalPopupDecision(

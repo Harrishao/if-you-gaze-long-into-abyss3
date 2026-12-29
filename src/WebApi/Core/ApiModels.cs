@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
 using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
+using IfYouGazeLongIntoAbyss3.EventClearing.Core;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
 using IfYouGazeLongIntoAbyss3.Reappraisal.Core;
@@ -225,6 +226,23 @@ public sealed class PluginStatusResponse
     public AbyssNavStatusSnapshot AbyssNav { get; set; } = new();
     public LootStatusDto Loot { get; set; } = new();
     public AutomationStatusDto Automation { get; set; } = new();
+    public EventClearingStatusDto EventClearing { get; set; } = new();
+}
+
+public sealed class UpdateEventClearingSettingsRequest
+{
+    public bool? SkipStory { get; set; }
+}
+
+public sealed class StartEventClearingRequest
+{
+    public long? EventId { get; set; }
+    public bool? SkipStory { get; set; }
+}
+
+public sealed class StopEventClearingRequest
+{
+    public string? Reason { get; set; }
 }
 
 public sealed class CatalogModeDto
@@ -548,6 +566,12 @@ public interface IApiBackend
     AutomationStatusDto StopAutomationFlow(string? reason);
     AutomationResumeOutcome ResumeAutomationFlow();
     AutomationDiscardOutcome DiscardAutomationCheckpoint(string? reason);
+
+    EventClearingStatusDto GetEventClearingStatus();
+    EventClearingCatalogResponse GetEventClearingEvents();
+    EventClearingStatusDto UpdateEventClearingSettings(bool? skipStory);
+    EventClearingStartOutcome StartEventClearing(long eventId, bool? skipStory);
+    EventClearingStatusDto StopEventClearing(string? reason);
 
     PluginLogQueryResult GetPluginLogs(
         IReadOnlyCollection<PluginLogLevel>? levels,

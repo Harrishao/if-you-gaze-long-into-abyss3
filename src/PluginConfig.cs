@@ -19,6 +19,7 @@ public static class PluginConfig
     public static ConfigEntry<bool> EnableMission { get; private set; } = null!;
     public static ConfigEntry<bool> EnablePresentBox { get; private set; } = null!;
     public static ConfigEntry<bool> EnableAutoDismissPopups { get; private set; } = null!;
+    public static ConfigEntry<bool> EventClearingSkipStory { get; private set; } = null!;
 
     public static ConfigEntry<float> ActionCooldownSeconds { get; private set; } = null!;
     public static ConfigEntry<float> StepTimeoutSeconds { get; private set; } = null!;
@@ -137,6 +138,13 @@ public static class PluginConfig
             "EnableAutoDismissPopups",
             true,
             "是否常驻自动关闭登录奖励/公告横幅等首登弹窗（独立开关）"
+        );
+
+        EventClearingSkipStory = config.Bind(
+            "EventClearing",
+            "SkipStory",
+            false,
+            "活动自动开荒时是否自动跳过剧情（默认关闭，仅接管战斗关卡）"
         );
 
         ActionCooldownSeconds = config.Bind(

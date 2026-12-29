@@ -46,7 +46,9 @@ public enum GameSceneKind
     IdleExplorationTop,
     IdleExplorationEncounterList,
     ExplorationBattle,
-    ExplorationResult
+    ExplorationResult,
+    StoryEvent,
+    Novel
 }
 
 public enum TopPopupKind

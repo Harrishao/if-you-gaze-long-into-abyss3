@@ -4,6 +4,8 @@ using IfYouGazeLongIntoAbyss3.AbyssNav.Core;
 using IfYouGazeLongIntoAbyss3.AbyssNav.Unity;
 using IfYouGazeLongIntoAbyss3.Automation.Core;
 using IfYouGazeLongIntoAbyss3.Diagnostics;
+using IfYouGazeLongIntoAbyss3.EventClearing.Core;
+using IfYouGazeLongIntoAbyss3.EventClearing.Unity;
 using IfYouGazeLongIntoAbyss3.Loot.Core;
 using IfYouGazeLongIntoAbyss3.Loot.Unity;
 using IfYouGazeLongIntoAbyss3.Sl.Core;
@@ -56,7 +58,8 @@ public sealed class PluginApiBackend : IApiBackend
                 Nether1Battles = stats.Buckets.Nether1.TotalBattles,
                 Nether2Battles = stats.Buckets.Nether2.TotalBattles
             },
-            Automation = Behaviour.GetAutomationStatusSnapshot()
+            Automation = Behaviour.GetAutomationStatusSnapshot(),
+            EventClearing = EventClearingRuntimeHost.GetStatusSnapshot()
         };
     }
 
@@ -498,6 +501,21 @@ public sealed class PluginApiBackend : IApiBackend
 
     public AutomationDiscardOutcome DiscardAutomationCheckpoint(string? reason) =>
         Behaviour.DiscardDailyCheckpointFromApi(reason);
+
+    public EventClearingStatusDto GetEventClearingStatus() =>
+        EventClearingRuntimeHost.GetStatusSnapshot();
+
+    public EventClearingCatalogResponse GetEventClearingEvents() =>
+        EventClearingRuntimeHost.GetCatalogSnapshot();
+
+    public EventClearingStatusDto UpdateEventClearingSettings(bool? skipStory) =>
+        EventClearingRuntimeHost.UpdateSettings(skipStory);
+
+    public EventClearingStartOutcome StartEventClearing(long eventId, bool? skipStory) =>
+        EventClearingRuntimeHost.TryStart(eventId, skipStory, () => Behaviour.IsDailyRoutineRunning);
+
+    public EventClearingStatusDto StopEventClearing(string? reason) =>
+        EventClearingRuntimeHost.Stop(reason);
 
     public PluginLogQueryResult GetPluginLogs(
         IReadOnlyCollection<PluginLogLevel>? levels,
