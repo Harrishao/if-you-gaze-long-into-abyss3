@@ -1,0 +1,269 @@
+﻿本次dump记录了一些和活动有关的内容，包括活动入口，页签，子页签，开放和未开放的关卡
+
+========== [UI DUMP 2026-12-29 18:05:58] ==========
+Mouse: (1190, 493) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu
+RaycastHits (2):
+  #0 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm/Ray
+    [ACTIVE] Depth=145, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV
+    [ACTIVE] Depth=53, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+AncestorChain:
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest | [Project.StoryEvent.Top.StageContentView, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup, UnityEngine.UI.LayoutElement]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container | [UnityEngine.UI.VerticalLayoutGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV | [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage | [Project.StoryEvent.Top.StageScrollViewController, UnityEngine.Animator, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content | [Project.StoryEvent.Top.StageSelectViewController, UnityEngine.Animator]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top | [UnityEngine.CanvasGroup, Project.StoryEvent.Top.SubScene, Project.StoryEvent.Top.SubViewController]
+  - StoryEvent/UICanvas/RootUI/UIGroup | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI | [UnityEngine.Animator]
+  - StoryEvent/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - StoryEvent | [Project.StoryEvent.TopScene]
+ContainerSubtree [StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="挑戦"
+  [ACTIVE] RootUI/Parts/ChallengingTimes | [UnityEngine.UI.HorizontalLayoutGroup, UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/ChallengingTimes/Icon_Stamina | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/ChallengingTimes/Icon_Ticket | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/ChallengingTimes/Text | [TMPro.TextMeshProUGUI] | Text="40"
+===================================================
+
+========== [UI DUMP 2026-12-29 18:06:07] ==========
+Mouse: (1186, 617) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu
+RaycastHits (2):
+  #0 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm/Ray
+    [ACTIVE] Depth=97, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV
+    [ACTIVE] Depth=53, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+AncestorChain:
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=False, raycast=True)
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest | [Project.StoryEvent.Top.StageContentView, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup, UnityEngine.UI.LayoutElement]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container | [UnityEngine.UI.VerticalLayoutGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV | [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage | [Project.StoryEvent.Top.StageScrollViewController, UnityEngine.Animator, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content | [Project.StoryEvent.Top.StageSelectViewController, UnityEngine.Animator]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top | [UnityEngine.CanvasGroup, Project.StoryEvent.Top.SubScene, Project.StoryEvent.Top.SubViewController]
+  - StoryEvent/UICanvas/RootUI/UIGroup | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI | [UnityEngine.Animator]
+  - StoryEvent/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - StoryEvent | [Project.StoryEvent.TopScene]
+ContainerSubtree [StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=False, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="挑戦"
+  [ACTIVE] RootUI/Parts/ChallengingTimes | [UnityEngine.UI.HorizontalLayoutGroup, UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/ChallengingTimes/Icon_Stamina | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/ChallengingTimes/Icon_Ticket | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/ChallengingTimes/Text | [TMPro.TextMeshProUGUI] | Text="40"
+===================================================
+
+========== [UI DUMP 2026-12-29 18:06:13] ==========
+Mouse: (877, 713) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu
+RaycastHits (0):
+  (无 UI 射线命中)
+WorldHits (0):
+  (无世界空间射线命中)
+===================================================
+
+========== [UI DUMP 2026-12-29 18:06:15] ==========
+Mouse: (1083, 707) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu
+RaycastHits (2):
+  #0 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/SubTabH_Two/SubTab_2/Lock/Ray
+    [ACTIVE] Depth=52, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/SubTabH_Two/SubTab_2/Button_Tab/Ray
+    [ACTIVE] Depth=48, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+AncestorChain:
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/SubTabH_Two/SubTab_2/Lock/Ray | [Absl.UI.RaycastReceiver]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/SubTabH_Two/SubTab_2/Lock | [UnityEngine.Animator, Project.Common.AnimationEventHandler, Project.Outgame.LockButton, Project.AppButton] | Button(interactable=True, raycast=True)
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/SubTabH_Two/SubTab_2 | [Project.ToggleObject, Project.Outgame.UIParts.ToggleView, Project.Outgame.DifficultyTypeTabView, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/SubTabH_Two | [Project.Outgame.UIParts.ToggleGroupView, Project.Outgame.UIParts.TabGroupView, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage | [Project.StoryEvent.Top.StageScrollViewController, UnityEngine.Animator, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content | [Project.StoryEvent.Top.StageSelectViewController, UnityEngine.Animator]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top | [UnityEngine.CanvasGroup, Project.StoryEvent.Top.SubScene, Project.StoryEvent.Top.SubViewController]
+  - StoryEvent/UICanvas/RootUI/UIGroup | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI | [UnityEngine.Animator]
+  - StoryEvent/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - StoryEvent | [Project.StoryEvent.TopScene]
+ContainerSubtree [StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/SubTabH_Two/SubTab_2/Lock]:
+  [ACTIVE] . | [UnityEngine.Animator, Project.Common.AnimationEventHandler, Project.Outgame.LockButton, Project.AppButton] | Button(interactable=True, raycast=True)
+  [ACTIVE] Anim | [UnityEngine.CanvasGroup]
+  [ACTIVE] Key_Anim | [UnityEngine.Animator]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] Anim/Base | [no-components]
+  [ACTIVE] Anim/Parts | [no-components]
+  [ACTIVE] Key_Anim/Lock | [UnityEngine.UI.Image]
+  [inactive] Key_Anim/Unlock | [UnityEngine.UI.Image]
+  [inactive] Key_Anim/UIParticle | [Coffee.UIExtensions.UIParticle]
+  [ACTIVE] Anim/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] Anim/Parts/Text | [TMPro.TextMeshProUGUI] | Text="Hard"
+  [inactive (self=true)] Key_Anim/UIParticle/Dot | [UnityEngine.ParticleSystem, UnityEngine.ParticleSystemRenderer]
+  [inactive (self=true)] Key_Anim/UIParticle/UIParticleRenderer | [Coffee.UIExtensions.UIParticleRenderer]
+===================================================
+
+========== [UI DUMP 2026-12-29 18:06:18] ==========
+Mouse: (781, 769) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu
+RaycastHits (1):
+  #0 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three/Tab1/Button_Tab/Ray
+    [ACTIVE] Depth=154, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+AncestorChain:
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three/Tab1/Button_Tab/Ray | [Absl.UI.RaycastReceiver]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three/Tab1/Button_Tab | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three/Tab1 | [Project.ToggleObject, Project.Outgame.UIParts.ToggleView, Project.StoryEvent.Top.StageTypeTabView, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three | [Project.EasyHorizontalLayoutGroup, UnityEngine.CanvasGroup, Project.Outgame.UIParts.ToggleGroupView, Project.Outgame.UIParts.TabGroupView, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content | [Project.StoryEvent.Top.StageSelectViewController, UnityEngine.Animator]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top | [UnityEngine.CanvasGroup, Project.StoryEvent.Top.SubScene, Project.StoryEvent.Top.SubViewController]
+  - StoryEvent/UICanvas/RootUI/UIGroup | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI | [UnityEngine.Animator]
+  - StoryEvent/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - StoryEvent | [Project.StoryEvent.TopScene]
+ContainerSubtree [StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three/Tab1/Button_Tab]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [TMPro.TextMeshProUGUI] | Text="剧情"
+  [ACTIVE] RootUI/Base/Active/Base | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+===================================================
+
+========== [UI DUMP 2026-12-29 18:06:19] ==========
+Mouse: (978, 771) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu
+RaycastHits (0):
+  (无 UI 射线命中)
+WorldHits (0):
+  (无世界空间射线命中)
+===================================================
+
+========== [UI DUMP 2026-12-29 18:06:21] ==========
+Mouse: (1171, 767) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu
+RaycastHits (2):
+  #0 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three/Tab3/Lock/Ray
+    [ACTIVE] Depth=170, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three/Tab3/Button_Tab/Ray
+    [ACTIVE] Depth=164, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+AncestorChain:
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three/Tab3/Lock/Ray | [Absl.UI.RaycastReceiver]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three/Tab3/Lock | [UnityEngine.Animator, Project.Common.AnimationEventHandler, Project.Outgame.LockButton, Project.AppButton] | Button(interactable=True, raycast=True)
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three/Tab3 | [Project.ToggleObject, Project.Outgame.UIParts.ToggleView, Project.StoryEvent.Top.StageTypeTabView, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three | [Project.EasyHorizontalLayoutGroup, UnityEngine.CanvasGroup, Project.Outgame.UIParts.ToggleGroupView, Project.Outgame.UIParts.TabGroupView, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content | [Project.StoryEvent.Top.StageSelectViewController, UnityEngine.Animator]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top | [UnityEngine.CanvasGroup, Project.StoryEvent.Top.SubScene, Project.StoryEvent.Top.SubViewController]
+  - StoryEvent/UICanvas/RootUI/UIGroup | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI | [UnityEngine.Animator]
+  - StoryEvent/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - StoryEvent | [Project.StoryEvent.TopScene]
+ContainerSubtree [StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/TabH_Three/Tab3/Lock]:
+  [ACTIVE] . | [UnityEngine.Animator, Project.Common.AnimationEventHandler, Project.Outgame.LockButton, Project.AppButton] | Button(interactable=True, raycast=True)
+  [ACTIVE] Anim | [UnityEngine.CanvasGroup]
+  [ACTIVE] Key_Anim | [UnityEngine.Animator]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] Anim/Base | [no-components]
+  [ACTIVE] Anim/Parts | [no-components]
+  [ACTIVE] Key_Anim/Lock | [UnityEngine.UI.Image]
+  [inactive] Key_Anim/Unlock | [UnityEngine.UI.Image]
+  [inactive] Key_Anim/UIParticle | [Coffee.UIExtensions.UIParticle]
+  [ACTIVE] Anim/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] Anim/Parts/Text | [TMPro.TextMeshProUGUI] | Text="挑战关卡"
+  [inactive (self=true)] Key_Anim/UIParticle/Dot | [UnityEngine.ParticleSystem, UnityEngine.ParticleSystemRenderer]
+  [inactive (self=true)] Key_Anim/UIParticle/UIParticleRenderer | [Coffee.UIExtensions.UIParticleRenderer]
+  [ACTIVE] Anim/Base/Active/Base | [UnityEngine.UI.Image]
+  [ACTIVE] Anim/Parts/Text/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+===================================================
+
+========== [UI DUMP 2026-12-29 18:06:27] ==========
+Mouse: (743, 348) | Screen: 1294x1018
+ActiveScenes: QuestSelect*
+ActivePages: GlobalMenu
+RaycastHits (2):
+  #0 QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/EventBannerList/List/Area/Set1/EventBanner (0)/Button/Ray
+    [ACTIVE] Depth=78, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/EventBannerList/List/Area/Set1
+    [ACTIVE] Depth=76, Layer=0, Order=0
+    [Project.FlickComponent, Project.QuestSelect.SpecialQuest.EventBannerView, Absl.UI.RaycastReceiver]
+AncestorChain:
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/EventBannerList/List/Area/Set1/EventBanner (0)/Button/Ray | [Absl.UI.RaycastReceiver]
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/EventBannerList/List/Area/Set1/EventBanner (0)/Button | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/EventBannerList/List/Area/Set1/EventBanner (0) | [Project.QuestSelect.SpecialQuest.EventContentView, UniRx.Triggers.ObservableDestroyTrigger]
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/EventBannerList/List/Area/Set1 | [Project.FlickComponent, Project.QuestSelect.SpecialQuest.EventBannerView, Absl.UI.RaycastReceiver]
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/EventBannerList/List/Area | [UnityEngine.UI.Mask, UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/EventBannerList | [UnityEngine.CanvasGroup, Project.QuestSelect.SpecialQuest.EventBannerViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup | [UnityEngine.CanvasGroup]
+  - QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop | [Project.QuestSelect.Top.SubScene, Project.QuestSelect.Top.SubViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  - QuestSelect/UICanvas/RootUI/UIGroup | [UnityEngine.CanvasGroup]
+  - QuestSelect/UICanvas/RootUI | [UnityEngine.Animator]
+  - QuestSelect/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - QuestSelect | [Project.QuestSelect.TopScene, Project.Common.SimpleSceneAnimator]
+ContainerSubtree [QuestSelect/UICanvas/RootUI/UIGroup/Scene_QuestTop/ButtonGroup/EventBannerList/List/Area/Set1/EventBanner (0)/Button]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [inactive] ListEmpty | [UnityEngine.CanvasGroup]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [inactive (self=true)] ListEmpty/Box | [UnityEngine.UI.Image]
+  [inactive (self=true)] ListEmpty/Text | [TMPro.TextMeshProUGUI] | Text="YYYY/MM/DD hh:ssまで"
+  [inactive (self=true)] ListEmpty/TextTitle | [TMPro.TextMeshProUGUI] | Text="報酬受取期間"
+  [ACTIVE] RootUI/Base/Banner | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark | [UnityEngine.CanvasGroup]
+  [inactive] RootUI/Parts/Label_New | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.Shop.PaymentShop.SingleStateSyncAnimator]
+  [inactive (self=true)] ListEmpty/Box/Box (1) | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Parts/Badge_Mark/Anim | [UnityEngine.Animator, UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Parts/Label_New/Icon | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Parts/Label_New/Common_GFont_New03 | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Parts/Label_New/Common_GFont_New02 | [UnityEngine.UI.Image]
+  [inactive (self=true)] RootUI/Parts/Label_New/Common_GFont_New01 | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect01 | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect02 | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect03 | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/Badge_Mark/Anim/Effect04 | [UnityEngine.UI.Image]
+===================================================
+

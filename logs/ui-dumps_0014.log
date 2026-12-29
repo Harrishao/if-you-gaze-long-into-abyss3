@@ -1,0 +1,119 @@
+﻿========== [UI DUMP 2026-12-29 18:43:26] ==========
+Mouse: (1134, 837) | Screen: 1294x1018
+ActiveScenes: Novel*
+ActivePages: (none detected)
+RaycastHits (2):
+  #0 Novel/NovelRoot/UICanvas/UIRoot/NovelUI/MenuArea/Skip/Button_Skip/Ray
+    [ACTIVE] Depth=19, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Novel/NovelRoot/UICanvas/UIRoot/RayAll
+    [ACTIVE] Depth=4, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.Novel.NovelInputComponent]
+AncestorChain:
+  - Novel/NovelRoot/UICanvas/UIRoot/NovelUI/MenuArea/Skip/Button_Skip/Ray | [Absl.UI.RaycastReceiver]
+  - Novel/NovelRoot/UICanvas/UIRoot/NovelUI/MenuArea/Skip/Button_Skip | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Novel/NovelRoot/UICanvas/UIRoot/NovelUI/MenuArea/Skip | [UnityEngine.CanvasGroup]
+  - Novel/NovelRoot/UICanvas/UIRoot/NovelUI | [UnityEngine.CanvasGroup, UnityEngine.Animator, Project.Novel.NovelSelectView, Project.Novel.NovelMessageTextView, Project.Novel.NovelMessageTextComponent]
+  - Novel/NovelRoot/UICanvas/UIRoot | [Project.Novel.NovelUIView]
+  - Novel/NovelRoot/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Novel/NovelRoot | [Project.Novel.NovelCharaView, Project.Novel.NovelCameraView, Project.Novel.NovelSubImageView, Project.Novel.NovelLayerView, Project.Novel.NovelPrefabView, Project.Novel.NovelDotCameraView, Project.Novel.NovelPrefabUiView, Project.Novel.NoveStillView]
+  - Novel | [Project.Novel.TopScene, Project.Novel.NovelController, Project.Novel.NovelViewClick, Project.Novel.TopView, Project.Novel.NovelCommonView, Project.Novel.NovelSoundView, Project.Novel.NovelFastJumpView, UniRx.Triggers.ObservableDestroyTrigger, Absf.Novel.NovelASync]
+ContainerSubtree [Novel/NovelRoot/UICanvas/UIRoot/NovelUI/MenuArea/Skip/Button_Skip]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="SKIP"
+  [ACTIVE] RootUI/Parts/Pict | [UnityEngine.UI.Image]
+===================================================
+
+========== [UI DUMP 2026-12-29 18:43:31] ==========
+Mouse: (753, 276) | Screen: 1294x1018
+ActiveScenes: Novel*
+ActivePages: PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_NovelSkip(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=24, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box
+    [ACTIVE] Depth=3, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=0, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Novel/NovelRoot/UICanvas/UIRoot/RayAll
+    [ACTIVE] Depth=4, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.Novel.NovelInputComponent]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Novel.NovelSkipPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (6):
+    - Box/TextTitle: "新年有什么新商机？"
+    - Box/Contents/Text: "将跳过剧情。"
+    - Box/Contents/TextNote: "长按对话窗口即可高速显示。"
+    - Box/Contents/Box/Scenario/Text: "前线基地里，大家都兴冲冲地忙着过年。主角在集市闲逛时碰巧遇上了玛丽娜。她正琢磨着过年能做点什么新生意，听主角提起蓬莱，就问他有没有熟人能帮忙牵个线。于是，主角打..."
+    - Box/Contents/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "取消"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "确定"
+  Buttons (3):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="取消"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="确定"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Novel.NovelSkipPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="确定"
+  [ACTIVE] RootUI/Parts/Text/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+===================================================
+
+========== [UI DUMP 2026-12-29 18:45:31] ==========
+Mouse: (668, 342) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_ClearRewards(Clone)
+RaycastHits (3):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ClearRewards(Clone)/Box/Parent/FullScreenCloseButton
+    [ACTIVE] Depth=30, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=25, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #2 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV
+    [ACTIVE] Depth=52, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ClearRewards(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.QuestClearRewardNotifyPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (4):
+    - Box/Parent/Frame/Back/Next/Text: "确认后继续"
+    - Box/Parent/Frame/Back/Next/Text_Over: "确认后继续"
+    - Box/Contents/ContentsMiddle/LayoutV/LayoutH/Thumbnail_ContentAll (0)/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button/RootUI/Fade/Info/Value: "×50"
+    - Box/Contents/ContentsMiddle/LayoutV/LayoutH/Thumbnail_ContentAll (1)/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button/RootUI/Fade/Info/Value: "×100"
+  Buttons (3):
+    - [ACTIVE] Box/Parent/FullScreenCloseButton | Button(interactable=True)
+    - [ACTIVE] Box/Contents/ContentsMiddle/LayoutV/LayoutH/Thumbnail_ContentAll (0)/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×50"
+    - [ACTIVE] Box/Contents/ContentsMiddle/LayoutV/LayoutH/Thumbnail_ContentAll (1)/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×100"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ClearRewards(Clone)/Box/Parent/FullScreenCloseButton | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ClearRewards(Clone)/Box | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ClearRewards(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.QuestClearRewardNotifyPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_ClearRewards(Clone)/Box/Parent/FullScreenCloseButton]:
+  [ACTIVE] . | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+===================================================
+

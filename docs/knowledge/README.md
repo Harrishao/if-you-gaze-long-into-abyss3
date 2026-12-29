@@ -32,6 +32,10 @@
 - [深渊 Boss 结算超时卡死排查与修复](./boss-settlement-timeout.md)
   - `#257` / `#258` 对照实证与 `Il2CppInterop.HarmonySupport 1.5.3` Windows x64 值类型参数缺陷
   - 全仓 `CancellationToken` Hook 审计移除与 `ApiManager.Result(HttpResult)` 来源跟踪替代方案
+- [活动系统架构、模板评估与 `StoryEvent` 自动开荒链路](./event-system-and-automation.md)
+  - 全局活动发现接口（`MEvents` / `SpecialQuestModel` / `EventCommon`）与 4 阶段生命周期判定
+  - 11 套 `EventType` 模板全览、底层复用结构与自动开荒优先级评估
+  - `StoryEvent` 与 `Novel*` 实机全链路（含 `ButtonParty` 扫荡键陷阱、残余组件与低体力安全防线）
 
 ---
 

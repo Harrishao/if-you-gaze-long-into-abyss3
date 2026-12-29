@@ -1,0 +1,785 @@
+﻿========== [UI DUMP 2026-12-29 18:50:53] ==========
+Mouse: (1187, 425) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu
+RaycastHits (2):
+  #0 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV/Container/CellView(Clone)/List_EventStory/Button_Confirm/Ray
+    [ACTIVE] Depth=109, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV
+    [ACTIVE] Depth=47, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+AncestorChain:
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV/Container/CellView(Clone)/List_EventStory/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV/Container/CellView(Clone)/List_EventStory/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV/Container/CellView(Clone)/List_EventStory | [Project.Outgame.Event.StoryContentView, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV/Container/CellView(Clone) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup, UnityEngine.UI.LayoutElement]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV/Container | [UnityEngine.UI.VerticalLayoutGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV | [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story | [Project.Outgame.Event.StoryScrollViewController, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content | [Project.StoryEvent.Top.StageSelectViewController, UnityEngine.Animator]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top | [UnityEngine.CanvasGroup, Project.StoryEvent.Top.SubScene, Project.StoryEvent.Top.SubViewController]
+  - StoryEvent/UICanvas/RootUI/UIGroup | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI | [UnityEngine.Animator]
+  - StoryEvent/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - StoryEvent | [Project.StoryEvent.TopScene]
+ContainerSubtree [StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV/Container/CellView(Clone)/List_EventStory/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="読む"
+===================================================
+
+========== [UI DUMP 2026-12-29 18:50:56] ==========
+Mouse: (750, 384) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Confirm_Button2(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=41, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box
+    [ACTIVE] Depth=28, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=25, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV
+    [ACTIVE] Depth=47, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.ConfirmButtonTwoPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (4):
+    - Box/TextTitle: "确认"
+    - Box/Contents/Text: "【第1话】新年有什么新商机？\nを再生しますか？"
+    - Box/Contents/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "取消"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "再生"
+  Buttons (3):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="取消"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="再生"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.ConfirmButtonTwoPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Button2(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="再生"
+===================================================
+
+========== [UI DUMP 2026-12-29 18:51:02] ==========
+Mouse: (1139, 835) | Screen: 1294x1018
+ActiveScenes: Novel*
+ActivePages: (none detected)
+RaycastHits (2):
+  #0 Novel/NovelRoot/UICanvas/UIRoot/NovelUI/MenuArea/Skip/Button_Skip/Ray
+    [ACTIVE] Depth=16, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Novel/NovelRoot/UICanvas/UIRoot/RayAll
+    [ACTIVE] Depth=4, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.Novel.NovelInputComponent]
+AncestorChain:
+  - Novel/NovelRoot/UICanvas/UIRoot/NovelUI/MenuArea/Skip/Button_Skip/Ray | [Absl.UI.RaycastReceiver]
+  - Novel/NovelRoot/UICanvas/UIRoot/NovelUI/MenuArea/Skip/Button_Skip | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Novel/NovelRoot/UICanvas/UIRoot/NovelUI/MenuArea/Skip | [UnityEngine.CanvasGroup]
+  - Novel/NovelRoot/UICanvas/UIRoot/NovelUI | [UnityEngine.CanvasGroup, UnityEngine.Animator, Project.Novel.NovelSelectView, Project.Novel.NovelMessageTextView, Project.Novel.NovelMessageTextComponent]
+  - Novel/NovelRoot/UICanvas/UIRoot | [Project.Novel.NovelUIView]
+  - Novel/NovelRoot/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Novel/NovelRoot | [Project.Novel.NovelCharaView, Project.Novel.NovelCameraView, Project.Novel.NovelSubImageView, Project.Novel.NovelLayerView, Project.Novel.NovelPrefabView, Project.Novel.NovelDotCameraView, Project.Novel.NovelPrefabUiView, Project.Novel.NoveStillView]
+  - Novel | [Project.Novel.TopScene, Project.Novel.NovelController, Project.Novel.NovelViewClick, Project.Novel.TopView, Project.Novel.NovelCommonView, Project.Novel.NovelSoundView, Project.Novel.NovelFastJumpView, UniRx.Triggers.ObservableDestroyTrigger, Absf.Novel.NovelASync]
+ContainerSubtree [Novel/NovelRoot/UICanvas/UIRoot/NovelUI/MenuArea/Skip/Button_Skip]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="SKIP"
+  [ACTIVE] RootUI/Parts/Pict | [UnityEngine.UI.Image]
+===================================================
+
+========== [UI DUMP 2026-12-29 18:51:05] ==========
+Mouse: (754, 271) | Screen: 1294x1018
+ActiveScenes: Novel*
+ActivePages: PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_NovelSkip(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=24, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box
+    [ACTIVE] Depth=3, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=0, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Novel/NovelRoot/UICanvas/UIRoot/RayAll
+    [ACTIVE] Depth=4, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.Novel.NovelInputComponent]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Novel.NovelSkipPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (6):
+    - Box/TextTitle: "新年有什么新商机？"
+    - Box/Contents/Text: "将跳过剧情。"
+    - Box/Contents/TextNote: "长按对话窗口即可高速显示。"
+    - Box/Contents/Box/Scenario/Text: "前线基地里，大家都兴冲冲地忙着过年。主角在集市闲逛时碰巧遇上了玛丽娜。她正琢磨着过年能做点什么新生意，听主角提起蓬莱，就问他有没有熟人能帮忙牵个线。于是，主角打..."
+    - Box/Contents/Popup_ButtonSet2/Button_Cancel/RootUI/Parts/Text: "取消"
+    - Box/Contents/Popup_ButtonSet2/Button_Confirm/RootUI/Parts/Text: "确定"
+  Buttons (3):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="取消"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="确定"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Novel.NovelSkipPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_NovelSkip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="确定"
+  [ACTIVE] RootUI/Parts/Text/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+===================================================
+
+========== [UI DUMP 2026-12-29 18:51:15] ==========
+Mouse: (1189, 362) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu
+RaycastHits (2):
+  #0 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm/Ray
+    [ACTIVE] Depth=196, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV
+    [ACTIVE] Depth=55, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+AncestorChain:
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest | [Project.StoryEvent.Top.StageContentView, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone) | [Project.Common.Scroller.SimpleCellView, Project.EasyHorizontalLayoutGroup, UnityEngine.UI.LayoutElement]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container | [UnityEngine.UI.VerticalLayoutGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV | [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage | [Project.StoryEvent.Top.StageScrollViewController, UnityEngine.Animator, UniRx.Triggers.ObservableDestroyTrigger]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content | [Project.StoryEvent.Top.StageSelectViewController, UnityEngine.Animator]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI/UIGroup/Top | [UnityEngine.CanvasGroup, Project.StoryEvent.Top.SubScene, Project.StoryEvent.Top.SubViewController]
+  - StoryEvent/UICanvas/RootUI/UIGroup | [UnityEngine.CanvasGroup]
+  - StoryEvent/UICanvas/RootUI | [UnityEngine.Animator]
+  - StoryEvent/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - StoryEvent | [Project.StoryEvent.TopScene]
+ContainerSubtree [StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV/Container/CellView(Clone)/List_EventQuest/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="挑戦"
+  [ACTIVE] RootUI/Parts/ChallengingTimes | [UnityEngine.UI.HorizontalLayoutGroup, UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/ChallengingTimes/Icon_Stamina | [UnityEngine.UI.Image]
+  [inactive] RootUI/Parts/ChallengingTimes/Icon_Ticket | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/ChallengingTimes/Text | [TMPro.TextMeshProUGUI] | Text="40"
+===================================================
+
+========== [UI DUMP 2026-12-29 18:51:23] ==========
+Mouse: (445, 211) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)
+RaycastHits (3):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/Button_Cancel/Ray
+    [ACTIVE] Depth=35, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box
+    [ACTIVE] Depth=28, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=25, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.StoryEvent.StoryEventQuestDetailPopup, Project.Outgame.BattleQuestDetailView, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (15):
+    - Box/TextTitle: "クエスト詳細"
+    - Box/Contents/R/QuestReward_First-Repeat-Drop_2/Drop/TextTitle: "ドロップアイテム一覧"
+    - Box/Contents/R/QuestDetailConsume/Title/TextTitle: "所持"
+    - Box/Contents/R/QuestDetailConsume/Comparison/ValueBefore: "442"
+    - Box/Contents/R/QuestDetailConsume/Comparison/ValueAfter: "<color=#FFFFFF>402</color>"
+    - Box/Contents/L/StageInfo/TitleArea/TextTitle: "除夕的前线基地①"
+    - Box/Contents/L/QuestParty/Attention/Text: "このクエストは以下のメンバーで出撃します。"
+    - Box/Contents/Popup_ButtonSet3/Button_Cancel/RootUI/Parts/Text: "キャンセル"
+    - Box/Contents/Popup_ButtonSet3/ButtonParty/RootUI/Parts/Text: "スキップ"
+    - Box/Contents/Popup_ButtonSet3/Button_Confirm/RootUI/Parts/Text: "出撃"
+    - Box/Contents/R/QuestReward_First-Repeat-Drop_2/Rewards/TextLabel/TextTitle: "初回クリア報酬"
+    - Box/Contents/R/QuestReward_First-Repeat-Drop_2/ClearRewards/TextLabel/TextTitle: "クリア報酬"
+    - Box/Contents/L/StageInfo/EnemyInfo/EmenyLv/TextTitle: "推奨戦力："
+    - Box/Contents/L/StageInfo/EnemyInfo/EmenyLv/Value: "8,681"
+    - Box/Contents/L/QuestParty/PartyPower/Power/TextTitle: "総戦力："
+  Buttons (7):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/ButtonParty | Button(interactable=True, raycast=True) | Text="スキップ"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_Confirm | Button(interactable=True, raycast=True) | Text="出撃"
+    - [ACTIVE] Box/Contents/L/QuestParty/Button_Party | Button(interactable=True, raycast=True) | Text="パーティ編成"
+    - [ACTIVE] Box/Contents/L/StageInfo/EnemyInfo/Button_EnemyDetail | Button(interactable=True, raycast=True) | Text="出現エネミー"
+    - [ACTIVE] Box/Contents/L/QuestParty/PullDownPartyName/Button | Button(interactable=True, raycast=True) | Text="短轴"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/Button_Cancel/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/Button_Cancel | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3 | [Project.EasyHorizontalLayoutGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.StoryEvent.StoryEventQuestDetailPopup, Project.Outgame.BattleQuestDetailView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/Button_Cancel]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="キャンセル"
+===================================================
+
+========== [UI DUMP 2026-12-29 18:51:24] ==========
+Mouse: (656, 213) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/ButtonParty/Ray
+    [ACTIVE] Depth=38, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box
+    [ACTIVE] Depth=28, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=25, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV
+    [ACTIVE] Depth=55, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.StoryEvent.StoryEventQuestDetailPopup, Project.Outgame.BattleQuestDetailView, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (15):
+    - Box/TextTitle: "クエスト詳細"
+    - Box/Contents/R/QuestReward_First-Repeat-Drop_2/Drop/TextTitle: "ドロップアイテム一覧"
+    - Box/Contents/R/QuestDetailConsume/Title/TextTitle: "所持"
+    - Box/Contents/R/QuestDetailConsume/Comparison/ValueBefore: "442"
+    - Box/Contents/R/QuestDetailConsume/Comparison/ValueAfter: "<color=#FFFFFF>402</color>"
+    - Box/Contents/L/StageInfo/TitleArea/TextTitle: "除夕的前线基地①"
+    - Box/Contents/L/QuestParty/Attention/Text: "このクエストは以下のメンバーで出撃します。"
+    - Box/Contents/Popup_ButtonSet3/Button_Cancel/RootUI/Parts/Text: "キャンセル"
+    - Box/Contents/Popup_ButtonSet3/ButtonParty/RootUI/Parts/Text: "スキップ"
+    - Box/Contents/Popup_ButtonSet3/Button_Confirm/RootUI/Parts/Text: "出撃"
+    - Box/Contents/R/QuestReward_First-Repeat-Drop_2/Rewards/TextLabel/TextTitle: "初回クリア報酬"
+    - Box/Contents/R/QuestReward_First-Repeat-Drop_2/ClearRewards/TextLabel/TextTitle: "クリア報酬"
+    - Box/Contents/L/StageInfo/EnemyInfo/EmenyLv/TextTitle: "推奨戦力："
+    - Box/Contents/L/StageInfo/EnemyInfo/EmenyLv/Value: "8,681"
+    - Box/Contents/L/QuestParty/PartyPower/Power/TextTitle: "総戦力："
+  Buttons (7):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/ButtonParty | Button(interactable=True, raycast=True) | Text="スキップ"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_Confirm | Button(interactable=True, raycast=True) | Text="出撃"
+    - [ACTIVE] Box/Contents/L/QuestParty/Button_Party | Button(interactable=True, raycast=True) | Text="パーティ編成"
+    - [ACTIVE] Box/Contents/L/StageInfo/EnemyInfo/Button_EnemyDetail | Button(interactable=True, raycast=True) | Text="出現エネミー"
+    - [ACTIVE] Box/Contents/L/QuestParty/PullDownPartyName/Button | Button(interactable=True, raycast=True) | Text="短轴"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/ButtonParty/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/ButtonParty | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3 | [Project.EasyHorizontalLayoutGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.StoryEvent.StoryEventQuestDetailPopup, Project.Outgame.BattleQuestDetailView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/ButtonParty]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="スキップ"
+===================================================
+
+========== [UI DUMP 2026-12-29 18:51:25] ==========
+Mouse: (848, 209) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu, PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)
+RaycastHits (4):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/Button_Confirm/Ray
+    [ACTIVE] Depth=41, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box
+    [ACTIVE] Depth=28, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=25, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Stage/ScrollerV
+    [ACTIVE] Depth=55, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.StoryEvent.StoryEventQuestDetailPopup, Project.Outgame.BattleQuestDetailView, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (15):
+    - Box/TextTitle: "クエスト詳細"
+    - Box/Contents/R/QuestReward_First-Repeat-Drop_2/Drop/TextTitle: "ドロップアイテム一覧"
+    - Box/Contents/R/QuestDetailConsume/Title/TextTitle: "所持"
+    - Box/Contents/R/QuestDetailConsume/Comparison/ValueBefore: "442"
+    - Box/Contents/R/QuestDetailConsume/Comparison/ValueAfter: "<color=#FFFFFF>402</color>"
+    - Box/Contents/L/StageInfo/TitleArea/TextTitle: "除夕的前线基地①"
+    - Box/Contents/L/QuestParty/Attention/Text: "このクエストは以下のメンバーで出撃します。"
+    - Box/Contents/Popup_ButtonSet3/Button_Cancel/RootUI/Parts/Text: "キャンセル"
+    - Box/Contents/Popup_ButtonSet3/ButtonParty/RootUI/Parts/Text: "スキップ"
+    - Box/Contents/Popup_ButtonSet3/Button_Confirm/RootUI/Parts/Text: "出撃"
+    - Box/Contents/R/QuestReward_First-Repeat-Drop_2/Rewards/TextLabel/TextTitle: "初回クリア報酬"
+    - Box/Contents/R/QuestReward_First-Repeat-Drop_2/ClearRewards/TextLabel/TextTitle: "クリア報酬"
+    - Box/Contents/L/StageInfo/EnemyInfo/EmenyLv/TextTitle: "推奨戦力："
+    - Box/Contents/L/StageInfo/EnemyInfo/EmenyLv/Value: "8,681"
+    - Box/Contents/L/QuestParty/PartyPower/Power/TextTitle: "総戦力："
+  Buttons (7):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/ButtonParty | Button(interactable=True, raycast=True) | Text="スキップ"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_Confirm | Button(interactable=True, raycast=True) | Text="出撃"
+    - [ACTIVE] Box/Contents/L/QuestParty/Button_Party | Button(interactable=True, raycast=True) | Text="パーティ編成"
+    - [ACTIVE] Box/Contents/L/StageInfo/EnemyInfo/Button_EnemyDetail | Button(interactable=True, raycast=True) | Text="出現エネミー"
+    - [ACTIVE] Box/Contents/L/QuestParty/PullDownPartyName/Button | Button(interactable=True, raycast=True) | Text="短轴"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3 | [Project.EasyHorizontalLayoutGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.StoryEvent.StoryEventQuestDetailPopup, Project.Outgame.BattleQuestDetailView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="出撃"
+===================================================
+
+========== [UI DUMP 2026-12-29 18:52:17] ==========
+Mouse: (1207, 204) | Screen: 1294x1018
+ActiveScenes: ExploreResult*
+ActivePages: GlobalMenu
+RaycastHits (1):
+  #0 ExploreResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next/Ray
+    [ACTIVE] Depth=152, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+AncestorChain:
+  - ExploreResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next/Ray | [Absl.UI.RaycastReceiver]
+  - ExploreResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - ExploreResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout | [UnityEngine.UI.HorizontalLayoutGroup]
+  - ExploreResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet | [UnityEngine.CanvasGroup, UnityEngine.UI.HorizontalLayoutGroup]
+  - ExploreResult/UICanvas/UIRoot/UIGroup/RightContents | [UnityEngine.CanvasGroup]
+  - ExploreResult/UICanvas/UIRoot/UIGroup | [UnityEngine.Animator, UnityEngine.CanvasGroup, Project.Common.AnimationEventHandler]
+  - ExploreResult/UICanvas/UIRoot | [UnityEngine.CanvasGroup]
+  - ExploreResult/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - ExploreResult | [Project.BattleResult.ExplorationResult.TopScene]
+ContainerSubtree [ExploreResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="下一步"
+  [ACTIVE] RootUI/Parts/Text/New Game Object | [UnityEngine.UI.LayoutElement, TMPro.TMP_SubMeshUI]
+===================================================
+
+========== [UI DUMP 2026-12-29 18:52:58] ==========
+Mouse: (761, 205) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Confirm_Skip(Clone)
+RaycastHits (6):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=453, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box
+    [ACTIVE] Depth=378, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup, UnityEngine.UI.VerticalLayoutGroup, UnityEngine.UI.ContentSizeFitter]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=375, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/Button_Confirm/Ray
+    [ACTIVE] Depth=39, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #4 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box
+    [ACTIVE] Depth=26, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #5 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV
+    [ACTIVE] Depth=47, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.SkipConfirm.SkipConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (15):
+    - Box/TextTitle: "確認"
+    - Box/Contents/Text: "スタミナを消費して ステージをスキップします。"
+    - Box/Contents/TextWarning/TextWarning: "前回クリアした編成内容でスキップを行います"
+    - Box/Contents/Amount_Comparison/Title/TextTitle: "所持"
+    - Box/Contents/Amount_Comparison/Comparison/ValueBefore: "63"
+    - Box/Contents/Amount_Comparison/Comparison/ValueAfter: "23"
+    - Box/Contents/ExtraInfo/H3/TextTitle: "ドロップアイテム"
+    - Box/Contents/ExtraInfo/List/Value: "+23"
+    - Box/Contents/ExtraInfo/List/Text: "％"
+    - Box/Contents/SliderValueMaxMin/Title/Box/Text: "スキップ1回につき"
+    - Box/Contents/SliderValueMaxMin/Title/Box/Value: "×40"
+    - Box/Contents/Amount_Comparison/Title/Name/Text: "スタミナ"
+    - Box/Contents/ExtraInfo/List/H5/TextTitle: "追加アイテム入手確率"
+    - Box/Contents/Amount_Comparison/Button_AddPurchasePoint/RootUI/Parts/Text: "回復"
+    - Box/Contents/SpecialEffect/Box/Content01/List/Value: "0"
+  Buttons (9):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/SliderValueMaxMin/Button_Min | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/SliderValueMaxMin/Button_Max | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/Amount_Comparison/Button_AddPurchasePoint | Button(interactable=True, raycast=True) | Text="回復"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=True, raycast=True) | Text="スキップ"
+    - [ACTIVE] Box/Contents/SliderValueMaxMin/SliderValue/Button_Minus | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/SliderValueMaxMin/SliderValue/Button_Plus | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/SpecialEffect/Box/Content01/ThumbRoot/ThumbnailView/Thumbnail_DropAll/RootUI/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×100"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents/Popup_ButtonSet2 | [UnityEngine.UI.LayoutElement]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents | [UnityEngine.UI.VerticalLayoutGroup, Project.Outgame.SkipConfirm.CostView]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup, UnityEngine.UI.VerticalLayoutGroup, UnityEngine.UI.ContentSizeFitter]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.SkipConfirm.SkipConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [inactive] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="スキップ"
+===================================================
+
+========== [UI DUMP 2026-12-29 18:53:05] ==========
+Mouse: (652, 188) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone), PopupService/NormalRoot/Popup_Confirm_Skip(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Rewards(Clone)
+RaycastHits (6):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box/Parent/FullScreenButton
+    [ACTIVE] Depth=457, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=452, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box
+    [ACTIVE] Depth=376, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup, UnityEngine.UI.VerticalLayoutGroup, UnityEngine.UI.ContentSizeFitter]
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/ButtonParty/Ray
+    [ACTIVE] Depth=36, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #4 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box
+    [ACTIVE] Depth=26, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #5 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV
+    [ACTIVE] Depth=47, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.RewardPopupAnimation, Project.Outgame.RewardPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (5):
+    - Box/Parent/Frame/Back/Next/Text: "確認して次へ"
+    - Box/Parent/Frame/Back/Next/Text_Over: "確認して次へ"
+    - Box/Contents/ContentsMiddle/Head/HeadEquipment/Text: "装備　　　  個"
+    - Box/Contents/ContentsMiddle/Head/HeadEquipment/Value: "6"
+    - Box/Contents/ContentsMiddle/Head/HeadItem/Text: "アイテム"
+  Buttons (16):
+    - [ACTIVE] Box/Parent/FullScreenButton | Button(interactable=True)
+    - [inactive] Box/Contents/ContentsMiddle/Info/Button/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Equipment/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Equipment/Thumbnail_Equipment/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Equipment/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (1)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Equipment/Thumbnail_Equipment/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Equipment/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (2)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Equipment/Thumbnail_Equipment/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Equipment/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (3)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Equipment/Thumbnail_Equipment/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Equipment/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Equipment/Thumbnail_Equipment/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Equipment/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (1)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Equipment/Thumbnail_Equipment/Waiting/Button | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Item/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (1)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Item/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (2)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Item/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (4)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Item/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (5)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Item/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (1)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Item/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (2)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Item/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (4)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+    - [ACTIVE] Box/Contents/ContentsMiddle/Scroll/Item/List/Container/CellView(Clone)/Thumbnail_ContentAllAnim (5)/AnimRoot/Thumbnail_ContentAll/RootUI/Fade/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box/Parent/FullScreenButton | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box | [UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.RewardPopupAnimation, Project.Outgame.RewardPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Rewards(Clone)/Box/Parent/FullScreenButton]:
+  [ACTIVE] . | [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+===================================================
+
+========== [UI DUMP 2026-12-29 18:53:14] ==========
+Mouse: (739, 204) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_Confirm_Skip(Clone)
+RaycastHits (6):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray
+    [ACTIVE] Depth=452, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box
+    [ACTIVE] Depth=378, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup, UnityEngine.UI.VerticalLayoutGroup, UnityEngine.UI.ContentSizeFitter]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=375, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/ButtonParty/Ray
+    [ACTIVE] Depth=36, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #4 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box
+    [ACTIVE] Depth=26, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #5 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV
+    [ACTIVE] Depth=47, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.SkipConfirm.SkipConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (15):
+    - Box/TextTitle: "確認"
+    - Box/Contents/Text: "スタミナを消費して ステージをスキップします。"
+    - Box/Contents/TextWarning/TextWarning: "前回クリアした編成内容でスキップを行います"
+    - Box/Contents/Amount_Comparison/Title/TextTitle: "所持"
+    - Box/Contents/Amount_Comparison/Comparison/ValueBefore: "23"
+    - Box/Contents/Amount_Comparison/Comparison/ValueAfter: "23"
+    - Box/Contents/ExtraInfo/H3/TextTitle: "ドロップアイテム"
+    - Box/Contents/ExtraInfo/List/Value: "+23"
+    - Box/Contents/ExtraInfo/List/Text: "％"
+    - Box/Contents/SliderValueMaxMin/Title/Box/Text: "スキップ1回につき"
+    - Box/Contents/SliderValueMaxMin/Title/Box/Value: "×40"
+    - Box/Contents/Amount_Comparison/Title/Name/Text: "スタミナ"
+    - Box/Contents/ExtraInfo/List/H5/TextTitle: "追加アイテム入手確率"
+    - Box/Contents/Amount_Comparison/Button_AddPurchasePoint/RootUI/Parts/Text: "回復"
+    - Box/Contents/SpecialEffect/Box/Content01/List/Value: "0"
+  Buttons (9):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/SliderValueMaxMin/Button_Min | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/SliderValueMaxMin/Button_Max | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/Amount_Comparison/Button_AddPurchasePoint | Button(interactable=True, raycast=True) | Text="回復"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet2/Button_Confirm | Button(interactable=False, raycast=True) | Text="スキップ"
+    - [ACTIVE] Box/Contents/SliderValueMaxMin/SliderValue/Button_Minus | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/SliderValueMaxMin/SliderValue/Button_Plus | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/SpecialEffect/Box/Content01/ThumbRoot/ThumbnailView/Thumbnail_DropAll/RootUI/Item/Thumbnail_Item_Value/Waiting/Button | Button(interactable=True, raycast=True)
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=False, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents/Popup_ButtonSet2 | [UnityEngine.UI.LayoutElement]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents | [UnityEngine.UI.VerticalLayoutGroup, Project.Outgame.SkipConfirm.CostView]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup, UnityEngine.UI.VerticalLayoutGroup, UnityEngine.UI.ContentSizeFitter]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.Outgame.SkipConfirm.SkipConfirmPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_Confirm_Skip(Clone)/Box/Contents/Popup_ButtonSet2/Button_Confirm]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=False, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [inactive] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Base/Inactive | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="スキップ"
+===================================================
+
+========== [UI DUMP 2026-12-29 18:53:21] ==========
+Mouse: (559, 210) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_StaminaRecovery(Clone)
+RaycastHits (5):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box/Contents/Popup_ButtonSet3/Button_Cancel/Ray
+    [ACTIVE] Depth=495, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box
+    [ACTIVE] Depth=378, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=375, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/ButtonParty/Ray
+    [ACTIVE] Depth=36, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #4 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box
+    [ACTIVE] Depth=26, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.MainStory.StaminaRecovery.StaminaRecoveryPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (15):
+    - Box/TextTitle: "スタミナの回復"
+    - Box/Contents/Text_Popup: "スタミナを回復するアイテムを選んでください。"
+    - Box/Contents/TextNote: "999を超えてスタミナ回復を行うことはできません。"
+    - Box/Contents/CallCount/Text: "アビスジェムによる回復回数に応じて、1回回復あたりに必要なアビスジェムが増加していきます。"
+    - Box/Contents/TextWarning/TextWarning: "アビスジェムを使用する場合、無償アビスジェムから優先して消費されます。"
+    - Box/Contents/StaminaRecovery/Title/Text: "スタミナ回復量"
+    - Box/Contents/StaminaRecovery/Comparison/ValueBefore: "23"
+    - Box/Contents/StaminaRecovery/Comparison/ValueAfter: "23"
+    - Box/Contents/Amount_Jem/Title/Text: "アビスジェム"
+    - Box/Contents/Amount_Jem/Comparison/ValueBefore: "68670"
+    - Box/Contents/Amount_Jem/Comparison/ValueAfter: "68670"
+    - Box/Contents/Popup_ButtonSet3/Button_Cancel/RootUI/Parts/Text: "キャンセル"
+    - Box/Contents/Popup_ButtonSet3/Button_A/RootUI/Parts/Text: "使用する"
+    - Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/Title/TextMissionName: "体力恢复药(小)"
+    - Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/Recovery/TextLabel: "回復量："
+  Buttons (14):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/CallCount/Button_Detail | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_A | Button(interactable=True, raycast=True) | Text="使用する"
+    - [inactive] Box/Contents/Popup_ButtonSet3/Button_Jem | Button(interactable=True, raycast=True) | Text="アビスジェムで回復する"
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Minus | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Plus | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Minus | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Plus | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Minus | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Plus | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/Thumbnail_Item01/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/Thumbnail_Item01/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/Thumbnail_Item01/Waiting/Button | Button(interactable=True, raycast=True) | Text="×50"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box/Contents/Popup_ButtonSet3/Button_Cancel/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box/Contents/Popup_ButtonSet3/Button_Cancel | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box/Contents/Popup_ButtonSet3 | [Project.EasyHorizontalLayoutGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.MainStory.StaminaRecovery.StaminaRecoveryPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box/Contents/Popup_ButtonSet3/Button_Cancel]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="キャンセル"
+===================================================
+
+========== [UI DUMP 2026-12-29 18:53:21] ==========
+Mouse: (738, 211) | Screen: 1294x1018
+ActiveScenes: StoryEvent*
+ActivePages: GlobalMenu, PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone), PopupService/NormalRoot/TouchArea, PopupService/NormalRoot/Popup_StaminaRecovery(Clone)
+RaycastHits (6):
+  #0 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box/Contents/Popup_ButtonSet3/Button_A/Ray
+    [ACTIVE] Depth=498, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #1 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box
+    [ACTIVE] Depth=378, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #2 Engine/View/Canvas/Front/PopupService/NormalRoot/TouchArea
+    [ACTIVE] Depth=375, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver, Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger] | Button(interactable=True)
+  #3 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box/Contents/Popup_ButtonSet3/ButtonParty/Ray
+    [ACTIVE] Depth=36, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #4 Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_QuestDetail_StoryEvent(Clone)/Box
+    [ACTIVE] Depth=26, Layer=0, Order=0
+    [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  #5 StoryEvent/UICanvas/RootUI/UIGroup/Top/ContentsR/Content/Anim/List_Story/ScrollerV
+    [ACTIVE] Depth=47, Layer=0, Order=0
+    [UnityEngine.UI.ScrollRect, EnhancedUI.EnhancedScroller.EnhancedScroller, Project.Common.Scroller.SimpleScrollerView, UnityEngine.UI.Image, UnityEngine.UI.Mask, Project.MiningEvent.Top.StageScrollViewController]
+TopPopup [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)]:
+  Components: [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.MainStory.StaminaRecovery.StaminaRecoveryPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  VisibleTexts (15):
+    - Box/TextTitle: "スタミナの回復"
+    - Box/Contents/Text_Popup: "スタミナを回復するアイテムを選んでください。"
+    - Box/Contents/TextNote: "999を超えてスタミナ回復を行うことはできません。"
+    - Box/Contents/CallCount/Text: "アビスジェムによる回復回数に応じて、1回回復あたりに必要なアビスジェムが増加していきます。"
+    - Box/Contents/TextWarning/TextWarning: "アビスジェムを使用する場合、無償アビスジェムから優先して消費されます。"
+    - Box/Contents/StaminaRecovery/Title/Text: "スタミナ回復量"
+    - Box/Contents/StaminaRecovery/Comparison/ValueBefore: "23"
+    - Box/Contents/StaminaRecovery/Comparison/ValueAfter: "23"
+    - Box/Contents/Amount_Jem/Title/Text: "アビスジェム"
+    - Box/Contents/Amount_Jem/Comparison/ValueBefore: "68670"
+    - Box/Contents/Amount_Jem/Comparison/ValueAfter: "68670"
+    - Box/Contents/Popup_ButtonSet3/Button_Cancel/RootUI/Parts/Text: "キャンセル"
+    - Box/Contents/Popup_ButtonSet3/Button_A/RootUI/Parts/Text: "使用する"
+    - Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/Title/TextMissionName: "体力恢复药(小)"
+    - Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/Recovery/TextLabel: "回復量："
+  Buttons (14):
+    - [ACTIVE] Box/Popup_Close | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/CallCount/Button_Detail | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_Cancel | Button(interactable=True, raycast=True) | Text="キャンセル"
+    - [ACTIVE] Box/Contents/Popup_ButtonSet3/Button_A | Button(interactable=True, raycast=True) | Text="使用する"
+    - [inactive] Box/Contents/Popup_ButtonSet3/Button_Jem | Button(interactable=True, raycast=True) | Text="アビスジェムで回復する"
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Minus | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Plus | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Minus | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Plus | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Minus | Button(interactable=False, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/SliderValue/Button_Plus | Button(interactable=True, raycast=True)
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/Thumbnail_Item01/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/Thumbnail_Item01/Waiting/Button | Button(interactable=True, raycast=True) | Text="×1"
+    - [ACTIVE] Box/Contents/Box/ScrollerV/Container/CellView(Clone)/List_StaminaRecovery/Thumbnail_Item01/Waiting/Button | Button(interactable=True, raycast=True) | Text="×50"
+AncestorChain:
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box/Contents/Popup_ButtonSet3/Button_A/Ray | [Absl.UI.RaycastReceiver]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box/Contents/Popup_ButtonSet3/Button_A | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box/Contents/Popup_ButtonSet3 | [Project.EasyHorizontalLayoutGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box | [UnityEngine.UI.Image, UnityEngine.CanvasGroup]
+  - Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone) | [UnityEngine.Animator, Project.PopupBgMaskSetting, Project.PopupBaseButtonGroup, Project.MainStory.StaminaRecovery.StaminaRecoveryPopup, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front/PopupService | [Project.PopupService, Project.PopupBgMaskView, UniRx.Triggers.ObservableDestroyTrigger]
+  - Engine/View/Canvas/Front | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Engine/View | [Project.SystemView]
+  - Engine | [Project.AppEngine, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Engine/View/Canvas/Front/PopupService/NormalRoot/Popup_StaminaRecovery(Clone)/Box/Contents/Popup_ButtonSet3/Button_A]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, UnityEngine.Animator] | Button(interactable=True, raycast=True)
+  [ACTIVE] RootUI | [no-components]
+  [ACTIVE] Ray | [Absl.UI.RaycastReceiver]
+  [ACTIVE] RootUI/Base | [no-components]
+  [ACTIVE] RootUI/Parts | [no-components]
+  [ACTIVE] RootUI/Base/Active | [UnityEngine.UI.Image]
+  [ACTIVE] RootUI/Parts/Text | [Project.AnimationColorKeyTMP, TMPro.TextMeshProUGUI] | Text="使用する"
+===================================================
+
