@@ -51,6 +51,7 @@ public static class AbyssNavRuntimeHost
     private static bool _codeCatalogWarmedWithAbilities;
     private static float _lastCodeCatalogProbeTime = -999f;
     private static float _masterReadySinceTime = -1f;
+    private static string? _lastCatalogWarmError;
 
     public static void Initialize()
     {
@@ -882,10 +883,13 @@ public static class AbyssNavRuntimeHost
             AbyssCodeCatalogSnapshot snapshot = AbyssCodeCatalogReader.ReadCatalogSnapshot();
             if (!snapshot.Available)
             {
+                LogCatalogWarmError(snapshot.Error ?? "目录快照不可用");
                 return;
             }
 
             UpdateCachedCatalog(snapshot);
+            _lastCatalogWarmError = null;
+            Plugin.Log.LogInfo($"[AbyssNav] Code catalog ready: codes={snapshot.TotalCodes}, abilities={snapshot.AbilityResolvedCount}, abilityStoreReady={snapshot.AbilityStoreReady}");
             _codeCatalogWarmedBasic = true;
             if (snapshot.AbilityStoreReady)
             {
@@ -894,8 +898,19 @@ public static class AbyssNavRuntimeHost
         }
         catch (Exception ex)
         {
-            Plugin.Log.LogWarning($"[AbyssNav] Warm abyss code catalog cache failed: {ex.Message}");
+            LogCatalogWarmError(ex.Message);
         }
+    }
+
+    private static void LogCatalogWarmError(string error)
+    {
+        if (_lastCatalogWarmError == error)
+        {
+            return;
+        }
+
+        _lastCatalogWarmError = error;
+        Plugin.Log.LogWarning($"[AbyssNav] Warm abyss code catalog cache failed: {error}");
     }
 
     public static AbyssNavStatusSnapshot UpdateSettings(

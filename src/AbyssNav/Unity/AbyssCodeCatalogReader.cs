@@ -321,6 +321,34 @@ public static class AbyssCodeCatalogReader
         WriteAtomic(mdPath, markdown);
     }
 
+    // Keep version-sensitive model access behind the caller's catch. A missing
+    // interop getter can fail during JIT compilation, before this method runs.
+    private static AbyssCodeAbilityDetailDto? ReadModelAbility(long codeId)
+    {
+        var effects = NetherCodeModel.CreateModel(codeId, 1)?.Effects;
+        // IL2CPP exposes Count on IReadOnlyCollection, separate from the indexer.
+        var collection = effects?.TryCast<Il2CppSystem.Collections.Generic.IReadOnlyCollection<NetherCodeEffectEntryModel>>();
+        if (effects == null || collection == null)
+        {
+            return null;
+        }
+
+        // The catalog currently represents one ability per code. Non-ability
+        // effects can precede the first usable ability in a group.
+        int count = collection.Count;
+        for (int i = 0; i < count; i++)
+        {
+            var entry = effects[i];
+            var ability = entry?.AbilityEffect;
+            if (entry != null && ability?.Effect is { } effect)
+            {
+                return ExtractAbilityDetail(effect, ability.Level, "NetherCodeModel", entry.Parameter1);
+            }
+        }
+
+        return null;
+    }
+
     private static AbyssCodeAbilityDetailDto? TryResolveCodeAbility(
         MNetherCodes row,
         NetherCodeAbilityAssetDataStore? netherAbilityStore,
@@ -334,12 +362,10 @@ public static class AbyssCodeCatalogReader
 
             try
             {
-                NetherCodeModel? model = NetherCodeModel.CreateModel(row.id, 1);
-                if (model?.AbilityEffect?.Effect != null)
+                var detail = ReadModelAbility(row.id);
+                if (detail != null)
                 {
-                    effectData = model.AbilityEffect.Effect;
-                    abilityLevel = Math.Max(1, model.AbilityEffect.Level);
-                    source = "NetherCodeModel";
+                    return detail;
                 }
             }
             catch
@@ -347,7 +373,7 @@ public static class AbyssCodeCatalogReader
                 // Fallback to direct asset stores below.
             }
 
-            if (effectData == null && row.effect_parameter_1 > 0)
+            if (row.effect_parameter_1 > 0)
             {
                 if (row.effect_type == (int)NetherCodeEffectType.NetherAbility && netherAbilityStore != null)
                 {

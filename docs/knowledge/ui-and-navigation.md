@@ -116,3 +116,11 @@
 深渊单键提示仅在 `Nether` 场景的普通顶层弹窗生效。识别 `Project.Outgame.HintBoxPopup`，以及类型名含 `HintBox` 或对象名以 `Popup_HintBox` 开头的 `Project.Nether.*` 弹窗。子树中只能有一个 `Selectable`（含未激活控件），且必须是 `FullScreenCloseButton`。不匹配事件文本或固定父路径。
 
 若直接点击后提示仍在，或直接按钮不可用，已知楼层事件提示及明确允许背景关闭的同类弹窗可尝试 `NormalRoot/TouchArea`。执行前复核顶层实例、输入遮罩和射线首个命中对象。每个连续显示的实例最多操作三次，随后等待手动处理。日志 `[AbyssNav] Hint` 记录按钮组件类型和点击目标。
+
+## 深渊代码目录兼容性（2026-12-29）
+
+代码抓取弹窗报告缺少 `AbyssCodeCatalogIndex` 时，选择器尚未开始给候选评分。该索引由当前进程读取游戏主表后构建，磁盘上的 `abyss-codes-dump.json` 仅供导出分析。本次弹窗的 20011、10013、10008 均见于更新前的导出。
+
+本次更新移除了 `Project.Nether.NetherCodeModel.AbilityEffect`。用已部署的旧 DLL 和更新后的 `Project.dll` 在 .NET 6 下对 `TryResolveCodeAbility` 执行 `RuntimeHelpers.PrepareMethod`，可复现 `MissingMethodException`。方法体内的异常处理尚未执行，外层 `ReadCatalogSnapshot` 捕获后返回不可用快照，旧版预加载直接跳过了索引构建。
+
+新版读取 `NetherCodeModel.CreateModel(id, 1).Effects`，通过 IL2CPP 的 `IReadOnlyCollection<NetherCodeEffectEntryModel>` 获取数量，再按索引读取 `AbilityEffect`。当前目录每条代码仅记录第一个带有效 `Effect` 的能力，未合并多项能力。检查 `LogOutput.log` 中的 `[AbyssNav] Code catalog ready` 可确认索引已构建，`abilities` 表示解析到的能力数。预加载失败时查看 `Warm abyss code catalog cache failed` 后的原因。
