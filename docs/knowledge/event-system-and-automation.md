@@ -73,7 +73,7 @@
 - **接口与初始化边界**：
   - `WorldDrop`、`WorldRaid`、`TreasureBoard` 无常驻关卡 `UserData.*DataStore`，仍须进入活动请求 `RequestTopAsync` / `RequestStatusAsync`。
   - `SpeedRunEventDataStore` 不提供 `GetStatus(long)` 方法，仅暴露 `_questDataStore` 与 `DataList`（`SpeedRunEventQuestData.{MEventSpeedrunQuestId, Status}`），查询时需按 `DataList` 建表。
-  - `Title` 场景下 `Engine.Get<MasterDataStore>()` 实例已非空但主表尚未加载，直接调用 `GetCache<MEvents>()` 会抛 `KeyNotFoundException: MEvents not found`；读取主表须优先使用 `TryGetCache<T>(out var rows)` 且不得仅以 `MasterDataStore != null` 判定登录就绪。
+  - `Title` 场景下 `Engine.Get<MasterDataStore>()` 实例已非空但主表尚未加载。读取活动主表用 `GetCache<T>()`，将缺表的 `KeyNotFoundException` 视为尚未就绪。当前 `Project.dll` 中的 `TryGetCache<T>(out var rows)` 会在返回非空数组时构造抽象类 `Il2CppArrayBase<T>`，导致活动列表报 HTTP 500（`Instances of abstract classes cannot be created.`）。`GetCache<T>()` 则调用 `WrapNativeGenericArrayPointer`，与已验证的活动探针一致。
   - `IServerTimeAccessor.NowTime` 实测为 JST（UTC+9），与 `MEvents.{open_at, end_at, close_at}` 时区一致。
   - `IsJoined(id) == false` 的新活动仍须在进场时完成 `RequestJoinAsync` 与开场剧情/引导接管。
 

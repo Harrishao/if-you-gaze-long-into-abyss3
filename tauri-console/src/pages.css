@@ -234,6 +234,60 @@
     }
     @media (forced-colors: active) { & { appearance: auto } }
   }
+  & .iy-daily-tasks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: column;
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0 50% 0 auto;
+      border-right: 1px solid var(--edge);
+    }
+    & .iy-task { border-bottom: 1px solid var(--edge) }
+    & .iy-task input, & .iy-task small { flex: none }
+  }
+  & .iy-events .iy-taskhead {
+    & h3, & small { flex: none }
+    & .iy-status { min-width: 0; overflow-wrap: anywhere; text-align: right }
+  }
+  & .iy-event-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(174px, 31%, 210px);
+  }
+  & .iy-event-list {
+    max-height: 176px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--edge2) transparent;
+    & .iy-task {
+      min-height: 44px;
+      padding: 8px 15px;
+      gap: 10px;
+      & input { flex: none }
+      & strong { flex: 1; min-width: 0; overflow-wrap: anywhere }
+      & span { max-width: 40%; overflow-wrap: anywhere }
+      &:has(input:disabled:not(:checked)) {
+        color: var(--soft);
+        & input { opacity: .5 }
+        & strong { font-weight: 400 }
+        & span { color: inherit }
+      }
+      &:has(input:checked:disabled) span { color: var(--key) }
+    }
+  }
+  & .iy-event-actions {
+    border-left: 1px solid var(--edge);
+    padding: 14px 16px;
+    display: grid;
+    align-content: center;
+    gap: 12px;
+    & .iy-task { min-height: 0; padding: 0; border: 0; gap: 8px }
+    & .iy-task:hover { background: transparent }
+    & [data-blocked="true"] { color: var(--gold) }
+  }
   & .iy-dismiss, & .iy-notes { padding: 14px 16px }
   & .iy-notes { display: grid; gap: 6px; overflow-wrap: anywhere }
   & .iy-dismiss small { display: block; margin-top: 3px }

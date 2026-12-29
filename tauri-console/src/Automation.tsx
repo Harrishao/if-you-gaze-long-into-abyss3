@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowDownToLine, Check, Gift, Play, RotateCcw, Square, X } from "lucide-react";
 import { ApiError } from "./api";
+import { EventClearing } from "./EventClearing";
 import { CaptureRow, clockText, useCaptures, useFollow } from "./Logs";
 import {
   decisions,
@@ -95,6 +96,7 @@ function checkpointTargetLabel(plugin: Plugin, cp: AutomationCheckpoint) {
 function flowStatus(plugin: Plugin) {
   const auto = plugin.status?.automation;
   if (!plugin.online) return "等待游戏连接";
+  if (plugin.clearing.running) return "活动开荒 · 执行中";
   if (!auto?.tasks) return "当前插件未提供日常控制";
   const flow = (Object.keys(flowLabels) as Flow[]).find((key) =>
     same(auto.currentFlow ?? auto.lastFlow, key),
@@ -111,8 +113,8 @@ function flowStatus(plugin: Plugin) {
 }
 function FlowAction({ plugin, flow }: { plugin: Plugin; flow: Flow }) {
   const auto = plugin.status?.automation;
-  const busy = running(auto);
-  const stop = busy && same(auto?.currentFlow, flow);
+  const busy = running(auto) || plugin.clearing.busy;
+  const stop = running(auto) && same(auto?.currentFlow, flow);
   const cp = flow === "dailyRoutine" && !stop ? dailyCheckpoint(auto) : null;
   if (cp) {
     const disabled = !plugin.online || !auto?.tasks || plugin.automation.isPending || busy;
@@ -175,12 +177,13 @@ function FlowError({ plugin }: { plugin: Plugin }) {
 function Monitor({ plugin, visible }: { plugin: Plugin; visible: boolean }) {
   const { online, status } = plugin;
   const auto = status?.automation;
-  const activities = auto?.recentActivities ?? [];
+  const event = plugin.clearing.running ? status?.eventClearing : undefined;
+  const activities = (event ?? auto)?.recentActivities ?? [];
   const sl = status?.abyssSl;
   const gsl = status?.generalSl;
-  const autoLoot = (!!sl?.enabled || !!gsl?.enabled) && !running(auto);
+  const autoLoot = (!!sl?.enabled || !!gsl?.enabled) && !running(auto) && !event;
   const [loot, setLoot] = useState(autoLoot);
-  useEffect(() => setLoot(autoLoot), [autoLoot, auto?.runSeq]);
+  useEffect(() => setLoot(autoLoot), [autoLoot, auto?.runSeq, event?.runSeq]);
   const capture = useCaptures(plugin, visible && loot, 12);
   const lastAbyss = sl?.lastEvaluation;
   const lastGeneral = gsl?.lastEvaluation;
@@ -229,7 +232,7 @@ function Monitor({ plugin, visible }: { plugin: Plugin; visible: boolean }) {
                 : status?.loot.captureEnabled
                   ? "最近 12 次捕获"
                   : "掉落捕获已关闭"
-            : auto?.statusMessage || flowStatus(plugin)}
+            : event?.statusMessage || auto?.statusMessage || flowStatus(plugin)}
       </div>
       {loot ? (
         <div className="iy-stream">
@@ -263,7 +266,7 @@ export function Home({ plugin, visible }: { plugin: Plugin; visible: boolean }) 
       <div className="ac-line">
         <h2>…深渊也在凝视着你</h2>
         <span className="ac-space" />
-        <span className="iy-status" data-running={plugin.online && running(plugin.status?.automation)}>
+        <span className="iy-status" data-running={plugin.online && (running(plugin.status?.automation) || plugin.clearing.running)}>
           {flowStatus(plugin)}
         </span>
       </div>
@@ -292,10 +295,12 @@ function TaskList({ plugin, flow }: { plugin: Plugin; flow: Flow }) {
   const checked = (key: string) => pending[key] ?? !!auto?.tasks?.[key];
   const selected = tasks.filter((t) => checked(t.key)).length;
   const cp = flow === "dailyRoutine" && !running(auto) ? dailyCheckpoint(auto) : null;
+  const daily = flow === "dailyRoutine";
+  const title = daily ? "日常任务" : "领取奖励";
   return (
-    <section className="ac-sheet iy-tasklist">
+    <section className="ac-sheet iy-tasklist" aria-label={title}>
       <div className="ac-line iy-taskhead">
-        <h3>{flow === "dailyRoutine" ? "日常任务" : "领取奖励"}</h3>
+        <h3>{title}</h3>
         {!!tasks.length && (
           <small>
             已选 {selected} / {tasks.length}
@@ -317,44 +322,49 @@ function TaskList({ plugin, flow }: { plugin: Plugin; flow: Flow }) {
           {cp.reason && <small className="iy-checkpoint-reason">中断原因：{cp.reason}</small>}
         </div>
       )}
-      {tasks.map(({ key, label }, i) => {
-        const active = running(auto) && same(auto?.currentTask, key);
-        const completed = cp
-          ? cp.completedTasks.some((t) => same(t, key))
-          : auto?.completedTasks?.some((t) => same(t, key)) && same(auto.lastFlow, flow);
-        const isBreakpoint = !!cp && same(cp.currentTask, key);
-        const isRemaining = !!cp && !isBreakpoint && cp.remainingTasks.some((t) => same(t, key));
-        return (
-          <label className="ac-line iy-task" key={key} data-running={active}>
-            <small>{String(i + 1).padStart(2, "0")}</small>
-            <input
-              type="checkbox"
-              checked={checked(key)}
-              disabled={
-                !plugin.online ||
-                typeof auto?.tasks?.[key] !== "boolean" ||
-                plugin.automation.isPending ||
-                running(auto)
-              }
-              onChange={(e) => plugin.automation.mutate({ settings: { [key]: e.target.checked } })}
-            />
-            <strong>{label}</strong>
-            <span className="ac-space" />
-            {active ? (
-              <b>执行中</b>
-            ) : isBreakpoint ? (
-              <b className="iy-badge-checkpoint">断点</b>
-            ) : completed ? (
-              <span className="ac-line">
-                <Check size={15} />
-                已完成
-              </span>
-            ) : (
-              isRemaining && <small className="iy-badge-pending">待继续</small>
-            )}
-          </label>
-        );
-      })}
+      <div
+        className={daily ? "iy-daily-tasks" : undefined}
+        style={daily && tasks.length ? { gridTemplateRows: `repeat(${Math.ceil(tasks.length / 2)}, auto)` } : undefined}
+      >
+        {tasks.map(({ key, label }, i) => {
+          const active = running(auto) && same(auto?.currentTask, key);
+          const completed = cp
+            ? cp.completedTasks.some((t) => same(t, key))
+            : auto?.completedTasks?.some((t) => same(t, key)) && same(auto.lastFlow, flow);
+          const isBreakpoint = !!cp && same(cp.currentTask, key);
+          const isRemaining = !!cp && !isBreakpoint && cp.remainingTasks.some((t) => same(t, key));
+          return (
+            <label className="ac-line iy-task" key={key} data-running={active}>
+              <small>{String(i + 1).padStart(2, "0")}</small>
+              <input
+                type="checkbox"
+                checked={checked(key)}
+                disabled={
+                  !plugin.online ||
+                  typeof auto?.tasks?.[key] !== "boolean" ||
+                  plugin.automation.isPending ||
+                  running(auto)
+                }
+                onChange={(e) => plugin.automation.mutate({ settings: { [key]: e.target.checked } })}
+              />
+              <strong>{label}</strong>
+              <span className="ac-space" />
+              {active ? (
+                <b>执行中</b>
+              ) : isBreakpoint ? (
+                <b className="iy-badge-checkpoint">断点</b>
+              ) : completed ? (
+                <span className="ac-line">
+                  <Check size={15} />
+                  已完成
+                </span>
+              ) : (
+                isRemaining && <small className="iy-badge-pending">待继续</small>
+              )}
+            </label>
+          );
+        })}
+      </div>
       {!tasks.length && (
         <div className="ac-empty">
           {!plugin.online
@@ -374,18 +384,19 @@ export function Alicia({ plugin }: { plugin: Plugin }) {
       <div className="ac-line">
         <h2>Alicia</h2>
         <span className="ac-space" />
-        <span className="iy-status" data-running={plugin.online && running(auto)}>
+        <span className="iy-status" data-running={plugin.online && (running(auto) || plugin.clearing.running)}>
           {flowStatus(plugin)}
         </span>
       </div>
       <FlowError plugin={plugin} />
-      {auto?.statusMessage && auto.statusMessage !== flowStatus(plugin) && plugin.online && (
+      {!plugin.clearing.running && auto?.statusMessage && auto.statusMessage !== flowStatus(plugin) && plugin.online && (
         <div className="iy-summary" role="status">
           {auto.statusMessage}
         </div>
       )}
       <TaskList flow="dailyRoutine" plugin={plugin} />
       <TaskList flow="rewardClaim" plugin={plugin} />
+      <EventClearing plugin={plugin} />
       <section className="ac-line ac-sheet iy-dismiss">
         <div>
           <h3>自动关闭弹窗</h3>

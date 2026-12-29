@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Absf;
 using IfYouGazeLongIntoAbyss3.EventClearing.Core;
+using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Project;
 using Project.Master;
@@ -29,7 +30,8 @@ public static class EventCatalogReader
             return response;
         }
 
-        if (!master.TryGetCache<MEvents>(out Il2CppArrayBase<MEvents>? mEvents) || mEvents == null)
+        var mEvents = ReadCache<MEvents>(master);
+        if (mEvents == null)
         {
             response.Ready = false;
             return response;
@@ -38,7 +40,8 @@ public static class EventCatalogReader
         response.Ready = true;
 
         var displayOrderByEventId = BuildBannerDisplayOrderMap(master);
-        master.TryGetCache<MEventStoryStages>(out Il2CppArrayBase<MEventStoryStages>? storyStages);
+        var storyStages = ReadCache<MEventStoryStages>(master);
+        var storyStore = userData.StoryEventDataStore;
 
         var itemsWithOrder = new List<(int Order, EventCatalogItemDto Item)>();
         for (int i = 0; i < mEvents.Length; i++)
@@ -103,7 +106,7 @@ public static class EventCatalogReader
             }
 
             EventProgressDto progress = supported
-                ? ComputeStoryEventProgress(ev.id, storyStages, userData.StoryEventDataStore)
+                ? ComputeStoryEventProgress(ev.id, storyStages, storyStore)
                 : new EventProgressDto();
 
             bool canStart = true;
@@ -124,6 +127,11 @@ public static class EventCatalogReader
             {
                 canStart = false;
                 unavailableReason = "功能尚未解锁";
+            }
+            else if (storyStages == null || storyStore == null)
+            {
+                canStart = false;
+                unavailableReason = "活动进度尚未就绪";
             }
             else if (progress.Total > 0 && progress.Cleared >= progress.Total)
             {
@@ -194,10 +202,25 @@ public static class EventCatalogReader
         return false;
     }
 
+    private static Il2CppArrayBase<T>? ReadCache<T>(MasterDataStore master)
+    {
+        // TryGetCache 的 out 参数会实例化抽象 Il2CppArrayBase<T>。GetCache 正确包装原生数组。
+        try
+        {
+            return master.GetCache<T>();
+        }
+        catch (Il2CppException ex) when (ex.Message.Contains("KeyNotFoundException", StringComparison.Ordinal))
+        {
+            // 标题画面已经能取得 MasterDataStore，但表还未装入。
+            return null;
+        }
+    }
+
     private static Dictionary<long, int> BuildBannerDisplayOrderMap(MasterDataStore master)
     {
         var map = new Dictionary<long, int>();
-        if (!master.TryGetCache<MEventBanners>(out Il2CppArrayBase<MEventBanners>? banners) || banners == null)
+        var banners = ReadCache<MEventBanners>(master);
+        if (banners == null)
         {
             return map;
         }

@@ -399,6 +399,30 @@ export type AutomationCommand =
   | "discard"
   | { flow: Flow }
   | { settings: Record<string, boolean> };
+export interface EventCatalogItem {
+  eventId: Id;
+  name: string;
+  phase: "opening" | "receivingPeriod" | "closed";
+  canStart: boolean;
+  unavailableReason?: string | null;
+}
+export interface EventCatalog {
+  ready: boolean;
+  events: EventCatalogItem[];
+}
+export interface EventClearingStatus {
+  status: string;
+  runSeq: Id;
+  skipStory: boolean;
+  targetEventId?: Id | null;
+  targetEventName?: string | null;
+  currentStageName?: string | null;
+  statusMessage: string;
+  stopReason?: string | null;
+  blockedByGeneralSl: boolean;
+  recentActivities: Automation["recentActivities"];
+}
+export type EventClearingCommand = "stop" | { skipStory: boolean; eventId?: Id };
 export type LogLevel = "info" | "warn" | "error";
 export interface LogPage {
   totalBuffered: number;
@@ -408,6 +432,7 @@ export interface LogPage {
 }
 export interface Status {
   automation?: Automation;
+  eventClearing?: EventClearingStatus;
   activeScene?: string;
   abyssSl: AbyssStatus;
   generalSl?: GeneralSlStatus;

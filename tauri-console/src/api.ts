@@ -27,6 +27,9 @@ import type {
   Catalog,
   Condition,
   Evaluation,
+  EventCatalog,
+  EventClearingCommand,
+  EventClearingStatus,
   GeneralSlConditionDocument,
   GeneralSlEvaluation,
   GeneralSlRule,
@@ -122,6 +125,13 @@ export function api(port: number) {
   const get = <T>(path: string, signal?: AbortSignal) => request<T>(port, path, "GET", undefined, signal);
   return {
     status: (signal?: AbortSignal) => get<Status>("status", signal),
+    events: (signal?: AbortSignal) => get<EventCatalog>("event-clearing/events", signal),
+    eventClearing: (action: EventClearingCommand) => {
+      if (action === "stop") return request<EventClearingStatus>(port, "event-clearing/stop", "POST");
+      return action.eventId == null
+        ? request<EventClearingStatus>(port, "event-clearing/settings", "PUT", action)
+        : request<EventClearingStatus>(port, "event-clearing/start", "POST", action);
+    },
     washStatus: (signal?: AbortSignal) => get<WashStatus>("reappraisal/status", signal),
     washStart: (plan: WashPlan) => request<WashStatus>(port, "reappraisal/start", "POST", plan),
     washStop: () => request<WashStatus>(port, "reappraisal/stop", "POST"),

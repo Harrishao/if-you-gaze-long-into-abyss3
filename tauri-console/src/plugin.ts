@@ -6,6 +6,7 @@ import type {
   GeneralSlRule,
   GeneralSlRulesDocument,
   GeneralSlSettings,
+  Id,
   Rules,
   Settings,
   Status,
@@ -27,6 +28,59 @@ export function useDebounced<T>(value: T, delay: number) {
 }
 type Connection = { port: number; status: Status };
 
+type EventAction = "stop" | { skipStory: boolean; ids?: Id[] };
+
+// Keep the confirmed run and its remaining targets alive when Alicia unmounts.
+function useEventClearing(client: ReturnType<typeof api>, port: number, online: boolean, status?: Status) {
+  const cache = useQueryClient();
+  const current = status?.eventClearing;
+  const running = current?.status.toLowerCase() === "running";
+  const blocked = !!(status?.generalSl?.enabled || current?.blockedByGeneralSl);
+  const [selection, setSelection] = useState<Id[]>([]);
+  const [queue, setQueue] = useState<{ port: number; runSeq: Id; ids: Id[]; skipStory: boolean }>();
+  const action = useMutation({
+    mutationFn: (cmd: EventAction) => client.eventClearing(cmd === "stop" ? cmd :
+      { eventId: cmd.ids?.[0], skipStory: cmd.skipStory }),
+    onMutate: () => setQueue(undefined),
+    onSuccess: async (eventClearing, cmd) => {
+      await cache.cancelQueries({ queryKey: ["connection"] });
+      const connection = cache.getQueryState<Connection>(["connection"]);
+      if (connection?.status !== "success" || connection.data?.port !== port) return;
+      cache.setQueryData<Connection>(["connection"], {
+        port, status: { ...connection.data.status, eventClearing },
+      });
+      if (cmd !== "stop" && cmd.ids && cmd.ids.length > 1 && eventClearing.targetEventId === cmd.ids[0]) {
+        setQueue({ port, runSeq: eventClearing.runSeq, ids: cmd.ids, skipStory: cmd.skipStory });
+      }
+    },
+    onError: () => {
+      void cache.invalidateQueries({ queryKey: ["connection"] });
+      void cache.invalidateQueries({ queryKey: [port, "events"] });
+    },
+  });
+  const { mutate, isPending } = action;
+  useEffect(() => {
+    setSelection([]);
+  }, [port, online]);
+
+  useEffect(() => {
+    if (!queue || isPending) return;
+    if (!online || blocked || queue.port !== port || current?.runSeq !== queue.runSeq ||
+        current.targetEventId !== queue.ids[0]) {
+      setQueue(undefined);
+      return;
+    }
+    if (running) return;
+    setQueue(undefined);
+    if (current.status.toLowerCase() === "completed") {
+      mutate({ ids: queue.ids.slice(1), skipStory: queue.skipStory });
+    }
+  }, [queue, port, online, current, running, blocked, isPending, mutate]);
+
+  const busy = running || !!queue || (isPending && (action.variables === "stop" || !!action.variables?.ids));
+  return { action, selection, setSelection, running, busy, blocked, queue };
+}
+
 export function usePlugin(inAbyss: boolean, showCodePolicy: boolean, inGeneralSl = false) {
   const cache = useQueryClient();
   const verified = useRef<number>();
@@ -45,10 +99,13 @@ export function usePlugin(inAbyss: boolean, showCodePolicy: boolean, inGeneralSl
       }
     },
     refetchInterval: (q) => (q.state.status === "error" ? 3500 : 1500),
+    refetchIntervalInBackground:
+      cache.getQueryData<Connection>(["connection"])?.status.eventClearing?.status.toLowerCase() === "running",
   });
   const { port = 0, status } = connection.data ?? {};
   const online = connection.isSuccess;
   const client = useMemo(() => api(port), [port]);
+  const clearing = useEventClearing(client, port, online, status);
 
   const rules = useQuery({
     queryKey: [port, "rules"],
@@ -177,6 +234,7 @@ export function usePlugin(inAbyss: boolean, showCodePolicy: boolean, inGeneralSl
     generalSlControls,
     generalSlRules,
     automation,
+    clearing,
     navControls,
     resumeCodePicker,
     navMap,

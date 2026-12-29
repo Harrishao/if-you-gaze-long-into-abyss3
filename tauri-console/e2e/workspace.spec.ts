@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-async function connect(page: Page, width = 630) {
+async function connect(page: Page, width = 630, withEvents = false) {
   await page.setViewportSize({ width, height: 850 });
   await page.addInitScript(() => {
     Object.defineProperty(screen, "availWidth", { value: 1920 });
@@ -41,7 +41,19 @@ async function connect(page: Page, width = 630) {
     autoDismissPopupsEnabled: false,
     recentActivities: [] as { id: number; message: string; kind?: string; timestampUtc?: string }[],
   };
+  const eventClearing = {
+    status: "Idle", runSeq: 0, skipStory: false, targetEventId: null as number | null,
+    blockedByGeneralSl: false, statusMessage: "就绪", stopReason: "",
+  };
+  const events = [
+    { eventId: 300008, name: "过不完的除夕～前线基地的未了心愿～", phase: "opening", canStart: true },
+    { eventId: 600004, name: "第4届幸运箱", phase: "receivingPeriod", canStart: false },
+    { eventId: 300009, name: "复刻活动", phase: "opening", canStart: true },
+    { eventId: 300010, name: "已通关活动", phase: "opening", canStart: false, unavailableReason: "所有关卡已首通" },
+    { eventId: 300011, name: "未解锁活动", phase: "opening", canStart: false, unavailableReason: "功能尚未解锁" },
+  ];
   const status = {
+    eventClearing: withEvents ? eventClearing : undefined,
     abyssSl: { enabled: false, state: "Idle", defeatProtectionEnabled: true },
     generalSl: {
       enabled: false,
@@ -118,6 +130,17 @@ async function connect(page: Page, width = 630) {
         body: raw,
       });
     switch (key) {
+      case "event-clearing/events":
+        return reply({ ready: true, events });
+      case "event-clearing/settings":
+        return reply(Object.assign(eventClearing, body));
+      case "event-clearing/start":
+        eventClearing.runSeq++;
+        return reply(Object.assign(eventClearing, {
+          status: "Running", targetEventId: body.eventId, statusMessage: "自动战斗进行中", stopReason: "",
+        }));
+      case "event-clearing/stop":
+        return reply(Object.assign(eventClearing, { status: "Stopped", stopReason: "手动停止" }));
       case "reappraisal/status":
         return reply(wash);
       case "reappraisal/start":
@@ -329,7 +352,7 @@ async function connect(page: Page, width = 630) {
   });
   await page.goto("/");
   await expect(page.getByText("已连接", { exact: true })).toBeVisible();
-  return { writes, logs, automation };
+  return { writes, logs, automation, eventClearing, events, generalSl: status.generalSl };
 }
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const nav = (page: Page) => page.getByRole("navigation", { name: "主导航" });
@@ -438,7 +461,7 @@ test("navigation follows half-screen, stacked and bottom layouts without displac
         .locator("img")
         .evaluateAll((imgs) => imgs.map((n) => (n as HTMLImageElement).naturalWidth)),
     )
-    .toEqual([58, 61, 60, 568]);
+    .toEqual([58, 61, 52, 568]);
   await expect(page.locator(".iy-sprite img")).toBeVisible();
   await page.setViewportSize({ width: 800, height: 850 });
   await expect(rail).toHaveAttribute("data-mode", "stack");
@@ -480,6 +503,90 @@ test("navigation follows half-screen, stacked and bottom layouts without displac
   await trigger.click();
   await tab(page, "Abyss Copilot").click();
   await expect(node).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Alicia orders daily tasks down each column and keeps the event list scrollable", async ({ page }) => {
+  await connect(page, 960, true);
+  await tab(page, "Alicia").click();
+  await page.setViewportSize({ width: 580, height: 850 });
+  const daily = page.getByRole("region", { name: "日常任务" }).getByRole("checkbox");
+  await expect(daily).toHaveCount(6);
+  const boxes = await daily.evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()));
+  expect(boxes[0].x).toBe(boxes[2].x);
+  expect(boxes[0].x).toBeLessThan(boxes[3].x);
+  expect(boxes[0].y).toBeLessThan(boxes[1].y);
+  expect(boxes[1].y).toBeLessThan(boxes[2].y);
+  expect(boxes.slice(0, 3).map(b => b.y)).toEqual(boxes.slice(3).map(b => b.y));
+  const card = page.getByRole("region", { name: "活动开荒" });
+  const list = card.getByRole("group", { name: "活动列表" });
+  await expect(list.getByRole("checkbox")).toHaveCount(5);
+  await expect(list.getByLabel(/第4届幸运箱/)).toBeDisabled();
+  await expect(list.getByLabel(/已通关活动/)).toBeDisabled();
+  await expect(list.getByText("领奖期")).toBeVisible();
+  expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect((await list.boundingBox())!.width).toBeGreaterThan((await card.boundingBox())!.width * 0.6);
+  await expect(button(page, "开始开荒")).toBeDisabled();
+});
+
+test("event clearing queues in catalog order across pages and stops manually", async ({ page }) => {
+  const { writes, eventClearing } = await connect(page, 960, true);
+  await tab(page, "Alicia").click();
+  await page.getByLabel(/复刻活动/).check();
+  await page.getByLabel(/过不完的除夕/).check();
+  await page.getByLabel("跳过剧情").click();
+  await expect(page.getByLabel("跳过剧情")).toBeChecked();
+  await button(page, "开始开荒").click();
+  await expect(page.getByLabel("跳过剧情")).toBeDisabled();
+  await expect(page.getByText("待执行", { exact: true })).toBeVisible();
+  await expect(button(page, "一键领奖励")).toBeDisabled();
+  await tab(page, "主页").click();
+  await expect(button(page, "一键做日常")).toBeDisabled();
+  eventClearing.status = "Completed";
+  await expect.poll(() => eventClearing.targetEventId).toBe(300009);
+  await tab(page, "Alicia").click();
+  await button(page, "停止开荒").click();
+  await expect(button(page, "开始开荒")).toBeVisible();
+  expect(writes).toEqual([
+    ["event-clearing/settings", { skipStory: true }],
+    ["event-clearing/start", { eventId: 300008, skipStory: true }],
+    ["event-clearing/start", { eventId: 300009, skipStory: true }],
+    ["event-clearing/stop", null],
+  ]);
+});
+
+test("a completion from a different run never starts the remaining events", async ({ page }) => {
+  const { writes, eventClearing } = await connect(page, 960, true);
+  await tab(page, "Alicia").click();
+  await page.getByLabel(/过不完的除夕/).check();
+  await page.getByLabel(/复刻活动/).check();
+  await button(page, "开始开荒").click();
+  await expect(button(page, "停止开荒")).toBeVisible();
+  eventClearing.runSeq++;
+  eventClearing.status = "Completed";
+  await expect(button(page, "开始开荒")).toBeEnabled();
+  await page.waitForResponse(r => r.url().endsWith("/api/v1/status"));
+  expect(writes).toEqual([["event-clearing/start", { eventId: 300008, skipStory: false }]]);
+});
+
+test("general SL prevents starting and a halted run cannot advance the queue", async ({ page }) => {
+  const { writes, eventClearing, generalSl } = await connect(page, 960, true);
+  generalSl.enabled = true;
+  await tab(page, "Alicia").click();
+  await page.getByLabel(/过不完的除夕/).check();
+  await page.getByLabel(/复刻活动/).check();
+  await expect(page.getByText(/通用 SL 已开启/)).toBeVisible();
+  await expect(button(page, "开始开荒")).toBeDisabled();
+  generalSl.enabled = false;
+  await button(page, "开始开荒").click();
+  await expect(button(page, "停止开荒")).toBeVisible();
+  Object.assign(eventClearing, { status: "Halted", stopReason: "开荒已中止", blockedByGeneralSl: true });
+  await expect(page.getByText(/开荒已中止/)).toBeVisible();
+  await expect(button(page, "开始开荒")).toBeDisabled();
+  eventClearing.status = "Completed";
+  eventClearing.blockedByGeneralSl = false;
+  await expect(button(page, "开始开荒")).toBeEnabled();
+  expect(writes).toEqual([["event-clearing/start", { eventId: 300008, skipStory: false }]]);
 });
 
 test("Alicia task patches, mutual exclusion, stop, monitor and abyss settings share live state", async ({

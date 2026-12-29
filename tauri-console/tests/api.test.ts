@@ -5,6 +5,22 @@ import { makeRule, isNavPausedState, navStateLabel, type Id } from "../src/model
 
 afterEach(() => vi.unstubAllGlobals());
 const respond = (data: unknown, status = 200) => new Response(stringify(data), { status });
+it("reads events, persists only skipStory and sends one numeric event ID per start", async () => {
+  const call = vi.fn().mockImplementation(async () => respond({}));
+  vi.stubGlobal("fetch", call);
+  const client = api(4396);
+  await client.events();
+  await client.eventClearing({ skipStory: true });
+  await client.eventClearing({ eventId: 9223372036854775807n, skipStory: false });
+  await client.eventClearing("stop");
+  expect(call.mock.calls.map(([url, init]) => [url.split("/v1/")[1], init.method, init.body])).toEqual([
+    ["event-clearing/events", "GET", undefined],
+    ["event-clearing/settings", "PUT", '{"skipStory":true}'],
+    ["event-clearing/start", "POST", '{"eventId":9223372036854775807,"skipStory":false}'],
+    ["event-clearing/stop", "POST", undefined],
+  ]);
+});
+
 it("sends only changed tasks, separates the two flows and preserves log cursors", async () => {
   const call = vi.fn().mockImplementation(async () => respond({}));
   vi.stubGlobal("fetch", call);

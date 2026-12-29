@@ -115,7 +115,7 @@ export function Switches({ plugin, home = false }: { plugin: Plugin; home?: bool
       Icon: Navigation2,
       on: !!nav?.enabled,
       info: navInfo,
-      pending: navControls.isPending,
+      pending: navControls.isPending || (plugin.clearing.busy && !nav?.enabled),
       change: nav ? () => navControls.mutate({ enabled: !nav.enabled }) : undefined,
     },
     home ? {

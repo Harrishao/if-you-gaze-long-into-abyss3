@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alicia · 活动开荒结构预览</title>
+  <link rel="stylesheet" href="../tauri-console/src/console.css">
+  <link rel="stylesheet" href="../tauri-console/src/desktop.css">
+  <link rel="stylesheet" href="../tauri-console/src/game-controls.css">
+  <link rel="stylesheet" href="../tauri-console/src/pages.css">
+  <style>
+    body { margin: 0; background: #30313b }
+    #abyss-scope { max-width: 720px; margin: auto }
+    #abyss-scope .ac-window {
+      --blur: 0px;
+      --opacity: 100%;
+      & .preview-controls { flex-wrap: wrap }
+      & .preview-controls label { cursor: pointer; font-size: 12px }
+      & #sl { width: 16px; height: 16px; accent-color: var(--key); cursor: pointer }
+      & .event-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(174px, 31%, 210px);
+      }
+      & .event-list {
+        max-height: 176px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: var(--edge2) transparent;
+      }
+      & .event-list .iy-task {
+        min-height: 44px;
+        padding: 8px 15px;
+        gap: 10px;
+        & input { flex: none }
+        & strong { flex: 1; min-width: 0; overflow-wrap: anywhere }
+        & span { flex: none }
+        &:has(input:disabled:not(:checked)) {
+          color: var(--soft);
+          & input { opacity: .5 }
+          & strong { font-weight: 400 }
+          & span { color: inherit }
+        }
+        &:has(input:checked:disabled) span { color: var(--key) }
+      }
+      & .event-actions {
+        border-left: 1px solid var(--edge);
+        padding: 14px 16px;
+        display: grid;
+        align-content: center;
+        gap: 12px;
+        & .iy-task { min-height: 0; padding: 0; border: 0; gap: 8px }
+        & .iy-task:hover { background: transparent }
+        & #hint { white-space: pre-line }
+        & [data-blocked="true"] { color: var(--gold) }
+      }
+      & .iy-status[data-running="true"] { color: var(--mint) }
+      @container app (max-width: 470px) {
+        & .event-body { grid-template-columns: minmax(0, 1fr) 132px }
+        & .event-actions, & .event-list .iy-task { padding-inline: 9px }
+        & .event-list .iy-task { gap: 6px; flex-wrap: wrap }
+        & .event-list .iy-task span { margin-left: auto }
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="abyss-scope">
+    <div class="ac-window" data-theme="light">
+      <main class="ac-content iy-page">
+        <div class="ac-line preview-controls">
+          <h2>Alicia</h2>
+          <small>局部预览 · 示例数据</small>
+          <span class="ac-space"></span>
+          <label class="ac-line"><input type="checkbox" id="sl">模拟开启通用 SL</label>
+          <select id="theme" aria-label="预览主题">
+            <option value="light">亮色</option>
+            <option value="dark">暗色</option>
+            <option value="game">游戏 UI</option>
+          </select>
+        </div>
+
+        <!-- 相邻卡片只展示在 Alicia 中的位置。 -->
+        <section class="ac-sheet iy-tasklist" inert>
+          <div class="ac-line iy-taskhead">
+            <h3>领取奖励</h3>
+            <small>已选 2 / 2</small>
+            <span class="ac-space"></span>
+            <button class="ac-cta">一键领奖励</button>
+          </div>
+          <label class="ac-line iy-task"><small>01</small><input type="checkbox" checked><strong>领取任务栏</strong></label>
+          <label class="ac-line iy-task"><small>02</small><input type="checkbox" checked><strong>领取邮件</strong></label>
+        </section>
+
+        <section class="ac-sheet iy-tasklist" aria-labelledby="event-title">
+          <div class="ac-line iy-taskhead">
+            <h3 id="event-title">活动开荒</h3>
+            <small id="count"></small>
+            <span class="ac-space"></span>
+            <span class="iy-status" id="status" role="status"></span>
+          </div>
+          <div class="event-body">
+            <div class="event-list" role="group" aria-label="活动列表" tabindex="0">
+              <label class="ac-line iy-task">
+                <input type="checkbox" checked><strong>雪夜的来访者</strong><span>进行中</span>
+              </label>
+              <label class="ac-line iy-task">
+                <input type="checkbox"><strong>复刻 · 遗忘之森的约定</strong><span>进行中</span>
+              </label>
+              <label class="ac-line iy-task">
+                <input type="checkbox" disabled><strong>星灯祭</strong><span>领奖期</span>
+              </label>
+              <label class="ac-line iy-task">
+                <input type="checkbox" disabled><strong>深海回廊</strong><span>已全部首通</span>
+              </label>
+              <label class="ac-line iy-task">
+                <input type="checkbox" disabled><strong>遗迹调查</strong><span>尚未解锁</span>
+              </label>
+              <label class="ac-line iy-task">
+                <input type="checkbox" disabled><strong>联合讨伐战</strong><span>暂不支持</span>
+              </label>
+            </div>
+            <div class="event-actions">
+              <label class="ac-line iy-task"><input type="checkbox" id="skip"><strong>跳过剧情</strong></label>
+              <button id="action" class="ac-cta" aria-describedby="hint">开始开荒</button>
+              <small id="hint" aria-live="polite"></small>
+            </div>
+          </div>
+        </section>
+
+        <section class="ac-line ac-sheet iy-dismiss" inert>
+          <h3>自动关闭弹窗</h3>
+          <span class="ac-space"></span>
+          <button class="ac-toggle" role="switch" aria-checked="true" aria-label="自动关闭弹窗"><i></i></button>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script>
+    const sl = document.querySelector("#sl");
+    const skip = document.querySelector("#skip");
+    const action = document.querySelector("#action");
+    const hint = document.querySelector("#hint");
+    const statusText = document.querySelector("#status");
+    const activities = [...document.querySelectorAll(".event-list input")];
+    const choices = activities.filter(box => !box.disabled);
+    let running = false;
+    let stopped = false;
+
+    function render() {
+      const selected = choices.filter(box => box.checked);
+      document.querySelector("#count").textContent = "已选 " + selected.length + " / " + activities.length;
+      statusText.dataset.running = running;
+      statusText.textContent = running ? "开荒中" : sl.checked ? (stopped ? "已中止" : "无法启动")
+        : stopped ? "已停止" : selected.length ? "待机" : "请勾选活动";
+      for (const box of choices) {
+        box.disabled = running;
+        box.parentElement.querySelector("span").textContent = running && box.checked
+          ? (box === selected[0] ? "执行中" : "待执行") : "进行中";
+      }
+      skip.disabled = running;
+      action.disabled = sl.checked || !selected.length;
+      action.textContent = running ? "停止开荒" : "开始开荒";
+      action.className = running ? "ac-outline ac-danger" : "ac-cta";
+      hint.dataset.blocked = sl.checked;
+      hint.textContent = sl.checked
+        ? "通用 SL 已开启。\n请先在「杂项」中关闭。"
+        : "与通用 SL 互斥。\n开启通用 SL 会中止开荒。";
+    }
+
+    document.querySelector("#theme").onchange = event => {
+      document.querySelector(".ac-window").dataset.theme = event.target.value;
+    };
+    for (const box of choices) box.onchange = () => { stopped = false; render(); };
+    sl.onchange = () => {
+      stopped = running;
+      running = false;
+      render();
+    };
+    action.onclick = () => {
+      stopped = running;
+      running = !running;
+      render();
+    };
+    render();
+  </script>
+</body>
+</html>

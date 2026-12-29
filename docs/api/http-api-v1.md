@@ -465,7 +465,9 @@
 - `POST /api/v1/reappraisal/stop` 停止后续点击，不取消已发出的抽取。开始、停止成功均返回同一状态结构。记录仅保存在内存中，下一次成功启动时重置。
 - 本组端点限制浏览器来源为 Tauri 本地窗口和控制台本地开发地址。可从本地工具直接访问。游戏调用和校验见[再鉴定接口](../knowledge/equipment-reappraisal.md)。
 
-### 4.12 活动自动开荒（Event Clearing，预留前端接入）
+### 4.12 活动自动开荒（Event Clearing）
+
+控制台在 Alicia 中展示活动目录和开荒状态。每次启动只传一个活动，多个活动由控制台按列表顺序调用。仅当同一连接上已确认的 `runSeq` 与 `targetEventId` 均匹配且状态变为 `Completed` 时才继续下一项。该状态表示本轮结束，具体原因见 `stopReason`。
 
 首期完整适配 `StoryEvent`（`EventType.Story = 3`），仅执行**首通开荒**（不做扫荡、不做活动任务领奖、不自动换队、不花钻、不自动喝体力药）。与 `dailyRoutine` / `rewardClaim` / `abyssNav` / `reappraisal` 及通用 SL 互斥。
 
