@@ -19,6 +19,7 @@ using Project.LoginAnnouncement;
 using Project.MainStory.ExplorationQuestDetail;
 using Project.Master;
 using Project.Master.NoaMessagePack;
+using Project.Notice;
 using Project.Outgame;
 using Project.Outgame.ChallengeCountRecoveryPopup;
 using Project.Outgame.Event.BonusQuest;
@@ -452,6 +453,11 @@ public static class GameStateObserver
 
         if (popup == null)
         {
+            if (sceneKind == GameSceneKind.Title)
+            {
+                return ObserveTitleStartupSnapshot(rawSceneName, isInputBlocked);
+            }
+
             return new GlobalPopupSnapshot(
                 Scene: sceneKind,
                 RawSceneName: rawSceneName,
@@ -504,6 +510,11 @@ public static class GameStateObserver
         else if (popup.TryCast<ExitPopup>() != null)
         {
             kind = GlobalPopupKind.ExitConfirm;
+        }
+        else if (popup.TryCast<SoundCautionPopup>() is { } soundCaution)
+        {
+            kind = GlobalPopupKind.SoundCaution;
+            confirmClickable = ResolveSoundCautionConfirmButton(soundCaution) != null;
         }
         else if (popup.TryCast<NormalRecommendPopup>() != null || popup.TryCast<SkinRecommendPopup>() != null)
         {
@@ -818,6 +829,171 @@ public static class GameStateObserver
             ?? FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet2/Button_Cancel");
     }
 
+    internal static AppButton? ResolveSoundCautionConfirmButton(SoundCautionPopup? popup)
+    {
+        if (popup == null)
+        {
+            return null;
+        }
+
+        IntPtr optionPtr = popup._optionButton != null ? popup._optionButton.Pointer : IntPtr.Zero;
+        AppButton? explicitCancel = ResolvePopupExplicitCancelButton(popup);
+        IntPtr cancelPtr = explicitCancel != null ? explicitCancel.Pointer : IntPtr.Zero;
+        AppButton? confirmBtn = ResolvePopupConfirmButton(popup);
+        if (!IsButtonClickable(confirmBtn) || confirmBtn == null)
+        {
+            return null;
+        }
+
+        if ((optionPtr != IntPtr.Zero && confirmBtn.Pointer == optionPtr) ||
+            (cancelPtr != IntPtr.Zero && confirmBtn.Pointer == cancelPtr))
+        {
+            return null;
+        }
+
+        string goName = confirmBtn.gameObject != null ? confirmBtn.gameObject.name : string.Empty;
+        if (goName.Contains("Option", StringComparison.OrdinalIgnoreCase) ||
+            goName.Contains("Cancel", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return confirmBtn;
+    }
+
+    internal static Project.Title.TopScene? ResolveTitleTopScene() =>
+        FindSceneRootComponent<Project.Title.TopScene>() ?? FindInScene<Project.Title.TopScene>("Title");
+
+    internal static Project.Title.TopView? ResolveTitleTopView(Project.Title.TopScene? titleScene) =>
+        (titleScene != null ? titleScene._topView : null) ??
+        FindSceneRootComponent<Project.Title.TopView>() ??
+        FindInScene<Project.Title.TopView>("Title");
+
+    internal static bool IsTitleMaintenanceActive(Project.Title.TopScene? titleScene)
+    {
+        if (titleScene == null)
+        {
+            return false;
+        }
+
+        if (titleScene._maintenanceModel != null && titleScene._maintenanceModel.IsMaintenance)
+        {
+            return true;
+        }
+
+        Project.Title.MaintenanceViewController? mv = titleScene._maintenanceView;
+        if (mv == null)
+        {
+            return false;
+        }
+
+        bool softActive = mv._soft != null && mv._soft.gameObject != null && mv._soft.gameObject.activeInHierarchy;
+        bool hardActive = mv._hard != null && mv._hard.gameObject != null && mv._hard.gameObject.activeInHierarchy;
+        return softActive || hardActive;
+    }
+
+    internal static bool IsTitleSplashActive(Project.Title.TopView? titleView) =>
+        titleView != null && titleView._splashRoot != null && titleView._splashRoot.activeInHierarchy;
+
+    internal static bool IsTitleMovieRootActive(Project.Title.TopView? titleView) =>
+        titleView != null && titleView._movieRoot != null && titleView._movieRoot.activeInHierarchy;
+
+    internal static AppButton? ResolveTitleMovieSkipButton(Project.Title.TopView? titleView) =>
+        titleView != null
+            ? (titleView._movieSkipButton ?? FindChildAppButton(titleView.transform, "UICanvas/RootUI/MovieSkip"))
+            : null;
+
+    internal static AppButton? ResolveTitleStartButton(Project.Title.TopView? titleView) =>
+        titleView != null
+            ? (titleView._startButton ?? FindChildAppButton(titleView.transform, "UICanvas/RootUI/TouchArea"))
+            : null;
+
+    private static GlobalPopupSnapshot ObserveTitleStartupSnapshot(string rawSceneName, bool isInputBlocked)
+    {
+        GlobalPopupSnapshot None() => new(
+            Scene: GameSceneKind.Title,
+            RawSceneName: rawSceneName,
+            IsInputBlocked: isInputBlocked,
+            Kind: GlobalPopupKind.None);
+
+        Project.Title.TopScene? titleScene = ResolveTitleTopScene();
+        Project.Title.TopView? titleView = ResolveTitleTopView(titleScene);
+        if (titleScene == null ||
+            titleView == null ||
+            titleScene._isChangingToHomeScene ||
+            IsTitleMaintenanceActive(titleScene) ||
+            IsTitleSplashActive(titleView))
+        {
+            return None();
+        }
+
+        // Check PV first: TouchArea remains ACTIVE and interactable underneath MovieSkip during playback.
+        bool movieSkipClickable = IsButtonClickable(ResolveTitleMovieSkipButton(titleView));
+        if (movieSkipClickable)
+        {
+            return new GlobalPopupSnapshot(
+                Scene: GameSceneKind.Title,
+                RawSceneName: rawSceneName,
+                IsInputBlocked: isInputBlocked,
+                Kind: GlobalPopupKind.TitleMovie,
+                TypeName: "Project.Title.TopView",
+                SkipClickable: true);
+        }
+
+        if (IsTitleMovieRootActive(titleView))
+        {
+            return None();
+        }
+
+        if (titleView._movieComplete && IsButtonClickable(ResolveTitleStartButton(titleView)))
+        {
+            return new GlobalPopupSnapshot(
+                Scene: GameSceneKind.Title,
+                RawSceneName: rawSceneName,
+                IsInputBlocked: isInputBlocked,
+                Kind: GlobalPopupKind.TitleStart,
+                TypeName: "Project.Title.TopView",
+                ConfirmButtonClickable: true);
+        }
+
+        return None();
+    }
+
+    internal static bool IsPostTitleSceneActive()
+    {
+        Scene activeScene = SceneManager.GetActiveScene();
+        if (!activeScene.IsValid() || !activeScene.isLoaded)
+        {
+            return false;
+        }
+
+        string name = activeScene.name ?? string.Empty;
+        if (name.Length == 0)
+        {
+            return false;
+        }
+
+        return name is "LoginBonus"
+            or "Home"
+            or "Shop"
+            or "QuestSelect"
+            or "UnionRequest"
+            or "DisasterTop"
+            or "DisasterResult"
+            or "IdleExploration"
+            or "ExplorationResult"
+            or "ExplorarionNetherResult"
+            or "ExplorationNetherResult"
+            or "NetherTop"
+            or "Nether"
+            or "Party"
+            or "StoryEvent"
+            or "Novel"
+            || name.StartsWith("Nether", StringComparison.Ordinal)
+            || name.StartsWith("Exploration", StringComparison.Ordinal)
+            || name.StartsWith("Disaster", StringComparison.Ordinal);
+    }
+
     internal static bool IsPaymentConfirmPopupSafeFree(PaymentConfirmPopup? payConfirm)
     {
         if (payConfirm == null || payConfirm._model == null || !payConfirm._model.IsRemainingStock)
@@ -1100,6 +1276,7 @@ public static class GameStateObserver
 
         GameSceneKind kind = rawName switch
         {
+            "Title" => GameSceneKind.Title,
             "LoginBonus" => GameSceneKind.LoginBonus,
             "Home" => DetectHomeSubScene(),
             "Shop" => DetectShopSubScene(),
@@ -1110,6 +1287,17 @@ public static class GameStateObserver
             "IdleExploration" => DetectIdleExplorationSubScene(),
             _ => GameSceneKind.Unknown
         };
+
+        if (kind == GameSceneKind.Unknown)
+        {
+            string titleSceneName = Project.Title.TopScene.SceneName ?? string.Empty;
+            if ((!string.IsNullOrEmpty(titleSceneName) &&
+                 string.Equals(rawName, titleSceneName, StringComparison.Ordinal)) ||
+                FindSceneRootComponent<Project.Title.TopScene>() != null)
+            {
+                return (GameSceneKind.Title, string.IsNullOrEmpty(rawName) ? titleSceneName : rawName);
+            }
+        }
 
         return (kind, rawName);
     }

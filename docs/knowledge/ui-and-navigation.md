@@ -31,6 +31,7 @@
 ## 3. 场景结构与常驻 `GlobalMenu` 导航
 
 ### 3.1 常见场景名（`SceneManager`）与子场景
+- `Title`（`Project.Title.TopScene` / `Project.Title.TopView`）：标题封面与开屏 PV 场景。据 `logs/ui-dumps_0017.log` 实测，播放 PV 期间 `Title/UICanvas/RootUI/MovieSkip`（`Depth=20`，`_movieSkipButton`）与 `Title/UICanvas/RootUI/TouchArea`（`Depth=0`，`_startButton`）**同时激活且 `interactable=True`**；自动化必须优先检查 `_movieSkipButton` / `_movieRoot` 并在 `_movieComplete == true` 且无弹窗、非 `_splashRoot`、非 `_isChangingToHomeScene`、非维护状态（`MaintenanceModel.IsMaintenance` 或 `MaintenanceViewController._soft`/`_hard` 激活，不可仅看控制器根节点）时才允许点击封面登入。常驻守卫中封面自动登入每次启动仅单次消费，开屏 PV 跳过不受此锁限制；不接管 `Project.Movie.TopScene`。
 - `LoginBonus`：首登奖励演出场景
 - `Home`：主页顶层场景（`Project.Home.TopScene`），内部包含多个同场景 `SubScene`：
   - `Home/UICanvas/RootUI/Home`（`Project.Home.Top.SubScene`）：主页大厅
@@ -98,6 +99,7 @@
 | `Popup_PresentBox(Clone)` | `Project.PresentBox.PresentBoxPopup` | 一键领取：`PresentBoxPopupView._reciveButton`（原版拼写少一个 `e`）；关闭：`Button_Cancel` | 礼物箱弹窗（含 `Deadline=0`、`NonDeadline=1`、`ReceiveHistory=2` 三页签） |
 | （单条提示） | `Project.PresentBox.PresentBoxSingleNotePopup` | 关闭：`PresentBoxSingleNoteView._closeButton` | 礼物箱道具达上限无法领取时弹出 |
 | `Popup_LoginBonus(Clone)` | `Project.LoginAnnouncement.LoginBonusPopup` | 跳过：`_skipButton`；下一步/关闭：`_nextFullScreenTouchArea` | 首登签到弹窗（常叠加 `SimpleRewardPopup`） |
+| （音量提醒） | `Project.Notice.SoundCautionPopup` | 仅点确认（`PopupBase.GetConfirmButton()`）；**禁止**点击 `_optionButton` 或取消 | 启动/标题阶段音量确认弹窗；由常驻守卫纯 UI 点击处理，不挂 Harmony Hook |
 | `Popup_ImageBanner(Clone)` | `Project.Outgame.ImageBannerPopup` | 关闭：`_closeButtonObject`（`Content/Button_Close`）；翻页：`_pagerView._rightButton` | 首页公告/活动横幅（非循环多页可能需先翻页才解锁关闭） |
 | `Popup_Confirm_Button2(Clone)` | `Project.ConfirmButtonTwoPopup` | **高危通用弹窗**：仅在文本匹配浏览器公告跳转时点 `Button_Cancel` | 禁止无条件全局自动关闭 |
 | `Popup_FullScreen_FriendPt(Clone)` | `Project.Outgame.FriendPointGetPopup` | 点击 `Box/Parent/FullScreenCloseButton` | 首页协助迎击友情点通知 |

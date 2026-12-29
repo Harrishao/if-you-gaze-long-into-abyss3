@@ -218,6 +218,23 @@ public static class ExceptionPopupClassifier
 
                 return (GlobalPopupDisposition.DismissCancelOnly, "取消非预期的付费/恢复确认弹窗");
 
+            case GlobalPopupKind.SoundCaution:
+                return context.AutoDismissPopupsEnabled
+                    ? (GlobalPopupDisposition.DismissStartup, "自动关弹窗: 确认音量提醒")
+                    : (GlobalPopupDisposition.PassThrough, "待机");
+
+            case GlobalPopupKind.TitleMovie:
+                return context.AutoDismissPopupsEnabled && snapshot.Scene == GameSceneKind.Title
+                    ? (GlobalPopupDisposition.DismissStartup, "自动关弹窗: 跳过开屏PV")
+                    : (GlobalPopupDisposition.PassThrough, "待机");
+
+            case GlobalPopupKind.TitleStart:
+                return context.AutoDismissPopupsEnabled &&
+                       snapshot.Scene == GameSceneKind.Title &&
+                       !context.TitleStartConsumed
+                    ? (GlobalPopupDisposition.DismissStartup, "自动关弹窗: 点击封面登入")
+                    : (GlobalPopupDisposition.PassThrough, "待机");
+
             case GlobalPopupKind.LoginBonus:
                 return (context.AutoDismissPopupsEnabled || anyActive) && snapshot.Scene == GameSceneKind.LoginBonus
                     ? (GlobalPopupDisposition.DismissStartup, "自动关弹窗: 处理登录奖励")

@@ -37,6 +37,9 @@ public enum GlobalPopupKind
     WafCaptcha,
     BattleSessionConfirm,
     ExitConfirm,
+    SoundCaution,
+    TitleMovie,
+    TitleStart,
     LoginBonus,
     SimpleReward,
     ImageBanner,
@@ -76,7 +79,10 @@ public enum GlobalPopupActionKind
     ClickTopPopupClose,
     ClickTopPopupCancel,
     ClickTopPopupPagerRight,
-    ClickTopPopupLoginSkip
+    ClickTopPopupLoginSkip,
+    ClickSoundCautionConfirm,
+    ClickTitleMovieSkip,
+    ClickTitleStart
 }
 
 public sealed record GlobalPopupSnapshot(
@@ -108,7 +114,8 @@ public sealed record GlobalPopupGuardContext(
     bool AbyssSlActive = false,
     bool GeneralSlActive = false,
     bool ReappraisalActive = false,
-    bool EventClearingActive = false)
+    bool EventClearingActive = false,
+    bool TitleStartConsumed = false)
 {
     public bool AnyAutomationActive =>
         DailyRoutineRunning || AbyssNavActive || AbyssSlActive || GeneralSlActive || EventClearingActive;

@@ -13,6 +13,7 @@ using Project.IdleExploration;
 using Project.LoginAnnouncement;
 using Project.MainStory.ExplorationQuestDetail;
 using Project.Master;
+using Project.Notice;
 using Project.Outgame;
 using Project.Outgame.ChallengeCountRecoveryPopup;
 using Project.Outgame.Event.BonusQuest;
@@ -406,6 +407,9 @@ public static class GameActionExecutor
                 GlobalPopupActionKind.ClickTopPopupCancel => ClickTopPopupCancel(),
                 GlobalPopupActionKind.ClickTopPopupPagerRight => ClickTopPopupPagerRight(),
                 GlobalPopupActionKind.ClickTopPopupLoginSkip => ClickTopPopupLoginSkip(),
+                GlobalPopupActionKind.ClickSoundCautionConfirm => ClickSoundCautionConfirm(),
+                GlobalPopupActionKind.ClickTitleMovieSkip => ClickTitleMovieSkip(),
+                GlobalPopupActionKind.ClickTitleStart => ClickTitleStart(),
                 _ => false
             };
         }
@@ -466,6 +470,72 @@ public static class GameActionExecutor
 
         AppButton? confirmBtn = GameStateObserver.ResolvePopupConfirmButton(errorPopup);
         return TryClickAppButton(confirmBtn, "ErrorPopup.Retry");
+    }
+
+    private static bool ClickSoundCautionConfirm()
+    {
+        PopupBase? popup = GameStateObserver.ResolveTopMostPopup();
+        SoundCautionPopup? soundCaution = popup != null && !popup.IsClosing ? popup.TryCast<SoundCautionPopup>() : null;
+        if (soundCaution == null)
+        {
+            return false;
+        }
+
+        AppButton? confirmBtn = GameStateObserver.ResolveSoundCautionConfirmButton(soundCaution);
+        if (confirmBtn == null)
+        {
+            Plugin.Log.LogWarning("[GlobalPopupGuard] SoundCautionPopup confirm button not ready; refusing Option/Cancel fallback.");
+            return false;
+        }
+
+        return TryClickAppButton(confirmBtn, "SoundCautionPopup.Confirm");
+    }
+
+    private static bool ClickTitleMovieSkip()
+    {
+        if (GameStateObserver.ResolveTopMostPopup() != null || GameStateObserver.DetectInputBlocked())
+        {
+            return false;
+        }
+
+        Project.Title.TopScene? titleScene = GameStateObserver.ResolveTitleTopScene();
+        Project.Title.TopView? titleView = GameStateObserver.ResolveTitleTopView(titleScene);
+        if (titleScene == null ||
+            titleView == null ||
+            titleScene._isChangingToHomeScene ||
+            GameStateObserver.IsTitleMaintenanceActive(titleScene) ||
+            GameStateObserver.IsTitleSplashActive(titleView))
+        {
+            return false;
+        }
+
+        AppButton? skipBtn = GameStateObserver.ResolveTitleMovieSkipButton(titleView);
+        return TryClickAppButton(skipBtn, "Title.MovieSkip");
+    }
+
+    private static bool ClickTitleStart()
+    {
+        if (GameStateObserver.ResolveTopMostPopup() != null || GameStateObserver.DetectInputBlocked())
+        {
+            return false;
+        }
+
+        Project.Title.TopScene? titleScene = GameStateObserver.ResolveTitleTopScene();
+        Project.Title.TopView? titleView = GameStateObserver.ResolveTitleTopView(titleScene);
+        if (titleScene == null ||
+            titleView == null ||
+            titleScene._isChangingToHomeScene ||
+            GameStateObserver.IsTitleMaintenanceActive(titleScene) ||
+            GameStateObserver.IsTitleSplashActive(titleView) ||
+            GameStateObserver.IsTitleMovieRootActive(titleView) ||
+            GameStateObserver.IsButtonClickable(GameStateObserver.ResolveTitleMovieSkipButton(titleView)) ||
+            !titleView._movieComplete)
+        {
+            return false;
+        }
+
+        AppButton? startBtn = GameStateObserver.ResolveTitleStartButton(titleView);
+        return TryClickAppButton(startBtn, "Title.TouchArea");
     }
 
     internal static bool ClickTopPopupClose()

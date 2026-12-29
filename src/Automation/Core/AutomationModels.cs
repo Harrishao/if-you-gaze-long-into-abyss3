@@ -33,6 +33,7 @@ public enum AutomationRunStatus
 public enum GameSceneKind
 {
     Unknown,
+    Title,
     LoginBonus,
     Home,
     HomeMission,

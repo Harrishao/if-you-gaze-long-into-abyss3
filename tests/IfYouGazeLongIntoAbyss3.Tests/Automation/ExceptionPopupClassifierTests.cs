@@ -449,4 +449,86 @@ public class ExceptionPopupClassifierTests
             CancelButtonClickable: true);
         Assert.Equal(GlobalPopupDisposition.PassThrough, ExceptionPopupClassifier.Classify(unsafePurchase, ctx).Disposition);
     }
+
+    [Fact]
+    public void SoundCaution_DismissesOnlyWhenAutoDismissEnabled()
+    {
+        var onTitle = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Title,
+            Kind: GlobalPopupKind.SoundCaution,
+            TypeName: "Project.Notice.SoundCautionPopup",
+            ConfirmButtonClickable: true);
+        var onUnknown = onTitle with { Scene = GameSceneKind.Unknown, RawSceneName = "Notice" };
+
+        Assert.Equal(
+            GlobalPopupDisposition.DismissStartup,
+            ExceptionPopupClassifier.Classify(onTitle, IdleWithAutoDismiss()).Disposition);
+        Assert.Equal(
+            GlobalPopupDisposition.DismissStartup,
+            ExceptionPopupClassifier.Classify(onUnknown, IdleWithAutoDismiss()).Disposition);
+        Assert.Equal(
+            GlobalPopupDisposition.PassThrough,
+            ExceptionPopupClassifier.Classify(onTitle, ActiveDaily()).Disposition);
+        Assert.Equal(
+            GlobalPopupDisposition.PassThrough,
+            ExceptionPopupClassifier.Classify(onTitle, IdleNoAutoDismiss()).Disposition);
+
+        var reappraisalOnly = new GlobalPopupGuardContext(AutoDismissPopupsEnabled: true, ReappraisalActive: true);
+        Assert.Equal(
+            GlobalPopupDisposition.PassThrough,
+            ExceptionPopupClassifier.Classify(onTitle, reappraisalOnly).Disposition);
+    }
+
+    [Fact]
+    public void TitleMovie_DismissesOnlyOnTitleWhenAutoDismissEnabled()
+    {
+        var onTitle = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Title,
+            RawSceneName: "Title",
+            Kind: GlobalPopupKind.TitleMovie,
+            TypeName: "Project.Title.TopView",
+            SkipClickable: true);
+        var onHome = onTitle with { Scene = GameSceneKind.Home, RawSceneName = "Home" };
+
+        Assert.Equal(
+            GlobalPopupDisposition.DismissStartup,
+            ExceptionPopupClassifier.Classify(onTitle, IdleWithAutoDismiss()).Disposition);
+        Assert.Equal(
+            GlobalPopupDisposition.PassThrough,
+            ExceptionPopupClassifier.Classify(onHome, IdleWithAutoDismiss()).Disposition);
+        Assert.Equal(
+            GlobalPopupDisposition.PassThrough,
+            ExceptionPopupClassifier.Classify(onTitle, ActiveDaily()).Disposition);
+        Assert.Equal(
+            GlobalPopupDisposition.PassThrough,
+            ExceptionPopupClassifier.Classify(onTitle, IdleNoAutoDismiss()).Disposition);
+    }
+
+    [Fact]
+    public void TitleStart_DismissesOnlyOnTitleWhenEnabledAndNotConsumed()
+    {
+        var onTitle = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Title,
+            RawSceneName: "Title",
+            Kind: GlobalPopupKind.TitleStart,
+            TypeName: "Project.Title.TopView",
+            ConfirmButtonClickable: true);
+        var onHome = onTitle with { Scene = GameSceneKind.Home, RawSceneName = "Home" };
+
+        Assert.Equal(
+            GlobalPopupDisposition.DismissStartup,
+            ExceptionPopupClassifier.Classify(onTitle, IdleWithAutoDismiss()).Disposition);
+        Assert.Equal(
+            GlobalPopupDisposition.PassThrough,
+            ExceptionPopupClassifier.Classify(onTitle, new GlobalPopupGuardContext(AutoDismissPopupsEnabled: true, TitleStartConsumed: true)).Disposition);
+        Assert.Equal(
+            GlobalPopupDisposition.PassThrough,
+            ExceptionPopupClassifier.Classify(onHome, IdleWithAutoDismiss()).Disposition);
+        Assert.Equal(
+            GlobalPopupDisposition.PassThrough,
+            ExceptionPopupClassifier.Classify(onTitle, ActiveDaily()).Disposition);
+        Assert.Equal(
+            GlobalPopupDisposition.PassThrough,
+            ExceptionPopupClassifier.Classify(onTitle, IdleNoAutoDismiss()).Disposition);
+    }
 }

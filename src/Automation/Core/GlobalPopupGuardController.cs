@@ -12,14 +12,23 @@ public sealed class GlobalPopupGuardController
     private string? _errorRetryKey;
     private int _errorRetryStreak;
     private string? _lastHardPauseKey;
+    // Process-lifetime latch: intentionally preserved across Reset()/ResetPauseLatch()
+    // so toggling EnableAutoDismissPopups off/on never re-arms cover auto-login.
+    private bool _titleStartConsumed;
 
     public string StatusMessage { get; private set; } = "待机";
     public int DismissedCount { get; private set; }
     public int RetriedCount { get; private set; }
     public int TotalHandledCount => DismissedCount + RetriedCount;
     public bool IsBackingOff { get; private set; }
+    public bool TitleStartConsumed => _titleStartConsumed;
     public int MaxErrorRetries { get; set; } = 5;
     public float[] RetryBackoffSchedule { get; set; } = (float[])DefaultRetryBackoffSchedule.Clone();
+
+    public void MarkTitleStartConsumed() => _titleStartConsumed = true;
+
+    private static bool IsPostTitleScene(GameSceneKind scene) =>
+        scene is not GameSceneKind.Unknown and not GameSceneKind.Title;
 
     public void Reset()
     {
@@ -62,7 +71,16 @@ public sealed class GlobalPopupGuardController
             _cooldownRemaining = Math.Max(0f, _cooldownRemaining - dt);
         }
 
-        var (disposition, reason) = ExceptionPopupClassifier.Classify(snapshot, context);
+        if (IsPostTitleScene(snapshot.Scene))
+        {
+            _titleStartConsumed = true;
+        }
+
+        GlobalPopupGuardContext effectiveContext = _titleStartConsumed && !context.TitleStartConsumed
+            ? context with { TitleStartConsumed = true }
+            : context;
+
+        var (disposition, reason) = ExceptionPopupClassifier.Classify(snapshot, effectiveContext);
         if (disposition == GlobalPopupDisposition.PassThrough)
         {
             _lastPopupKey = null;
@@ -101,7 +119,7 @@ public sealed class GlobalPopupGuardController
         _errorRetryStreak = 0;
         return HandleDismissDisposition(
             snapshot,
-            context,
+            effectiveContext,
             disposition,
             reason,
             normalCooldownSeconds,
@@ -194,7 +212,7 @@ public sealed class GlobalPopupGuardController
         }
 
         string popupKey =
-            $"{snapshot.Scene}|{snapshot.Kind}|{snapshot.TypeName}|{snapshot.CloseButtonClickable}|{snapshot.CancelButtonClickable}|{snapshot.PagerRightClickable}|{snapshot.SkipClickable}";
+            $"{snapshot.Scene}|{snapshot.Kind}|{snapshot.TypeName}|{snapshot.ConfirmButtonClickable}|{snapshot.CloseButtonClickable}|{snapshot.CancelButtonClickable}|{snapshot.PagerRightClickable}|{snapshot.SkipClickable}";
         if (!string.Equals(popupKey, _lastPopupKey, StringComparison.Ordinal))
         {
             _lastPopupKey = popupKey;
@@ -255,6 +273,11 @@ public sealed class GlobalPopupGuardController
                 Description: StatusMessage);
         }
 
+        if (action == GlobalPopupActionKind.ClickTitleStart)
+        {
+            _titleStartConsumed = true;
+        }
+
         _samePopupStreak++;
         DismissedCount++;
         _cooldownRemaining = Math.Max(0.55f, normalCooldownSeconds);
@@ -306,6 +329,27 @@ public sealed class GlobalPopupGuardController
         GlobalPopupSnapshot snapshot,
         string reason)
     {
+        if (snapshot.Kind == GlobalPopupKind.SoundCaution)
+        {
+            return snapshot.ConfirmButtonClickable
+                ? (GlobalPopupActionKind.ClickSoundCautionConfirm, reason)
+                : (GlobalPopupActionKind.None, "自动关弹窗: 等待音量提醒确认按钮就绪...");
+        }
+
+        if (snapshot.Kind == GlobalPopupKind.TitleMovie)
+        {
+            return snapshot.SkipClickable
+                ? (GlobalPopupActionKind.ClickTitleMovieSkip, reason)
+                : (GlobalPopupActionKind.None, "自动关弹窗: 等待开屏PV跳过按钮就绪...");
+        }
+
+        if (snapshot.Kind == GlobalPopupKind.TitleStart)
+        {
+            return snapshot.ConfirmButtonClickable
+                ? (GlobalPopupActionKind.ClickTitleStart, reason)
+                : (GlobalPopupActionKind.None, "自动关弹窗: 等待封面登入按钮就绪...");
+        }
+
         if (snapshot.Scene == GameSceneKind.LoginBonus)
         {
             return snapshot.Kind switch

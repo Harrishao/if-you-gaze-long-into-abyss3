@@ -1,0 +1,40 @@
+﻿开屏pv，以及游戏封面
+
+========== [UI DUMP 2026-12-30 00:45:47] ==========
+Mouse: (1223, 843) | Screen: 1294x1018
+ActiveScenes: Title*
+ActivePages: (none detected)
+RaycastHits (3):
+  #0 Title/UICanvas/RootUI/MovieSkip
+    [ACTIVE] Depth=20, Layer=0, Order=0
+    [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, Absl.UI.RaycastReceiver] | Button(interactable=True, raycast=True)
+  #1 Title/UICanvas/RootUI/MainVisual/Anim/UISet/ButtonSet/Button_Menu/Ray
+    [ACTIVE] Depth=11, Layer=0, Order=0
+    [Absl.UI.RaycastReceiver]
+  #2 Title/UICanvas/RootUI/TouchArea
+    [ACTIVE] Depth=0, Layer=0, Order=0
+    [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, Absl.UI.RaycastReceiver] | Button(interactable=True, raycast=True)
+AncestorChain:
+  - Title/UICanvas/RootUI/MovieSkip | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, Absl.UI.RaycastReceiver] | Button(interactable=True, raycast=True)
+  - Title/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Title | [Project.Title.TopScene, Project.Title.TopView, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Title/UICanvas/RootUI/MovieSkip]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, Absl.UI.RaycastReceiver] | Button(interactable=True, raycast=True)
+===================================================
+
+========== [UI DUMP 2026-12-30 00:45:54] ==========
+Mouse: (672, 201) | Screen: 1294x1018
+ActiveScenes: Title*
+ActivePages: (none detected)
+RaycastHits (1):
+  #0 Title/UICanvas/RootUI/TouchArea
+    [ACTIVE] Depth=0, Layer=0, Order=0
+    [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, Absl.UI.RaycastReceiver] | Button(interactable=True, raycast=True)
+AncestorChain:
+  - Title/UICanvas/RootUI/TouchArea | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, Absl.UI.RaycastReceiver] | Button(interactable=True, raycast=True)
+  - Title/UICanvas | [UnityEngine.Canvas, UnityEngine.UI.CanvasScaler, UnityEngine.UI.GraphicRaycaster]
+  - Title | [Project.Title.TopScene, Project.Title.TopView, UniRx.Triggers.ObservableDestroyTrigger]
+ContainerSubtree [Title/UICanvas/RootUI/TouchArea]:
+  [ACTIVE] . | [Project.AppButton, UniRx.Triggers.ObservableDestroyTrigger, Absl.UI.RaycastReceiver] | Button(interactable=True, raycast=True)
+===================================================
+

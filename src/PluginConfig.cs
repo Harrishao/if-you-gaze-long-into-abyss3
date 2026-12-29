@@ -137,7 +137,7 @@ public static class PluginConfig
             "Automation",
             "EnableAutoDismissPopups",
             true,
-            "是否常驻自动关闭登录奖励/公告横幅等首登弹窗（独立开关）"
+            "是否常驻自动处理启动音量提醒、开屏PV、启动单次封面登入以及登录奖励/公告横幅等首登弹窗（独立开关）"
         );
 
         EventClearingSkipStory = config.Bind(

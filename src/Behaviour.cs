@@ -185,6 +185,11 @@ public class Behaviour : MonoBehaviour
             ReappraisalActive: washing,
             EventClearingActive: EventClearingRuntimeHost.IsActiveForGlobalGuard);
 
+        if (!_globalPopupGuard.TitleStartConsumed && GameStateObserver.IsPostTitleSceneActive())
+        {
+            _globalPopupGuard.MarkTitleStartConsumed();
+        }
+
         bool isGlobalGuardHandling = false;
         if (guardContext.AnyAutomationActive || guardContext.ReappraisalActive || guardContext.AutoDismissPopupsEnabled)
         {

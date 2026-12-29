@@ -344,6 +344,9 @@ public class GlobalPopupGuardControllerTests
     [InlineData(GlobalPopupKind.ImageBanner)]
     [InlineData(GlobalPopupKind.VipRankUp)]
     [InlineData(GlobalPopupKind.PlayerLvUp)]
+    [InlineData(GlobalPopupKind.SoundCaution)]
+    [InlineData(GlobalPopupKind.TitleMovie)]
+    [InlineData(GlobalPopupKind.TitleStart)]
     public void ReappraisalOnly_PassesThroughNonErrorPopupsEvenWhenAutoDismissEnabled(GlobalPopupKind kind)
     {
         var guard = new GlobalPopupGuardController();
@@ -363,5 +366,143 @@ public class GlobalPopupGuardControllerTests
         Assert.False(decision.InterceptFrame);
         Assert.False(decision.TriggerHardPause);
         Assert.Equal(GlobalPopupActionKind.None, decision.Action);
+    }
+
+    [Fact]
+    public void StartupSequence_SoundCaution_TitleMovie_ThenSingleUseTitleStart()
+    {
+        var guard = new GlobalPopupGuardController();
+        var ctx = IdleAuto();
+
+        // SoundCaution waits until confirm is clickable, then clicks Confirm only.
+        var soundNotReady = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Title,
+            RawSceneName: "Title",
+            Kind: GlobalPopupKind.SoundCaution,
+            TypeName: "Project.Notice.SoundCautionPopup",
+            ConfirmButtonClickable: false);
+        var waitSound = guard.Tick(soundNotReady, ctx, 0.7f);
+        Assert.True(waitSound.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.None, waitSound.Action);
+
+        var clickSound = guard.Tick(soundNotReady with { ConfirmButtonClickable = true }, ctx, 0.7f);
+        Assert.True(clickSound.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.ClickSoundCautionConfirm, clickSound.Action);
+        Assert.False(guard.TitleStartConsumed);
+
+        // TitleMovie skips PV after cooldown.
+        var movie = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Title,
+            RawSceneName: "Title",
+            Kind: GlobalPopupKind.TitleMovie,
+            TypeName: "Project.Title.TopView",
+            SkipClickable: true);
+        Assert.Equal(GlobalPopupActionKind.None, guard.Tick(movie, ctx, 0.1f).Action);
+        Assert.Equal(GlobalPopupActionKind.ClickTitleMovieSkip, guard.Tick(movie, ctx, 0.7f).Action);
+        Assert.False(guard.TitleStartConsumed);
+
+        // TitleStart waits during cooldown after PV skip, then clicks once and consumes latch.
+        var cover = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Title,
+            RawSceneName: "Title",
+            Kind: GlobalPopupKind.TitleStart,
+            TypeName: "Project.Title.TopView",
+            ConfirmButtonClickable: true);
+        var cooling = guard.Tick(cover, ctx, 0.1f);
+        Assert.True(cooling.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.None, cooling.Action);
+        Assert.False(guard.TitleStartConsumed);
+
+        var start = guard.Tick(cover, ctx, 0.7f);
+        Assert.True(start.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.ClickTitleStart, start.Action);
+        Assert.True(guard.TitleStartConsumed);
+
+        // Subsequent TitleStart ticks pass through and never click again.
+        var repeat = guard.Tick(cover, ctx, 1.0f);
+        Assert.False(repeat.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.None, repeat.Action);
+    }
+
+    [Fact]
+    public void TitleStart_DoesNotConsumeWhileInputBlocked_AndConsumesOnceAfterCleared()
+    {
+        var guard = new GlobalPopupGuardController();
+        var ctx = IdleAuto();
+        var coverBlocked = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Title,
+            RawSceneName: "Title",
+            IsInputBlocked: true,
+            Kind: GlobalPopupKind.TitleStart,
+            TypeName: "Project.Title.TopView",
+            ConfirmButtonClickable: true);
+
+        var waiting = guard.Tick(coverBlocked, ctx, 0.7f);
+        Assert.True(waiting.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.None, waiting.Action);
+        Assert.False(guard.TitleStartConsumed);
+
+        var ready = guard.Tick(coverBlocked with { IsInputBlocked = false }, ctx, 0.7f);
+        Assert.Equal(GlobalPopupActionKind.ClickTitleStart, ready.Action);
+        Assert.True(guard.TitleStartConsumed);
+    }
+
+    [Fact]
+    public void TitleStartLatch_SurvivesResetAndResetPauseLatch()
+    {
+        var guard = new GlobalPopupGuardController();
+        var ctx = IdleAuto();
+        var cover = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Title,
+            RawSceneName: "Title",
+            Kind: GlobalPopupKind.TitleStart,
+            TypeName: "Project.Title.TopView",
+            ConfirmButtonClickable: true);
+
+        Assert.Equal(GlobalPopupActionKind.ClickTitleStart, guard.Tick(cover, ctx, 0.7f).Action);
+        Assert.True(guard.TitleStartConsumed);
+
+        // Simulate toggling AutoDismissPopups off and back on, or resetting pause latch.
+        guard.Reset();
+        guard.ResetPauseLatch();
+        Assert.True(guard.TitleStartConsumed);
+
+        var afterToggle = guard.Tick(cover, ctx, 1.0f);
+        Assert.False(afterToggle.InterceptFrame);
+        Assert.Equal(GlobalPopupActionKind.None, afterToggle.Action);
+    }
+
+    [Theory]
+    [InlineData(GameSceneKind.LoginBonus)]
+    [InlineData(GameSceneKind.Home)]
+    public void PostTitleScene_OrMarkConsumed_LatchesTitleStart_WhileStillAllowingTitleMovieSkip(GameSceneKind postScene)
+    {
+        var guard = new GlobalPopupGuardController();
+        var ctx = IdleAuto();
+
+        guard.Tick(new GlobalPopupSnapshot(Scene: postScene, Kind: GlobalPopupKind.None), ctx, 0.1f);
+        Assert.True(guard.TitleStartConsumed);
+
+        var cover = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Title,
+            RawSceneName: "Title",
+            Kind: GlobalPopupKind.TitleStart,
+            TypeName: "Project.Title.TopView",
+            ConfirmButtonClickable: true);
+        Assert.Equal(GlobalPopupActionKind.None, guard.Tick(cover, ctx, 1.0f).Action);
+        Assert.False(guard.Tick(cover, ctx, 1.0f).InterceptFrame);
+
+        var movie = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.Title,
+            RawSceneName: "Title",
+            Kind: GlobalPopupKind.TitleMovie,
+            TypeName: "Project.Title.TopView",
+            SkipClickable: true);
+        Assert.Equal(GlobalPopupActionKind.ClickTitleMovieSkip, guard.Tick(movie, ctx, 1.0f).Action);
+
+        var manualGuard = new GlobalPopupGuardController();
+        manualGuard.MarkTitleStartConsumed();
+        Assert.True(manualGuard.TitleStartConsumed);
+        Assert.Equal(GlobalPopupActionKind.None, manualGuard.Tick(cover, ctx, 1.0f).Action);
     }
 }
