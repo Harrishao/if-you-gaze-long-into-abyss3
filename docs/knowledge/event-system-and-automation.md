@@ -67,8 +67,15 @@
 | `UnCleared` | `2` | 已解锁未通关 |
 | `Cleared` | `99` | 已通关 |
 
-- 对应 `DataStore` 与枚举：`StoryEventDataStore`（`StoryEventStageStatus`，另含 `TryGetUnreadFirstNovelId`）、`TrainingEventDataStore`（`TrainingEventStageStatus`，含 `TryGetUnreadFirstNovelId`）、`MiningEventDataStore`（`MiningEventQuestStatus`）、`DisasterEventDataStore`（`DisasterEventQuestStatus`）、`HuntEventDataStore`（`HuntEventQuestStatus`，含 `TryGetUnreadFirstNovelId`）、`CommissionEventDataStore`（`CommissionEventQuestStatus`）、`SpeedRunEventDataStore`（`SpeedRunEventQuestStatus`）。
-- **数据同步边界**：`WorldDrop`、`WorldRaid`、`TreasureBoard` 没有常驻 `UserData.*DataStore`，必须进入活动请求 `RequestTopAsync` / `RequestStatusAsync` 才能拿到服务端进度；上述 7 个模板在刚登录未进入活动前是否已预加载进度仍需实机验证，**权威数据以进入活动（`EventCommon.EnterAsync` / `RequestTopAsync`）后为准**。
+- **对应 `DataStore` 与枚举**：`StoryEventDataStore`（`StoryEventStageStatus`，另含 `TryGetUnreadFirstNovelId`）、`TrainingEventDataStore`（`TrainingEventStageStatus`，含 `TryGetUnreadFirstNovelId`）、`MiningEventDataStore`（`MiningEventQuestStatus`）、`DisasterEventDataStore`（`DisasterEventQuestStatus`）、`HuntEventDataStore`（`HuntEventQuestStatus`，含 `TryGetUnreadFirstNovelId`）、`CommissionEventDataStore`（`CommissionEventQuestStatus`）、`SpeedRunEventDataStore`（`SpeedRunEventQuestStatus`）。
+- **登录即全量预加载（已实机验证，2026-12-29）**：经只读探针 `GET /api/v1/debug/event-preload` 与 `UserData.Apply(RecordEntity)` Postfix 钩子实测，在 `TitleLoading` 阶段首次 `UserData.Apply(RecordEntity)` 时，服务端即一次性下发当期/展示期活动的通用记录（`t_events: 4`、`t_novel_events: 68`、`t_event_currencies: 35`、`t_event_boss_tickets: 1`、`t_event_timed_parameters: 2`）与常驻活动 `DataStore` 记录（`t_event_story_stages: 4`、`t_event_disaster_quests: 5`、`t_event_box_gachas: 1`）。对比 `QuestSelect`（未进活动）与 `StoryEvent`（进活动后、`isJoined == true`），进活动前后 `totalApplyCount` 始终保持 `4`（`eventApplyCount: 1`），未触发额外下发，各 Store 计数与 `GetStatus(id)` 分布完全一致。
+- **客户端自动补算完整状态**：服务端仅下发已有记录的关卡条目（如 `StoryEvent 300008` 仅下发 4 条，主表共 24 关），但 `GetStatus(id)` 会结合主表解锁条件自动补算出全部 24 关状态（实测 `cleared: 2, unCleared: 2, unreleased: 20`），因此在登录后任意场景（如 `Home` 或控制台）即可直接读取准确关卡进度。
+- **接口与初始化边界**：
+  - `WorldDrop`、`WorldRaid`、`TreasureBoard` 无常驻关卡 `UserData.*DataStore`，仍须进入活动请求 `RequestTopAsync` / `RequestStatusAsync`。
+  - `SpeedRunEventDataStore` 不提供 `GetStatus(long)` 方法，仅暴露 `_questDataStore` 与 `DataList`（`SpeedRunEventQuestData.{MEventSpeedrunQuestId, Status}`），查询时需按 `DataList` 建表。
+  - `Title` 场景下 `Engine.Get<MasterDataStore>()` 实例已非空但主表尚未加载，直接调用 `GetCache<MEvents>()` 会抛 `KeyNotFoundException: MEvents not found`；读取主表须优先使用 `TryGetCache<T>(out var rows)` 且不得仅以 `MasterDataStore != null` 判定登录就绪。
+  - `IServerTimeAccessor.NowTime` 实测为 JST（UTC+9），与 `MEvents.{open_at, end_at, close_at}` 时区一致。
+  - `IsJoined(id) == false` 的新活动仍须在进场时完成 `RequestJoinAsync` 与开场剧情/引导接管。
 
 ---
 
@@ -208,7 +215,8 @@
 
 ## 6. 待后续实机补证的边角项
 
-- **登录预加载范围**：刚登录在 `Home` 尚未进入活动时，`UserData.StoryEventDataStore` 等是否已填充当期进度，还是必须进入活动调用 `RequestTopAsync` 后才下发。
+> **已证清项**：登录预加载范围、主表就绪边界、`IServerTimeAccessor` 时区与 `GetStatus(id)` 行为已于 2026-12-29 实机证清（见第 2.3 节）。临时只读探针 `GET /api/v1/debug/event-preload` 与 `UserData.Apply(RecordEntity)` 日志钩子暂留待后续联调（如观察通关后增量刷新），完成后再行清理。
+
 - **解锁动画阻塞检测**：新难度/新页签解锁播放 `PlayUnlockDifficultyAsync` / `PlayUnlockStageAsync` 期间，`RaycastMask` / `Transition` 是否自动接管输入拦截。
 - **Boss 票与灾厄子关卡**：`StoryEvent` 中 `StageType.Boss`（`Icon_Ticket` 门票消耗）与 `StageType.Disaster` 子关卡的详情窗及门票不足提示弹窗。
 - **其它模板实机样本**：后续活动轮换至 `Training` / `Miner` / `Hunt` / `WorldRaid` 等模板时，按需各补采 1 份详情窗与列表 dump。
