@@ -243,6 +243,53 @@ public class ExceptionPopupClassifierTests
     }
 
     [Fact]
+    public void TextNotice_And_TextWithNote_CloseOnlySingleButton_HandledSafely()
+    {
+        var eventCtx = new GlobalPopupGuardContext(AutoDismissPopupsEnabled: false, EventClearingActive: true);
+        var singleCloseUnlock = new GlobalPopupSnapshot(
+            Scene: GameSceneKind.StoryEvent,
+            Kind: GlobalPopupKind.TextNotice,
+            TypeName: "Project.Outgame.TextPopup",
+            LiveTitle: "確認",
+            LiveBody: "新しい難易度が解放されました。",
+            ConfirmButtonClickable: false,
+            CancelButtonClickable: true,
+            CloseButtonClickable: true);
+        Assert.Equal(
+            GlobalPopupDisposition.DismissSafeNotice,
+            ExceptionPopupClassifier.Classify(singleCloseUnlock, eventCtx).Disposition);
+        Assert.Equal(
+            GlobalPopupDisposition.DismissSafeNotice,
+            ExceptionPopupClassifier.Classify(singleCloseUnlock, ActiveDaily()).Disposition);
+
+        var singleCloseWithNote = singleCloseUnlock with
+        {
+            Kind = GlobalPopupKind.TextWithNote,
+            TypeName = "Project.Outgame.TextWithNotePopup"
+        };
+        Assert.Equal(
+            GlobalPopupDisposition.DismissSafeNotice,
+            ExceptionPopupClassifier.Classify(singleCloseWithNote, eventCtx).Disposition);
+
+        var singleCloseFatal = singleCloseUnlock with
+        {
+            LiveBody = "データが更新されました。"
+        };
+        Assert.Equal(
+            GlobalPopupDisposition.HardPauseRequired,
+            ExceptionPopupClassifier.Classify(singleCloseFatal, eventCtx).Disposition);
+
+        var trueDualButton = singleCloseUnlock with
+        {
+            ConfirmButtonClickable = true,
+            CancelButtonClickable = true
+        };
+        Assert.Equal(
+            GlobalPopupDisposition.PassThrough,
+            ExceptionPopupClassifier.Classify(trueDualButton, eventCtx).Disposition);
+    }
+
+    [Fact]
     public void ConfirmButtonTwo_OnlyCancelsWhitelistedPrompts()
     {
         var browserNews = new GlobalPopupSnapshot(

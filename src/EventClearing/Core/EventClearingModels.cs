@@ -59,6 +59,7 @@ public enum EventClearingPopupKind
     EquipmentMileageLevelUp,
     EquipmentDisassemblyConfirm,
     UnsafePurchaseConfirm,
+    SafeNoticeText,
     Unknown
 }
 

@@ -17,9 +17,9 @@ public static class EventClearingRuntimeHost
     public static bool IsActiveForGlobalGuard => IsRunning;
 
     public static bool IsBlockedByGeneralSl() =>
-        PluginConfig.EnableGeneralSl.Value ||
-        GeneralSlRuntimeHost.State != GeneralSlState.Idle ||
-        GeneralSlRuntimeHost.IsBattleActive;
+        EventClearingCoordinator.IsBlockedByGeneralSl(
+            PluginConfig.EnableGeneralSl.Value,
+            GeneralSlRuntimeHost.State != GeneralSlState.Idle);
 
     public static EventClearingCatalogResponse GetCatalogSnapshot() =>
         EventCatalogReader.ReadCatalog();
@@ -58,9 +58,12 @@ public static class EventClearingRuntimeHost
     {
         if (IsBlockedByGeneralSl())
         {
+            string errorMessage = PluginConfig.EnableGeneralSl.Value
+                ? "通用 SL 已启用，请先手动关闭通用 SL 后再启动活动开荒。"
+                : "通用 SL 正在执行中，请等待通用 SL 结束后再启动活动开荒。";
             return new EventClearingStartOutcome(
                 EventClearingStartResultKind.BlockedByGeneralSl,
-                "通用 SL 已启用，请先手动关闭通用 SL 后再启动活动开荒。",
+                errorMessage,
                 GetStatusSnapshot());
         }
 
@@ -162,9 +165,12 @@ public static class EventClearingRuntimeHost
             return;
         }
 
-        if (PluginConfig.EnableGeneralSl.Value)
+        if (IsBlockedByGeneralSl())
         {
-            HaltExternal("检测到通用 SL 已启用，活动开荒已安全中止，请手动关闭通用 SL 后重试");
+            string reason = PluginConfig.EnableGeneralSl.Value
+                ? "检测到通用 SL 已启用，活动开荒已安全中止，请手动关闭通用 SL 后重试"
+                : "检测到通用 SL 正在执行，活动开荒已安全中止，请等待通用 SL 结束后重试";
+            HaltExternal(reason);
             return;
         }
 

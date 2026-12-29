@@ -35,7 +35,9 @@ function useEventClearing(client: ReturnType<typeof api>, port: number, online: 
   const cache = useQueryClient();
   const current = status?.eventClearing;
   const running = current?.status.toLowerCase() === "running";
-  const blocked = !!(status?.generalSl?.enabled || current?.blockedByGeneralSl);
+  const gslState = status?.generalSl?.state?.toLowerCase();
+  const gslBusy = !!gslState && gslState !== "idle";
+  const blocked = !!(status?.generalSl?.enabled || gslBusy || (!running && current?.blockedByGeneralSl));
   const [selection, setSelection] = useState<Id[]>([]);
   const [queue, setQueue] = useState<{ port: number; runSeq: Id; ids: Id[]; skipStory: boolean }>();
   const action = useMutation({

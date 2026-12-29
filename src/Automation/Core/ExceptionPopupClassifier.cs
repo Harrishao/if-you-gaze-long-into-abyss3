@@ -400,7 +400,7 @@ public static class ExceptionPopupClassifier
             return (GlobalPopupDisposition.HardPauseRequired, reason);
         }
 
-        if (!snapshot.CancelButtonClickable)
+        if (!(snapshot.ConfirmButtonClickable && snapshot.CancelButtonClickable))
         {
             return (GlobalPopupDisposition.DismissSafeNotice, "关闭常规提示弹窗");
         }

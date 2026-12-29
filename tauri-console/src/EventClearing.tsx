@@ -48,7 +48,8 @@ export function EventClearing({ plugin }: { plugin: Plugin }) {
   const skipStory = action.isPending && action.variables !== "stop" ? action.variables.skipStory : state.skipStory;
   const nav = status.abyssNav;
   const navigating = nav?.enabled && ["running", "yieldingtosl"].includes(normalizeNavState(nav.state));
-  const conflict = status.generalSl?.enabled ? "通用 SL 已开启。请先在「杂项」中关闭。"
+  const conflict = !online || running ? ""
+    : status.generalSl?.enabled ? "通用 SL 已开启。请先在「杂项」中关闭。"
     : blocked ? "请等待通用 SL 结束后再启动。"
     : status.automation?.status.toLowerCase() === "running" ? "请先停止日常或领奖任务。"
     : navigating ? "请先停止自动寻路。" : "";
@@ -110,14 +111,16 @@ export function EventClearing({ plugin }: { plugin: Plugin }) {
             <button className="ac-outline ac-danger" disabled={!online || action.isPending}
               onClick={() => action.mutate("stop")}>停止开荒</button>
           ) : (
-            <button className="ac-cta" aria-describedby="event-hint"
+            <button className="ac-cta" aria-describedby={conflict ? "event-hint" : undefined}
               disabled={locked || !!empty || !!conflict || !selected.length || plugin.automation.isPending ||
                 plugin.generalSlControls.isPending || plugin.navControls.isPending}
               onClick={() => action.mutate({ ids: selected, skipStory })}>开始开荒</button>
           )}
-          <small id="event-hint" data-blocked={!!conflict}>
-            {conflict || <>与通用 SL 互斥。<br />开启通用 SL 会中止开荒。</>}
-          </small>
+          {conflict && (
+            <small id="event-hint" data-blocked="true">
+              {conflict}
+            </small>
+          )}
         </div>
       </div>
     </section>

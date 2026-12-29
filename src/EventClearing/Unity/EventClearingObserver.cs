@@ -50,7 +50,7 @@ public static class EventClearingObserver
         PopupBase? topPopup = GameStateObserver.ResolveTopMostPopup();
         bool topPopupIsClosing = topPopup != null && topPopup.IsClosing;
         var (popupKind, popupTypeName, confirmClickable, cancelClickable, closeClickable, pagerRightClickable) =
-            InspectPopup(topPopup);
+            InspectPopup(topPopup, sceneKind);
 
         QuestSelectEventBannerState? bannerState = sceneKind == GameSceneKind.QuestSelect
             ? ObserveQuestSelectBanner(targetEventId)
@@ -98,7 +98,7 @@ public static class EventClearingObserver
         bool ConfirmClickable,
         bool CancelClickable,
         bool CloseClickable,
-        bool PagerRightClickable) InspectPopup(PopupBase? popup)
+        bool PagerRightClickable) InspectPopup(PopupBase? popup, GameSceneKind sceneKind)
     {
         if (popup == null)
         {
@@ -181,6 +181,54 @@ public static class EventClearingObserver
             popup.TryCast<ChallengeCountRecoveryPopup>() != null)
         {
             return (EventClearingPopupKind.UnsafePurchaseConfirm, typeName, false, cancelClickable, false, false);
+        }
+
+        if (popup.TryCast<TextWithNotePopup>() is { } textWithNote)
+        {
+            string? liveTitle = textWithNote._title != null ? textWithNote._title.text : null;
+            string? body = textWithNote._text != null ? textWithNote._text.text : null;
+            string? note = textWithNote._note != null ? textWithNote._note.text : null;
+            string? liveBody = string.IsNullOrWhiteSpace(note) ? body : (string.IsNullOrWhiteSpace(body) ? note : $"{body}\n{note}");
+            PopupExceptionHooks.TryGetOriginalText(textWithNote, out string? origTitle, out string? origBody);
+            bool hasExplicitCancel = GameStateObserver.IsButtonClickable(GameStateObserver.ResolvePopupExplicitCancelButton(popup));
+            var snap = new GlobalPopupSnapshot(
+                Scene: sceneKind,
+                Kind: GlobalPopupKind.TextWithNote,
+                LiveTitle: liveTitle,
+                LiveBody: liveBody,
+                HookedOriginalTitle: origTitle,
+                HookedOriginalBody: origBody,
+                CancelButtonClickable: hasExplicitCancel,
+                ConfirmButtonClickable: confirmClickable);
+            var (disp, _) = ExceptionPopupClassifier.Classify(snap, new GlobalPopupGuardContext(EventClearingActive: true));
+            if (disp == GlobalPopupDisposition.DismissSafeNotice)
+            {
+                bool closeOk = GameStateObserver.IsGenericPopupClosable(popup, confirmClickable, cancelClickable);
+                return (EventClearingPopupKind.SafeNoticeText, typeName, confirmClickable, cancelClickable, closeOk, false);
+            }
+        }
+
+        if (popup.TryCast<TextPopup>() is { } textPopup)
+        {
+            string? liveTitle = textPopup._titleText != null ? textPopup._titleText.text : null;
+            string? liveBody = textPopup._contentText != null ? textPopup._contentText.text : null;
+            PopupExceptionHooks.TryGetOriginalText(textPopup, out string? origTitle, out string? origBody);
+            bool hasExplicitCancel = GameStateObserver.IsButtonClickable(GameStateObserver.ResolvePopupExplicitCancelButton(popup));
+            var snap = new GlobalPopupSnapshot(
+                Scene: sceneKind,
+                Kind: GlobalPopupKind.TextNotice,
+                LiveTitle: liveTitle,
+                LiveBody: liveBody,
+                HookedOriginalTitle: origTitle,
+                HookedOriginalBody: origBody,
+                CancelButtonClickable: hasExplicitCancel,
+                ConfirmButtonClickable: confirmClickable);
+            var (disp, _) = ExceptionPopupClassifier.Classify(snap, new GlobalPopupGuardContext(EventClearingActive: true));
+            if (disp == GlobalPopupDisposition.DismissSafeNotice)
+            {
+                bool closeOk = GameStateObserver.IsGenericPopupClosable(popup, confirmClickable, cancelClickable);
+                return (EventClearingPopupKind.SafeNoticeText, typeName, confirmClickable, cancelClickable, closeOk, false);
+            }
         }
 
         return (EventClearingPopupKind.Unknown, typeName, confirmClickable, cancelClickable, false, false);

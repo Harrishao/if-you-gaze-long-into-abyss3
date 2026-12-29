@@ -161,7 +161,7 @@
 3. **自动战斗**：点击 `Button_Confirm` 进入 `ExplorationScene`（若为 `StageType.Disaster` 则进 `DisasterScene`）。
 4. **结算场景**：实测场景名为 `ExploreResult*`，根节点 `ExploreResult` 挂载 `Project.BattleResult.ExplorationResult.TopScene`（控制器 `OthersBattleResultViewController`）。
    - 下一步按钮：`ExploreResult/UICanvas/UIRoot/UIGroup/RightContents/ButtonSet/Layout/Button_Next`（战败则立即熔断中止）。
-5. **返回 `StoryEvent*` 后的通知与动画**：首通弹出 `Popup_ClearRewards(Clone)`（`Project.Outgame.QuestClearRewardNotifyPopup`）-> 点击 `Box/Parent/FullScreenCloseButton`；随后可能触发 `PlayUnlockDifficultyAsync` / `PlayUnlockStageAsync` 解锁动画。
+5. **返回 `StoryEvent*` 后的通知与动画**：首通弹出 `Popup_ClearRewards(Clone)`（`Project.Outgame.QuestClearRewardNotifyPopup`）-> 点击 `Box/Parent/FullScreenCloseButton`；随后可能通过 `StoryEventNotifyService.ShowNotifyAsync` / `TextPopupController` 弹出 `Popup_SS_Single(Clone)`（`Project.Outgame.TextPopup`，见 `logs/ui-dumps_0016.log`，实测标题 `"確認"`、正文 `"新しい難易度が解放されました。"`，仅有单关闭按钮 `Box/Popup_Close`），并可能触发 `PlayUnlockDifficultyAsync` / `PlayUnlockStageAsync` 解锁动画。
 
 ### 4.4 扫荡与扫荡结算链路
 
@@ -198,6 +198,7 @@
 | `Popup_Confirm_Skip(Clone)` | `Project.Outgame.SkipConfirm.SkipConfirmPopup` | `Button_Confirm` 可点时提交扫荡；置灰则点 `Button_Cancel`；禁点 `Button_AddPurchasePoint` |
 | `Popup_Rewards(Clone)` | `Project.Outgame.RewardPopup` | 点击 `Box/Parent/FullScreenButton` 跳过演出并关闭 |
 | `Popup_ClearRewards(Clone)` | `Project.Outgame.QuestClearRewardNotifyPopup` | 点击 `Box/Parent/FullScreenCloseButton` 关闭（复用 `TopPopupKind.ClearReward`） |
+| `Popup_SS_Single(Clone)` | `Project.Outgame.TextPopup` | 新难度解锁等单按钮通知（`logs/ui-dumps_0016.log`，仅含 `Box/Popup_Close`）；非致命提示由 `GlobalPopupGuard` 与活动开荒 `SafeNoticeText` 安全点击关闭 |
 | `Popup_StaminaRecovery(Clone)` | `Project.MainStory.StaminaRecovery.StaminaRecoveryPopup` | 默认仅点 `Button_Cancel` 止损；禁自动点 `Button_A`（喝药），**严禁点 `Button_Jem`（花钻）** |
 | `Popup_ImageBanner(Clone)` | `Project.Outgame.ImageBannerPopup` | 首进活动玩法引导图；关闭 `_closeButtonObject`（多页非循环先翻页） |
 | （消耗点数确认） | `Project.Outgame.UsePurchasePointPopup` | **绝对红线**：仅点取消，严禁花钻恢复挑战次数 |

@@ -45,6 +45,9 @@ public sealed class EventClearingCoordinator
     public List<AutomationActivityEntry> GetRecentActivities(int limit = 50) =>
         _activityLog.GetRecent(limit);
 
+    public static bool IsBlockedByGeneralSl(bool generalSlEnabled, bool generalSlBusy) =>
+        generalSlEnabled || generalSlBusy;
+
     public bool TryStart(long eventId, string eventName, string eventType, EventClearingOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -289,6 +292,11 @@ public sealed class EventClearingCoordinator
                 _battleResultCounted = false;
                 _disassemblyCloseCount = 0;
                 return new EventClearingAction(EventClearingActionKind.ClickTopPopupConfirm, Description: "出击挑战活动关卡");
+
+            case EventClearingPopupKind.SafeNoticeText:
+                return screen.TopPopupCloseClickable
+                    ? new EventClearingAction(EventClearingActionKind.ClickTopPopupClose, Description: "关闭提示弹窗")
+                    : EventClearingAction.None("等待提示弹窗可关闭...");
 
             case EventClearingPopupKind.Unknown:
             default:

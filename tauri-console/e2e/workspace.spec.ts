@@ -530,8 +530,10 @@ test("Alicia orders daily tasks down each column and keeps the event list scroll
 });
 
 test("event clearing queues in catalog order across pages and stops manually", async ({ page }) => {
-  const { writes, eventClearing } = await connect(page, 960, true);
+  const { writes, eventClearing, generalSl } = await connect(page, 960, true);
   await tab(page, "Alicia").click();
+  await expect(page.locator("#event-hint")).toHaveCount(0);
+  await expect(page.getByText(/与通用 SL 互斥|请等待通用 SL 结束后再启动/)).toHaveCount(0);
   await page.getByLabel(/复刻活动/).check();
   await page.getByLabel(/过不完的除夕/).check();
   await page.getByLabel("跳过剧情").click();
@@ -539,14 +541,23 @@ test("event clearing queues in catalog order across pages and stops manually", a
   await button(page, "开始开荒").click();
   await expect(page.getByLabel("跳过剧情")).toBeDisabled();
   await expect(page.getByText("待执行", { exact: true })).toBeVisible();
+  // Simulate battle state / legacy stale blockedByGeneralSl while general SL is off and idle.
+  generalSl.isBattleActive = true;
+  eventClearing.blockedByGeneralSl = true;
+  await page.waitForResponse(r => r.url().endsWith("/api/v1/status"));
+  await expect(page.locator("#event-hint")).toHaveCount(0);
+  await expect(page.getByText(/请等待通用 SL 结束后再启动|与通用 SL 互斥/)).toHaveCount(0);
   await expect(button(page, "一键领奖励")).toBeDisabled();
   await tab(page, "主页").click();
   await expect(button(page, "一键做日常")).toBeDisabled();
+  generalSl.isBattleActive = false;
+  eventClearing.blockedByGeneralSl = false;
   eventClearing.status = "Completed";
   await expect.poll(() => eventClearing.targetEventId).toBe(300009);
   await tab(page, "Alicia").click();
   await button(page, "停止开荒").click();
   await expect(button(page, "开始开荒")).toBeVisible();
+  await expect(page.locator("#event-hint")).toHaveCount(0);
   expect(writes).toEqual([
     ["event-clearing/settings", { skipStory: true }],
     ["event-clearing/start", { eventId: 300008, skipStory: true }],
@@ -570,22 +581,32 @@ test("a completion from a different run never starts the remaining events", asyn
 });
 
 test("general SL prevents starting and a halted run cannot advance the queue", async ({ page }) => {
-  const { writes, eventClearing, generalSl } = await connect(page, 960, true);
+  const { writes, automation, eventClearing, generalSl } = await connect(page, 960, true);
   generalSl.enabled = true;
   await tab(page, "Alicia").click();
   await page.getByLabel(/过不完的除夕/).check();
   await page.getByLabel(/复刻活动/).check();
-  await expect(page.getByText(/通用 SL 已开启/)).toBeVisible();
+  await expect(page.locator("#event-hint")).toContainText("通用 SL 已开启");
   await expect(button(page, "开始开荒")).toBeDisabled();
   generalSl.enabled = false;
+  await expect(page.locator("#event-hint")).toHaveCount(0);
   await button(page, "开始开荒").click();
   await expect(button(page, "停止开荒")).toBeVisible();
   Object.assign(eventClearing, { status: "Halted", stopReason: "开荒已中止", blockedByGeneralSl: true });
   await expect(page.getByText(/开荒已中止/)).toBeVisible();
+  await expect(page.locator("#event-hint")).toContainText("请等待通用 SL 结束后再启动。");
   await expect(button(page, "开始开荒")).toBeDisabled();
-  eventClearing.status = "Completed";
   eventClearing.blockedByGeneralSl = false;
+  generalSl.state = "WaitingForRetry";
+  await expect(page.locator("#event-hint")).toContainText("请等待通用 SL 结束后再启动。");
+  await expect(button(page, "开始开荒")).toBeDisabled();
+  generalSl.state = "Idle";
+  eventClearing.status = "Completed";
+  await expect(page.locator("#event-hint")).toHaveCount(0);
   await expect(button(page, "开始开荒")).toBeEnabled();
+  automation.status = "Running";
+  await expect(page.locator("#event-hint")).toContainText("请先停止日常或领奖任务。");
+  await expect(button(page, "开始开荒")).toBeDisabled();
   expect(writes).toEqual([["event-clearing/start", { eventId: 300008, skipStory: false }]]);
 });
 

@@ -612,6 +612,7 @@ public static class GameStateObserver
             string? note = textWithNote._note != null ? textWithNote._note.text : null;
             liveBody = string.IsNullOrWhiteSpace(note) ? body : (string.IsNullOrWhiteSpace(body) ? note : $"{body}\n{note}");
             PopupExceptionHooks.TryGetOriginalText(textWithNote, out hookedTitle, out hookedBody);
+            cancelClickable = IsButtonClickable(ResolvePopupExplicitCancelButton(popup));
         }
         else if (popup.TryCast<TextPopup>() is { } textPopup)
         {
@@ -619,6 +620,7 @@ public static class GameStateObserver
             liveTitle = textPopup._titleText != null ? textPopup._titleText.text : null;
             liveBody = textPopup._contentText != null ? textPopup._contentText.text : null;
             PopupExceptionHooks.TryGetOriginalText(textPopup, out hookedTitle, out hookedBody);
+            cancelClickable = IsButtonClickable(ResolvePopupExplicitCancelButton(popup));
         }
         else if (popup.TryCast<UsePurchasePointPopup>() != null ||
                  popup.TryCast<StaminaRecoveryJemConfirmPopup>() != null ||
@@ -797,6 +799,23 @@ public static class GameStateObserver
             ?? FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet2/Button_Cancel")
             ?? FindChildAppButton(popup.transform, "Box/Parent/Button_Close")
             ?? FindChildAppButton(popup.transform, "Box/Popup_Close");
+    }
+
+    internal static AppButton? ResolvePopupExplicitCancelButton(PopupBase? popup)
+    {
+        if (popup == null)
+        {
+            return null;
+        }
+
+        var buttonGroup = popup._baseButtonGroup ?? popup.GetComponent<PopupBaseButtonGroup>();
+        if (buttonGroup != null && buttonGroup._cancelButton != null && buttonGroup._cancelButton._button != null)
+        {
+            return buttonGroup._cancelButton._button;
+        }
+
+        return FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet3/Button_Cancel")
+            ?? FindChildAppButton(popup.transform, "Box/Contents/Popup_ButtonSet2/Button_Cancel");
     }
 
     internal static bool IsPaymentConfirmPopupSafeFree(PaymentConfirmPopup? payConfirm)
@@ -1525,6 +1544,7 @@ public static class GameStateObserver
             string? note = twn._note != null ? twn._note.text : null;
             string? liveBody = string.IsNullOrWhiteSpace(note) ? body : (string.IsNullOrWhiteSpace(body) ? note : $"{body}\n{note}");
             PopupExceptionHooks.TryGetOriginalText(twn, out string? origTitle, out string? origBody);
+            bool hasExplicitCancel = IsButtonClickable(ResolvePopupExplicitCancelButton(popup));
             var snap = new GlobalPopupSnapshot(
                 Scene: sceneKind,
                 Kind: GlobalPopupKind.TextWithNote,
@@ -1532,7 +1552,7 @@ public static class GameStateObserver
                 LiveBody: liveBody,
                 HookedOriginalTitle: origTitle,
                 HookedOriginalBody: origBody,
-                CancelButtonClickable: hasCancel,
+                CancelButtonClickable: hasExplicitCancel,
                 ConfirmButtonClickable: hasConfirm);
             var (disp, _) = ExceptionPopupClassifier.Classify(snap, new GlobalPopupGuardContext(DailyRoutineRunning: true));
             TopPopupKind mapped = disp == GlobalPopupDisposition.DismissSafeNotice
@@ -1546,6 +1566,7 @@ public static class GameStateObserver
             string? liveTitle = tp._titleText != null ? tp._titleText.text : null;
             string? liveBody = tp._contentText != null ? tp._contentText.text : null;
             PopupExceptionHooks.TryGetOriginalText(tp, out string? origTitle, out string? origBody);
+            bool hasExplicitCancel = IsButtonClickable(ResolvePopupExplicitCancelButton(popup));
             var snap = new GlobalPopupSnapshot(
                 Scene: sceneKind,
                 Kind: GlobalPopupKind.TextNotice,
@@ -1553,7 +1574,7 @@ public static class GameStateObserver
                 LiveBody: liveBody,
                 HookedOriginalTitle: origTitle,
                 HookedOriginalBody: origBody,
-                CancelButtonClickable: hasCancel,
+                CancelButtonClickable: hasExplicitCancel,
                 ConfirmButtonClickable: hasConfirm);
             var (disp, _) = ExceptionPopupClassifier.Classify(snap, new GlobalPopupGuardContext(DailyRoutineRunning: true));
             TopPopupKind mapped = disp == GlobalPopupDisposition.DismissSafeNotice

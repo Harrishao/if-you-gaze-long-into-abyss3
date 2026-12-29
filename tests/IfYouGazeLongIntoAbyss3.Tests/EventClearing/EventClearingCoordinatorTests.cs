@@ -315,6 +315,30 @@ public class EventClearingCoordinatorTests
     }
 
     [Fact]
+    public void SafeNoticeText_WaitsUntilClosableThenClosesWithoutHalting()
+    {
+        var c = CreateStarted();
+
+        var wait = c.Tick(Screen(popup: EventClearingPopupKind.SafeNoticeText, popupClose: false), 0.1f);
+        Assert.Equal(EventClearingActionKind.None, wait.Kind);
+        Assert.Equal(AutomationRunStatus.Running, c.Status);
+
+        var close = c.Tick(Screen(popup: EventClearingPopupKind.SafeNoticeText, popupClose: true), 0.1f);
+        Assert.Equal(EventClearingActionKind.ClickTopPopupClose, close.Kind);
+        Assert.Equal(AutomationRunStatus.Running, c.Status);
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void IsBlockedByGeneralSl_ChecksEnabledOrBusyOnly(bool enabled, bool busy, bool expected)
+    {
+        Assert.Equal(expected, EventClearingCoordinator.IsBlockedByGeneralSl(enabled, busy));
+    }
+
+    [Fact]
     public void UnknownPopup_And_Timeout_And_SameActionStreak_HaltSafely()
     {
         var c1 = CreateStarted();
