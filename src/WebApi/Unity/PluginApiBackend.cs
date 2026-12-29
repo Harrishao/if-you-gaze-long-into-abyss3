@@ -24,6 +24,9 @@ public sealed class PluginApiBackend : IApiBackend
         return WashHost.Status();
     }
 
+    public EventPreloadProbeResponse GetEventPreloadProbe(bool includeAllEvents) =>
+        EventPreloadProbe.CaptureSnapshot(includeAllEvents);
+
     public HealthResponse GetHealth() => new()
     {
         Ok = true,

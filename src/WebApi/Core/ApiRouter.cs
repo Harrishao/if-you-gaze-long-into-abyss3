@@ -137,6 +137,24 @@ public sealed class ApiRouter
                 return HandleLogs(method, path, segments, request.Query);
             }
 
+            if (segments.Length == 4 && IsSeg(segments[2], "debug") && IsSeg(segments[3], "event-preload"))
+            {
+                if (method != "GET")
+                {
+                    return MethodNotAllowed(method, path);
+                }
+
+                bool includeAllEvents = false;
+                if (request.Query.TryGetValue("all", out string? rawAll) && !string.IsNullOrWhiteSpace(rawAll))
+                {
+                    string trimmed = rawAll.Trim();
+                    includeAllEvents = string.Equals(trimmed, "1", StringComparison.Ordinal) ||
+                        (bool.TryParse(trimmed, out bool parsedAll) && parsedAll);
+                }
+
+                return Ok(_backend.GetEventPreloadProbe(includeAllEvents));
+            }
+
             return Error(404, $"Route not found: {method} {path}");
         }
         catch (JsonException ex)

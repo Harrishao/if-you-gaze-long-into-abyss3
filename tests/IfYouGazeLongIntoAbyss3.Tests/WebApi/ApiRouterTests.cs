@@ -1214,8 +1214,42 @@ public class ApiRouterTests : IDisposable
         Assert.Equal(405, _router.Handle(new ApiRequest("GET", "/api/v1/abyss-nav/codes/evaluate-preview", EmptyQuery(), "")).StatusCode);
     }
 
+    [Fact]
+    public void DebugEventPreload_GetDefaultAndAllAndRejectsPost()
+    {
+        ApiResponse defaultResp = _router.Handle(new ApiRequest("GET", "/api/v1/debug/event-preload", EmptyQuery(), ""));
+        Assert.Equal(200, defaultResp.StatusCode);
+        Assert.False(_backend.LastEventPreloadIncludeAll);
+        Assert.Contains("\"stores\"", defaultResp.BodyJson);
+        Assert.Contains("\"events\"", defaultResp.BodyJson);
+        Assert.Contains("\"recentRecordApplies\"", defaultResp.BodyJson);
+        Assert.Contains("\"includeAllEvents\":false", defaultResp.BodyJson);
+
+        ApiResponse allResp = _router.Handle(new ApiRequest(
+            "GET",
+            "/api/v1/debug/event-preload",
+            new Dictionary<string, string> { ["all"] = "true" },
+            ""));
+        Assert.Equal(200, allResp.StatusCode);
+        Assert.True(_backend.LastEventPreloadIncludeAll);
+        Assert.Contains("\"includeAllEvents\":true", allResp.BodyJson);
+
+        ApiResponse postResp = _router.Handle(new ApiRequest("POST", "/api/v1/debug/event-preload", EmptyQuery(), ""));
+        Assert.Equal(405, postResp.StatusCode);
+    }
+
     private sealed class FakeBackend : IApiBackend
     {
+        public bool? LastEventPreloadIncludeAll { get; private set; }
+        public EventPreloadProbeResponse GetEventPreloadProbe(bool includeAllEvents)
+        {
+            LastEventPreloadIncludeAll = includeAllEvents;
+            return new EventPreloadProbeResponse
+            {
+                ActiveScene = "Home",
+                IncludeAllEvents = includeAllEvents
+            };
+        }
         public WashStatus GetWashStatus() => new(false, "", 10, 1, Array.Empty<WashItem>(), null, Array.Empty<WashEntry>(), 0, null, null);
         public WashStatus StartWash(WashPlan plan, out string? error)
         {

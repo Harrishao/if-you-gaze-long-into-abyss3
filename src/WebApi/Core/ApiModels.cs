@@ -555,4 +555,5 @@ public interface IApiBackend
         string? search,
         int limit);
     PluginLogQueryResult ClearPluginLogs();
+    EventPreloadProbeResponse GetEventPreloadProbe(bool includeAllEvents);
 }
