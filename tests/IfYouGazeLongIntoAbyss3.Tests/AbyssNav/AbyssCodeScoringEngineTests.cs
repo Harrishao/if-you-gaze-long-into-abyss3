@@ -11,8 +11,11 @@ namespace IfYouGazeLongIntoAbyss3.Tests.AbyssNav;
 
 public class AbyssCodeScoringEngineTests
 {
-    private const string RealDumpPath =
-        @"C:\Users\Harrishao\Apps\dotabyss_x_cl\BepInEx\plugins\IfYouGazeLongIntoAbyss3\data\abyss-codes-dump.json";
+    private static string RealDumpPath => Path.Combine(
+        Environment.GetEnvironmentVariable("DOTABYSS_GAME_DIR") is { Length: > 0 } gameDir
+            ? gameDir
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Apps", "dotabyss_x_cl"),
+        "BepInEx", "plugins", "IfYouGazeLongIntoAbyss3", "data", "abyss-codes-dump.json");
 
     private static readonly JsonSerializerOptions DumpJsonOptions = new()
     {

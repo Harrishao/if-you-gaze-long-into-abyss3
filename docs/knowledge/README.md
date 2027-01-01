@@ -42,7 +42,7 @@
 ## 全局环境与本地化特殊说明
 
 ### 1. 汉化插件导致的中日文混杂现象
-本地客户端安装了汉化插件 `C:\Users\Harrishao\Apps\dotabyss_x_cl\BepInEx\plugins\AbyssMod`（翻译源：`https://raw.giteeusercontent.com/inv1ncible/quiet-rapture/raw/master/Backroom`）。
+本地客户端安装了汉化插件（`<game-dir>` 代表当前游戏安装目录）`<game-dir>/BepInEx/plugins/AbyssMod`（翻译源：`https://raw.giteeusercontent.com/inv1ncible/quiet-rapture/raw/master/Backroom`）。
 受限于翻译词条覆盖率与异步文本刷新时机，运行时 UI 会同时出现已汉化文本（如 `"冒险"`、`"达成数"`、`"迎击数"`）与日文原文（如 `"挑戦"`、`"周回"`、`"決定"`、`"出撃"`、`"スキップ"`、`"次へ"`）。
 
 > **自动化定位铁律**：
