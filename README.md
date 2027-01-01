@@ -40,7 +40,9 @@
 > 可爱的小副官，现在终于可以帮你打理日常了
 
 - 主页送礼小人，挂机箱子，每日免费钻，自动势力塔，自动探索，自动灾厄
-- 自动领任务板，自动领邮件
+- 自动领任务板，自动领邮件，自动开荒
+
+> 自动开荒预计会变成自动清体力和自动活动，不过现在还没做好
 
 <img src="docs/pictures/alicia.png" width="260" alt="Alicia 日常任务" />
 
@@ -53,6 +55,6 @@
 
 ## 这怎么用
 
-下载[release]()里的最新版本，解压后放入 `dotabyss_x_cl/BepInEx/plugins`
+下载[release](https://github.com/Harrishao/if-you-gaze-long-into-abyss3/releases)里的最新版本，解压后放入 `dotabyss_x_cl/BepInEx/plugins`
 
 其中体积比较大的一个是包含bepinex的版本，按需选择
