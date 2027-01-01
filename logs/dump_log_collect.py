@@ -1,14 +1,17 @@
+import os
 import re
 import shutil
 from pathlib import Path
 from typing import Optional
 
 # 这是一个日志收集脚本，用于收集从游戏中dump出的对象列表
-# 这里写的本机绝对路径，如果有谁fork了这个仓库就手动把它改成你自己的路径吧
-SOURCE_LOG = Path(
-    r"C:\Users\Harrishao\Apps\dotabyss_x_cl"
-    r"\BepInEx\plugins\IfYouGazeLongIntoAbyss3\ui-dumps.log"
+# 优先使用环境变量指定的游戏目录，否则解析当前用户目录下的默认安装位置。
+GAME_DIR = (
+    Path(os.environ["DOTABYSS_GAME_DIR"])
+    if os.environ.get("DOTABYSS_GAME_DIR")
+    else Path.home() / "Apps" / "dotabyss_x_cl"
 )
+SOURCE_LOG = GAME_DIR / "BepInEx" / "plugins" / "IfYouGazeLongIntoAbyss3" / "ui-dumps.log"
 LOG_NAME_PATTERN = re.compile(r"ui-dumps_(\d{4})\.log")
 
 

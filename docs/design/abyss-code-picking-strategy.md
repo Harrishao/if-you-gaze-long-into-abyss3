@@ -35,7 +35,7 @@
 
 ## 2. 实机全量数据真相（206 条代码 + 24 条分类技能核验）
 
-数据来源：`C:\Users\Harrishao\Apps\dotabyss_x_cl\BepInEx\plugins\IfYouGazeLongIntoAbyss3\data\abyss-codes-dump.json`（及 `.md`）。导出时 `AbilityStoreReady` 为 `False`，但通过 `NetherCodeModel.CreateModel(row.id, 1)` 仍实现 `178 / 178` 条 `NetherAbility` 全量结构化解析（24 条分类技能中 22 条 Ability 亦已解析）；其余 `28` 条代码为 `24` 条研究点收益（`EffectType == 12`）与 `4` 条侵蚀修正（`EffectType == 6` / `7`）。
+数据来源（`<game-dir>` 代表当前游戏安装目录）：`<game-dir>/BepInEx/plugins/IfYouGazeLongIntoAbyss3/data/abyss-codes-dump.json`（及 `.md`）。导出时 `AbilityStoreReady` 为 `False`，但通过 `NetherCodeModel.CreateModel(row.id, 1)` 仍实现 `178 / 178` 条 `NetherAbility` 全量结构化解析（24 条分类技能中 22 条 Ability 亦已解析）；其余 `28` 条代码为 `24` 条研究点收益（`EffectType == 12`）与 `4` 条侵蚀修正（`EffectType == 6` / `7`）。
 
 ### 2.1 双深渊规模表与等级语义
 
@@ -55,7 +55,7 @@
 `EffectType` 分布（主表 `MNetherCodes`）：
 - `NetherAbility (1)`：178 条（`nether1`: 104，`nether2`: 74）
 - **数值 `12`（结算研究点提升）**：24 条（双模式每色各 3 条）。
-  - **枚举警告**：`Project.NetherCodeEffectType` 中**不存在 `Unknown` 成员，也不存在值为 `12` 的命名成员**（导出文件中的 `Unknown(12)` 仅为 [AbyssCodeCatalogFormatter.cs](file:///c:/Users/Harrishao/Desktop/repository/if-you-gaze-long-into-abyss3/src/AbyssNav/Core/AbyssCodeCatalogFormatter.cs#L494-L495) 的显示文本）；代码判断**必须直接比较数值 `EffectType == 12`**。
+  - **枚举警告**：`Project.NetherCodeEffectType` 中**不存在 `Unknown` 成员，也不存在值为 `12` 的命名成员**（导出文件中的 `Unknown(12)` 仅为 [AbyssCodeCatalogFormatter.cs](../../src/AbyssNav/Core/AbyssCodeCatalogFormatter.cs#L494-L495) 的显示文本）；代码判断**必须直接比较数值 `EffectType == 12`**。
   - **双模式实际百分比差异**：
     - `nether1`（12 张）：固定 R/SR/SSR = **`+5% / +10% / +15%`**（`Param2 = 50 / 100 / 150`）。
     - `nether2`（12 张）：随 `LevelEffects.Param2` 递增——**R：`3% / 4% / 5% / 7%`**（Lv1..4），**SR：`4% / 6% / 8% / 10%`**（Lv1..4），**SSR：`5% / 10% / 20%`**（Lv1..3）。严禁使用顶层 `MNetherCodes.effect_parameter_2`（其值为旧静态值 `50/100/150`）。
@@ -64,7 +64,7 @@
 
 **关键主表结构提示**：
 - `nether2` 顶层 `MNetherCodes.power` 与 Lv1 **全部不一致（64/64）**：主表存的是满级值（R=`1000` / SR=`2000` / SSR=`3000`），而 Lv1 实际 `LevelEffects.Power` 为 `100 / 200 / 300`。另 44/64 张普通卡主表 `Param2`、2/64 张侵蚀卡主表 `Param1`、64/64 张描述均与 Lv1 不同；估价与破局 `PowerDelta` **必须读取目标等级 `LevelEffects.Power`（或游戏运行时计算值）**。
-- `MNetherCodes` 主表本身**没有 `MaxLevel` 字段**；[AbyssCodeCatalogReader.cs](file:///c:/Users/Harrishao/Desktop/repository/if-you-gaze-long-into-abyss3/src/AbyssNav/Unity/AbyssCodeCatalogReader.cs#L177-L188) 中的 `MaxLevel` 仅是对 `LevelEffects` 取 `max(Level)` 生成的 `CatalogMaxLevel`，不可直接等同运行时上限 `RuntimeMaxLevel`。
+- `MNetherCodes` 主表本身**没有 `MaxLevel` 字段**；[AbyssCodeCatalogReader.cs](../../src/AbyssNav/Unity/AbyssCodeCatalogReader.cs#L177-L188) 中的 `MaxLevel` 仅是对 `LevelEffects` 取 `max(Level)` 生成的 `CatalogMaxLevel`，不可直接等同运行时上限 `RuntimeMaxLevel`。
 - **24 条分类技能 ID 与普通代码 100% 重号（24/24）**（例如 `30000`、`130001`、`20000`、`120001` 均同时存在于 `MNetherCodes` 与 `MNetherCodeCategorySkills`）。**严禁**共用单一 `Dictionary<long, ...>` 索引，必须分表按 `(ModeKey, CodeId)` 与 `(ModeKey, Category, Counter)` 建立索引。
 
 ### 2.2 维度收敛结论
@@ -85,7 +85,7 @@
 | **T2 `140024` 主表与 Lv4 倒挂** | `nether2` `140024`（深渊汲取・真） | 三处定义不一致：① `MNetherCodes.description` 写“侵蚀率达到100以上时，上升-5/下降+5”；② `LevelEffects` Lv1/2/3 为 `EffectType=6, Param1=1/3/5`（上升 `+1/+3/+5`、下降 `-1/-3/-5`）；③ Lv4 仍为 `EffectType=6, Param1=5`，但描述无“100以上”条件且反转成“上升减少5/下降增加5” | 默认**仅把 `nether1` `40024` 放入黑名单**，`nether2` 默认 `banIds: []`；在 **Phase 0** 实机核验 `140024` 的 `RuntimeMaxLevel` 与各可达等级真实方向，并保留诊断告警 |
 | **T3 `130024` 渐进幅度** | `nether2` `130024`（不可侵犯・真） | `LevelEffects` Lv1/2/3 为 `EffectType = ErosionAdditionDown(7)`、`Param1 = 1/3/5`，Lv4 为 `5` | 侵蚀修正读取必须按当前持有等级读取 `LevelEffects.Param1`，不能写死固定值 `5` |
 | **T4 蓝 5 分类技能与叠加（待实机确认）** | `MNetherCodeCategorySkills` `30000`（`nether1`）、`130001`（`nether2`） | 主表规定 `Counter = 5`、`ErosionAdditionDown(7)`、`Param1 = 5`；`Project.dll` 存在 `CreateBenefitLevelSumByCategoryFromPossessedCodes` 与 `GetExclusiveBenefitLevelRaw`。但**具体按独立卡张数还是等级/数量之和计算、`Happening` 是否计入、以及蓝 5 与 `30024`/`130024` 是否线性叠加**无法仅靠 interop DLL 证实 | Phase 0 通过只读日志与**高侵蚀净化（`-35` vs `-40`）**对照实测确认；Unity 运行时直接调用游戏分类收益接口，纯 C# 沙盒保留显式模拟规则 |
-| **T5 Reader 缺失结构化触发与数值字段** | [AbyssCodeCatalogReader.cs](file:///c:/Users/Harrishao/Desktop/repository/if-you-gaze-long-into-abyss3/src/AbyssNav/Unity/AbyssCodeCatalogReader.cs#L633-L694)（及第 `802-813` 行） | ① `ExtractSituation` 未提取 `BattleSituationReceiveBuff`、`BattleSituationSpendBuff` 及 `BattleSituationActivateForceChainAssignedOnlyOnStart` 的 `bool _specifyBuffType`、`BuffType _buffType`（与 `_stackCount`），导致 **46 张战斗代码**（`nether1` 30 张 + `nether2` 16 张）与 6 条分类技能丢失纹章归属；② 14 张 `AbilityEffectStackLinkedBuff` 仅以字符串 `ExtraDetail="linkedBuff=..."` 导出；③ `ChargeMana`（8 张）与 `SkillCharge`（8 张）仅以字符串导出 | **Phase 0 前置补全** Reader 与 [AbyssCodeCatalogModels.cs](file:///c:/Users/Harrishao/Desktop/repository/if-you-gaze-long-into-abyss3/src/AbyssNav/Core/AbyssCodeCatalogModels.cs)（新增 `SpecifyBuffType`/`BuffTypeValue`/`BuffTypeName`/`StackCount`、`LinkedBuffTypeValue`、`ManaEnergy`、`SkillChargePermille`、`CrestGrantCount`）并重导 catalog；`_specifyBuffType == false` 时不得把默认值当作限定纹章 |
+| **T5 Reader 缺失结构化触发与数值字段** | [AbyssCodeCatalogReader.cs](../../src/AbyssNav/Unity/AbyssCodeCatalogReader.cs#L633-L694)（及第 `802-813` 行） | ① `ExtractSituation` 未提取 `BattleSituationReceiveBuff`、`BattleSituationSpendBuff` 及 `BattleSituationActivateForceChainAssignedOnlyOnStart` 的 `bool _specifyBuffType`、`BuffType _buffType`（与 `_stackCount`），导致 **46 张战斗代码**（`nether1` 30 张 + `nether2` 16 张）与 6 条分类技能丢失纹章归属；② 14 张 `AbilityEffectStackLinkedBuff` 仅以字符串 `ExtraDetail="linkedBuff=..."` 导出；③ `ChargeMana`（8 张）与 `SkillCharge`（8 张）仅以字符串导出 | **Phase 0 前置补全** Reader 与 [AbyssCodeCatalogModels.cs](../../src/AbyssNav/Core/AbyssCodeCatalogModels.cs)（新增 `SpecifyBuffType`/`BuffTypeValue`/`BuffTypeName`/`StackCount`、`LinkedBuffTypeValue`、`ManaEnergy`、`SkillChargePermille`、`CrestGrantCount`）并重导 catalog；`_specifyBuffType == false` 时不得把默认值当作限定纹章 |
 | **T6 N1/N2 FC 代码差异** | `nether1` `20026/20027/10026/10027` vs `nether2` `120024/120025/110024/110025` | `nether1` 四张卡为全 6 属性且触发条件为 `BattleSituationActivateForceChain`；`nether2` 四张卡严格限定三属性且使用 `BattleSituationActivateForceChainAssignedOnlyOnStart` | `nether1` 四张 FC 卡映射为 `SystemKind = None`（体系系数 `1.0`）；`nether2` 四张 FC 卡按属性集合映射到 `Passion`/`Impact` |
 | **T7 N2 无 `DamageUp` 正面卡** | `nether2` `Happening` `110030/120030/130029/140029` | 敌方防御提升 `300‰`，但 `nether2` 普通可抓取卡中 `DamageUp(41)` 数量为 **`0`** | 改映射至 `-effects.attack`；同时明确当用户主动将 `effects.attack = 0` 时，8 张负面卡得到 `0` 惩罚属于用户显式偏好 |
 | **T8 分类技能重号 & 顶层 Power 偏差** | `MNetherCodeCategorySkills` 全 24 条、`MNetherCodes` `nether2` 全 64 张普通卡 | 24 条分类技能 ID 与普通代码 100% 重号；`nether2` 普通卡主表 `Power` 为满级值且与 Lv1 全部不同（64/64） | 严禁合并字典索引（必须按 `(ModeKey, CodeId)` 与 `(ModeKey, Category, Counter)` 分表）；`PowerDelta` 必须按目标等级 `LevelEffects.Power` 计算 |
@@ -327,9 +327,9 @@ flowchart TD
 
 ### 4.1 现状缺口
 目前代码仅硬编码读取 `30024` 与 `40024` 且未按模式隔离：
-- [AbyssStateAndMapReader.cs](file:///c:/Users/Harrishao/Desktop/repository/if-you-gaze-long-into-abyss3/src/AbyssNav/Unity/AbyssStateAndMapReader.cs) 的 `SafeHasCode(netherDataStore, 30024L / 40024L)` 未限定 `netherType`，且异常时静默返回 `false`。
-- [AbyssNavModels.cs](file:///c:/Users/Harrishao/Desktop/repository/if-you-gaze-long-into-abyss3/src/AbyssNav/Core/AbyssNavModels.cs) 的 `ComputeErosionDeltas(bool has30024, bool has40024)` 仅支持固定 `(±5)`。
-- [AbyssRoutePlanner.cs](file:///c:/Users/Harrishao/Desktop/repository/if-you-gaze-long-into-abyss3/src/AbyssNav/Core/AbyssRoutePlanner.cs) 四处（第 `180-182`、`280-282`、`314-316`、`391-393` 行）直接调用 `ComputeErosionDeltas`。
+- [AbyssStateAndMapReader.cs](../../src/AbyssNav/Unity/AbyssStateAndMapReader.cs) 的 `SafeHasCode(netherDataStore, 30024L / 40024L)` 未限定 `netherType`，且异常时静默返回 `false`。
+- [AbyssNavModels.cs](../../src/AbyssNav/Core/AbyssNavModels.cs) 的 `ComputeErosionDeltas(bool has30024, bool has40024)` 仅支持固定 `(±5)`。
+- [AbyssRoutePlanner.cs](../../src/AbyssNav/Core/AbyssRoutePlanner.cs) 四处（第 `180-182`、`280-282`、`314-316`、`391-393` 行）直接调用 `ComputeErosionDeltas`。
 
 ### 4.2 模式隔离读取、游戏收益接口与叠加公式
 1. **按模式隔离读取持有代码**：
@@ -347,7 +347,7 @@ flowchart TD
    - 示例：`nether1` 同时持有 `30024` 与蓝 5 时，得到 **`RiseDelta = -10`、`FallDelta = +10`**（`BaseBattleErosionGain = 5` 下战斗侵蚀 `Math.Max(0, 5 - 10) = 0`，净化回复 `30 + 10 = 40`）。
 
 ### 4.3 模型改造、零值歧义消除与缓存失效
-- 在 `AbyssTelemetrySnapshot`（[AbyssNavModels.cs](file:///c:/Users/Harrishao/Desktop/repository/if-you-gaze-long-into-abyss3/src/AbyssNav/Core/AbyssNavModels.cs)）新增**可空字段 + 显式就绪标记**（彻底区分“未读取”与“真实抵消后为 `0`”）：
+- 在 `AbyssTelemetrySnapshot`（[AbyssNavModels.cs](../../src/AbyssNav/Core/AbyssNavModels.cs)）新增**可空字段 + 显式就绪标记**（彻底区分“未读取”与“真实抵消后为 `0`”）：
   - `public int? BlueNetCount { get; set; }`
   - `public bool? HasBlue5ErosionSkill { get; set; }`
   - `public int? ErosionRiseDelta { get; set; }`
@@ -357,7 +357,7 @@ flowchart TD
 - `AbyssNavHelpers.ResolveErosionDeltas(AbyssTelemetrySnapshot? telemetry)` 规则：
   - 若 `telemetry != null && telemetry.HasResolvedErosionModifiers && telemetry.ErosionRiseDelta.HasValue && telemetry.ErosionFallDelta.HasValue`，**直接返回 `(ErosionRiseDelta.Value, ErosionFallDelta.Value)`**（即使值为 `(0, 0)` 也直接信任，绝不重复叠加蓝 5）。
   - 否则回退旧版 `ComputeErosionDeltas(has30024, has40024)` 以兼容旧快照与旧单测。
-- 将 [AbyssRoutePlanner.cs](file:///c:/Users/Harrishao/Desktop/repository/if-you-gaze-long-into-abyss3/src/AbyssNav/Core/AbyssRoutePlanner.cs) 4 处 `ComputeErosionDeltas` 统一替换为 `ResolveErosionDeltas(telemetry)`。
+- 将 [AbyssRoutePlanner.cs](../../src/AbyssNav/Core/AbyssRoutePlanner.cs) 4 处 `ComputeErosionDeltas` 统一替换为 `ResolveErosionDeltas(telemetry)`。
 - **持有变更后的路线缓存失效**：任何代码领取、升级、替换完成并确认持有数据刷新后，**必须**：
   1. 调用 `AbyssNavHooks.MarkMapDirty()` 跳过 0.5 秒地图缓存；
   2. 清空 `AbyssNavCoordinator.LastPlan` 与 `_rememberedChoices`；
@@ -369,7 +369,7 @@ flowchart TD
 
 ### 5.1 持久化文件 `data/abyss-code-policy.json`
 
-路径：`C:\Users\Harrishao\Apps\dotabyss_x_cl\BepInEx\plugins\IfYouGazeLongIntoAbyss3\data\abyss-code-policy.json`（临时文件原子写入）。
+路径：`<game-dir>/BepInEx/plugins/IfYouGazeLongIntoAbyss3/data/abyss-code-policy.json`（临时文件原子写入）。
 
 ```json
 {
@@ -523,7 +523,7 @@ flowchart TD
 
 ### 6.1 Harmony Hook 扩展（`AbyssNavHooks.cs`）
 
-在既有 `AbyssCodeSelectPopupController`（`SetupPopupEvent` + `InitializePopupAsync`）与 `AbyssCodeReceivedPopupController`（`SetupPopupEvent`）基础上（[AbyssNavHooks.cs](file:///c:/Users/Harrishao/Desktop/repository/if-you-gaze-long-into-abyss3/src/AbyssNav/Unity/AbyssNavHooks.cs#L165-L188)），新增 **5 组** Hook（全部已在 `Project.dll` 核实）：
+在既有 `AbyssCodeSelectPopupController`（`SetupPopupEvent` + `InitializePopupAsync`）与 `AbyssCodeReceivedPopupController`（`SetupPopupEvent`）基础上（[AbyssNavHooks.cs](../../src/AbyssNav/Unity/AbyssNavHooks.cs#L165-L188)），新增 **5 组** Hook（全部已在 `Project.dll` 核实）：
 
 | 目标类型 | 方法签名 | 用途 |
 | --- | --- | --- |
@@ -558,7 +558,7 @@ flowchart TD
 
 ### 6.3 `AbyssActionExecutor` 分步命令表
 
-注意：仓库中实际按钮调用签名为 `TryInvokeAppButton(AppButton? button, string label)`（见 [AbyssActionExecutor.cs](file:///c:/Users/Harrishao/Desktop/repository/if-you-gaze-long-into-abyss3/src/AbyssNav/Unity/AbyssActionExecutor.cs#L701)）；调用前除 `activeInHierarchy` 与 `interactable` 外，需检查 `IsInteractable()`、`RaycastActiveSelf` 及 `_touchGuardRoot` 未激活。`Project.AppButton` 内置 `OnTapAsObservable(double throttleMs = 500.0)` 节流，因此选卡与领取必须拆步派发。
+注意：仓库中实际按钮调用签名为 `TryInvokeAppButton(AppButton? button, string label)`（见 [AbyssActionExecutor.cs](../../src/AbyssNav/Unity/AbyssActionExecutor.cs#L701)）；调用前除 `activeInHierarchy` 与 `interactable` 外，需检查 `IsInteractable()`、`RaycastActiveSelf` 及 `_touchGuardRoot` 未激活。`Project.AppButton` 内置 `OnTapAsObservable(double throttleMs = 500.0)` 节流，因此选卡与领取必须拆步派发。
 
 | `AbyssNavCommandKind` | 目标弹窗 | 执行动作与硬校验 |
 | --- | --- | --- |

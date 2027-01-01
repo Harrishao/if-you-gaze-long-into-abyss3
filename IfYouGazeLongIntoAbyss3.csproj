@@ -11,7 +11,7 @@
     <NoWarn>$(NoWarn);CS0436</NoWarn>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GameDir Condition="'$(DOTABYSS_GAME_DIR)' != ''">$(DOTABYSS_GAME_DIR)</GameDir>
-    <GameDir Condition="'$(GameDir)' == ''">C:\Users\Harrishao\Apps\dotabyss_x_cl</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">$(USERPROFILE)\Apps\dotabyss_x_cl</GameDir>
   </PropertyGroup>
 
   <ItemGroup>
